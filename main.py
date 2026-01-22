@@ -1,6 +1,5 @@
 #import the discord library and commands extension
 import discord
-import datetime
 from discord.ext import commands
 from discord import app_commands
 
@@ -46,12 +45,12 @@ client = Client(command_prefix='.', intents=intents)
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 
-@client.tree.command(name="test_join", description="tests join message", guild=GUILD_ID)
-async def hello(interaction: discord.Interaction):
-    embed = discord.Embed(title="Welcome", description=f"Hello {interaction.user}, and welcome to /:\ Furry Services. \n Please enjoy your time here and have a nice stay! \n \n Remember to keep your hands on the wheel and your eyes on the road!", color=discord.Color.green())
-    embed.add_field(name="Information for you", value=f'Go to \'self-roles\' and set up your roles. \n Then go to \'rules\' and accept them.', inline=False)
-    embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
-    await interaction.response.send_message(embed=embed)
+# @client.tree.command(name="test_join", description="tests join message", guild=GUILD_ID)
+# async def hello(interaction: discord.Interaction):
+#     embed = discord.Embed(title="Welcome", description=f"Hello {interaction.user}, and welcome to /:\ Furry Services. \n Please enjoy your time here and have a nice stay! \n \n Remember to keep your hands on the wheel and your eyes on the road!", color=discord.Color.green())
+#     embed.add_field(name="Information for you", value=f'Go to \'self-roles\' and set up your roles. \n Then go to \'rules\' and accept them.', inline=False)
+#     embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+#     await interaction.response.send_message(embed=embed)
 
 
 # --------------------------------------------------------------------------------------------
