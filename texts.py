@@ -1,0 +1,108 @@
+rules = (
+    f"__***GENERAL RULES***__\n"
+    f"§1. No slurs or hate speech.\n\n"
+    f"§2. Advertising is not allowed.\n\n"
+    f"§3. No sexist, racist, discriminatory, extremist or otherwise harmful comments.\n\n"
+    f"§4. Do not share private or personal data without the explicit consent of the person concerned.\n\n"
+    f"§5. Do not insult or provoke moderators or staff members.\n\n"
+    f"§6. No aggressive behavior or harassment.\n\n"
+    f"§7. Conflicts with the team must be discussed privately, not publicly.\n\n"
+    f"§8. Threats of any kind (real-life, digital, emotional, etc.) are prohibited.\n\n"
+    f"§9. Use all channels only for their intended purposes.\n\n"
+    f"§10. GIFs are allowed as long as they remain youth-friendly.\n\n"
+    f"§11. Begging for ranks, roles, or special privileges is forbidden.\n\n"
+    f"§12. Minimum age for server access is 13+.\n\n"
+    f"§13. No political or religious debates to avoid unnecessary conflict.\n\n"
+    f"§14.  Follow staff instructions immediately when given.\n\n"
+    f"§15. Use common sense. (if you think something might be a problem, don’t do it.)\n\n"
+    f"__***CHAT RULES***__\n"
+    f"§1. No unnecessary pinging of members or staff.\n\n"
+    f"§2. Any image sent in the Discord may be used for the VTC website (by posting it, you give permission).\n\n"
+    f"§3. Avoid spamming reactions, emojis, or repeated messages.\n\n"
+    f"§4. English or the server’s main language only, unless the channel allows otherwise.\n\n"
+    f"__***VOICE CHANNEL RULES***__\n"
+    f"§1. No recording voices without permission.\n"
+    f"ㅤㅤ§1.1. Drives may be recorded; by participating, you\n"
+    f"ㅤㅤconsent to your voice being used (e.g., YouTube, videos).\n"
+    f"§2. Bots may not be exploited or manipulated.\n\n"
+    f"§3. Soundboards are allowed, but do not overuse them.\n\n"
+    f"§4. Avoid loud background noises (construction, yelling, fans, etc.). [we know sometimes you can\'t avoid it]\n"
+    f"ㅤㅤ$4.1. But maybe use push-to-talk if your background noise\n"
+    f"ㅤㅤcannot be controlled.\n\n"
+    f"$5. Microphone abuse is prohibited.\n\n"
+    f"$6. Keep conversations friendly and avoid talking over others.\n\n"
+    f"__***GAME RULES***__\n"
+    f"§1. Be nice and respectful to all players.\n\n"
+    f"§2. No speeding beyond the event/game rules.\n\n"
+    f"§3. Do not abuse the horn.\n\n"
+    f"§4. Follow traffic rules during convoys unless instructed otherwise.\n\n"
+    f"§5. Keep a safe distance to avoid collisions.\n\n"
+    f"__***DRIVE / EVENT RULES***__\n"
+    f"§1. The event planner has the highest authority during the drive.\n"
+    f"ㅤㅤ§1.1. The organizer may remove participants from an\n"
+    f"ㅤㅤevent for misbehavior.\n"
+    f"ㅤㅤ§1.2. Only the CEO and COO outrank the organizer.\n"
+    f"ㅤㅤ§1.3. Default hierarchy:\n"
+    f"ㅤㅤCEO ← COO ← Organizer ←\n"
+    f"ㅤㅤ← Event-Team ← Staff ← Drivers\n\n"
+    f"§2. Follow convoy instructions immediately to prevent disruptions. (As long as they play by the TMP rules.)\n\n"
+    f"§3. No overtaking unless explicitly permitted.\n\n"
+    f"§4. Stay in your position/slot unless told otherwise or unless ther is no given position/slot.\n\n"
+    f"§5. Please try  to join on time.\n\n"
+    f"__***FINAL NOTES***__\n"
+    f"The Discord ToS always apply. Not knowing the rules does not protect you from consequences.\n"
+    f"If you have any further questions or need clarification, feel free to contact the team."
+)
+#--------------------------------------------------------------------------------------------
+welcome_message = (
+    "Hello {member.mention}, and welcome to /:\ Furry Services.\n"
+    "Please enjoy your time here and have a nice stay!\n\n"
+    "Remember to keep your hands on the wheel and your eyes on the road!"
+)
+#--------------------------------------------------------------------------------------------
+extra_info_welcome = (
+    f"Go to \'self-roles\' and set up your roles. \n Then go to \'rules\' and accept them."
+)
+#--------------------------------------------------------------------------------------------
+# Role IDs
+CEO_ROLE_ID = None 
+MANAGER_ROLE_ID = None 
+JUNIOR_MANAGER_ROLE_ID = None  
+TRACKERS_MANAGER_ROLE_ID = None  
+HEAD_RECRUITER_ROLE_ID = None  
+WEBSITE_ROLE_ID = None  
+EVENT_TEAM_ROLE_ID = None  
+RECRUTER_ROLE_ID = None  
+DISCORD_MODERATOR_ROLE_ID = None  
+DRIVE_MODERATOR_ROLE_ID = None  
+JUNIOR_DISCORD_MODERATOR_ROLE_ID = None  
+JUNIOR_DRIVE_MODERATOR_ROLE_ID = None  
+
+#other roles
+veryfied_role_id = None 
+driver_role_id = None 
+#--------------------------------------------------------------------------------------------
+#Role hierarchy list
+ROLE_HIERARCHY = [
+    CEO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    TRACKERS_MANAGER_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    WEBSITE_ROLE_ID,
+    EVENT_TEAM_ROLE_ID,
+    RECRUTER_ROLE_ID,
+    DISCORD_MODERATOR_ROLE_ID,
+    DRIVE_MODERATOR_ROLE_ID,
+    JUNIOR_DISCORD_MODERATOR_ROLE_ID,
+    JUNIOR_DRIVE_MODERATOR_ROLE_ID
+]
+#--------------------------------------------------------------------------------------------
+#chanel IDs
+welcome_channel_id = 1445194674506829894
+rules_channel_id = None
+self_roles_channel_id = None
+#--------------------------------------------------------------------------------------------
+# Guild ID
+GUILD_ID = 1218733288521465967
+# --------------------------------------------------------------------------------------------
