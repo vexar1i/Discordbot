@@ -6,39 +6,14 @@ from discord import app_commands, utils
 from dotenv import load_dotenv
 
 import texts
+from texts import *
+
 # --------------------------------------------------------------------------------------------
 # Load environment variables from .env file
 load_dotenv(".env")
 # --------------------------------------------------------------------------------------------
-
-# Define the bot token and guild ID
+# Define the bot token
 TOKEN: str = os.getenv("DISCORD_BOT_TOKEN")
-GUILD_ID = discord.Object(id=texts.GUILD_ID)  # Replace with your guild ID
-welcome_channel_id = texts.welcome_channel_id # Load welcome channel ID from external file
-rules_channel_id = texts.rules_channel_id # Load rules channel ID from external file
-self_roles_channel_id = texts.self_roles_channel_id # Load self roles channel ID from external file
-veryfied_role_id = texts.veryfied_role_id # Load verified role ID from external file
-driver_role_id = texts.driver_role_id # Load driver role ID from external file
-rules_text = texts.rules # Load rules text from external file
-welcome_message = texts.welcome_message # Load welcome message from external file
-extra_info_welcome = texts.extra_info_welcome # Load extra info welcome from external file
-
-# --------------------------------------------------------------------------------------------
-# Importing Roles
-CEO_ROLE_ID = texts.CEO_ROLE_ID
-MANAGER_ROLE_ID = texts.MANAGER_ROLE_ID
-JUNIOR_MANAGER_ROLE_ID = texts.JUNIOR_MANAGER_ROLE_ID
-TRACKERS_MANAGER_ROLE_ID = texts.TRACKERS_MANAGER_ROLE_ID
-HEAD_RECRUITER_ROLE_ID = texts.HEAD_RECRUITER_ROLE_ID
-WEBSITE_ROLE_ID = texts.WEBSITE_ROLE_ID
-EVENT_TEAM_ROLE_ID = texts.EVENT_TEAM_ROLE_ID
-RECRUTER_ROLE_ID = texts.RECRUTER_ROLE_ID
-DISCORD_MODERATOR_ROLE_ID = texts.DISCORD_MODERATOR_ROLE_ID
-DRIVE_MODERATOR_ROLE_ID = texts.DRIVE_MODERATOR_ROLE_ID
-JUNIOR_DISCORD_MODERATOR_ROLE_ID = texts.JUNIOR_DISCORD_MODERATOR_ROLE_ID
-JUNIOR_DRIVE_MODERATOR_ROLE_ID = texts.JUNIOR_DRIVE_MODERATOR_ROLE_ID
-
-# --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 
 # Set up the bot client with intents
@@ -119,6 +94,7 @@ async def setup_rules(interaction: discord.Interaction):
         description=rules_text, 
         color=discord.Color.green()
         )
+    embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
     view = RuleButton()
     await interaction.response.send_message(embed=embed, view=view)
 
@@ -132,33 +108,49 @@ class ApplicationButton(discord.ui.View):
 
     @discord.ui.button(label="Apply", style=discord.ButtonStyle.primary, custom_id="apply_button")
     async def apply_button_callback(self, interaction: discord.Interaction, button: discord.ui.Button):
-        application = utils.get(interaction.guild.text_channels, name=f"application-{interaction.user.name.lower()}-{interaction.user.discriminator}")
-        if application is not None:
-            await interaction.response.send_message("You already have an open application.", ephemeral=True)
-            return
-        else:
-            try:
-                overwrites = {
-                    interaction.guild.default_role: discord.PermissionOverwrite(read_messages=False),
-                    interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
-                    interaction.guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True),
-                    interaction.guild.get_role(CEO_ROLE_ID): discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True),
-                    interaction.guild.get_role(MANAGER_ROLE_ID): discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True),
-                    interaction.guild.get_role(JUNIOR_MANAGER_ROLE_ID): discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True)
-                }
-            except Exception as e:
-                overwrites = {
-                    interaction.guild.default_role: discord.PermissionOverwrite(read_messages=False),
-                    interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
-                    interaction.guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True),
-                }
-            channel = await interaction.guild.create_text_channel(
-                name=f"application-{interaction.user.name}-{interaction.user.discriminator}",
-                overwrites=overwrites,
-                reason=f"New application channel for {interaction.user.name}"
+        # Remove special characters from username for channel name
+        import re
+        clean_username = re.sub(r'[^a-z0-9_-]', '', interaction.user.name.lower())
+        
+        # Find the highest number for this user's applications
+        counter = 1
+        for channel in interaction.guild.text_channels:
+            if channel.name.startswith(f"application-{clean_username}-"):
+                try:
+                    num = int(channel.name.split('-')[-1])
+                    counter = max(counter, num + 1)
+                except ValueError:
+                    pass
+        
+        channel_name = f"application-{clean_username}-{counter}"
+        
+        # Build overwrites dictionary with base permissions
+        overwrites = {
+            interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False),
+            interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True),
+            interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+        }
+        
+        # Add configured roles if they exist
+        for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT:
+            role = interaction.guild.get_role(role_id)
+            if role:
+                overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+
+        channel = await interaction.guild.create_text_channel(
+            name=channel_name,
+            overwrites=overwrites,
+            reason=f"New application channel for {interaction.user.name}",
+            category=discord.utils.get(interaction.guild.categories, id=applications_groop_id)
+        )
+        embed = discord.Embed(
+            title="Application", 
+            description=application_text.format(member=interaction.user), 
+            color=discord.Color.green()
             )
-            await channel.send(f"{interaction.user.mention}")
-            await interaction.response.send_message("Application process started!", ephemeral=True)
+        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+        await channel.send(embed=embed)
+        await interaction.response.send_message("Application process started!", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
 
@@ -170,6 +162,7 @@ async def setup_application(interaction: discord.Interaction):
         description="Please press the button below to start your application.",
         color=discord.Color.green()
     )
+    embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
     view = ApplicationButton()
     await interaction.response.send_message(embed=embed, view=view)
 # --------------------------------------------------------------------------------------------

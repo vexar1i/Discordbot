@@ -1,4 +1,8 @@
-rules = (
+# This file contains all changable variables and texts for the bot
+import discord
+#--------------------------------------------------------------------------------------------
+# # rules text
+rules_text = (
     f"__***GENERAL RULES***__\n"
     f"§1. No slurs or hate speech.\n\n"
     f"§2. Advertising is not allowed.\n\n"
@@ -54,14 +58,26 @@ rules = (
     f"If you have any further questions or need clarification, feel free to contact the team."
 )
 #--------------------------------------------------------------------------------------------
+# welcome message text
 welcome_message = (
     "Hello {member.mention}, and welcome to /:\ Furry Services.\n"
     "Please enjoy your time here and have a nice stay!\n\n"
     "Remember to keep your hands on the wheel and your eyes on the road!"
 )
 #--------------------------------------------------------------------------------------------
+# extra info welcome message
 extra_info_welcome = (
     f"Go to \'self-roles\' and set up your roles. \n Then go to \'rules\' and accept them."
+)
+#--------------------------------------------------------------------------------------------
+# application text template
+application_text = (
+"{member.mention} Please follow the format provided:\n"
+"⚠⚠ Template ⚠⚠\n"
+"» Name\n"
+"» Age (optional)\n"
+"» Position\n"
+"» Additional Information (optional)"
 )
 #--------------------------------------------------------------------------------------------
 # Role IDs
@@ -98,11 +114,22 @@ ROLE_HIERARCHY = [
     JUNIOR_DRIVE_MODERATOR_ROLE_ID
 ]
 #--------------------------------------------------------------------------------------------
+APPLICATION_CHANNEL_ROLES_DEFAULT = [
+    CEO_ROLE_ID, 
+    JUNIOR_MANAGER_ROLE_ID,
+    MANAGER_ROLE_ID
+    ]
+#--------------------------------------------------------------------------------------------
 #chanel IDs
 welcome_channel_id = 1445194674506829894
 rules_channel_id = None
 self_roles_channel_id = None
+application_channel_id = 1445534237284630550
+#--------------------------------------------------------------------------------------------
+#chanelgroops IDs
+applications_groop_id = 1464242240762155028
+ticket_groop_id = None
 #--------------------------------------------------------------------------------------------
 # Guild ID
-GUILD_ID = 1218733288521465967
+GUILD_ID = discord.Object(1218733288521465967)  # guld(server) ID
 # --------------------------------------------------------------------------------------------
