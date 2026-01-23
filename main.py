@@ -2,7 +2,7 @@
 import os
 import discord
 from discord.ext import commands
-from discord import app_commands
+from discord import app_commands, utils
 from dotenv import load_dotenv
 
 import texts
@@ -51,7 +51,7 @@ intents.message_content = True  # Enable message content intent
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 
-# The Bot
+# The main bot client class
 class Client(commands.Bot):
     def __init__(self,):
         super().__init__(intents=intents, command_prefix='.')
@@ -60,21 +60,26 @@ class Client(commands.Bot):
         
     async def on_ready(self):
         await self.wait_until_ready()
-        if not self.synced:  # Check if the commands have been synced
-            try:
-                synced = await self.tree.sync(guild=GUILD_ID) # Sync commands to the specified guild
-                print(f'Synced {len(synced)} command(s) to the guild.')
-            except Exception as e:
-                print(f'Error syncing commands: {e}')
-        if not self.added:
-            try:
-                self.add_view(RuleButton())  # Add the view to the bot
-                self.added = True
-                print('Commands added to the bot.')
-            except Exception as e:
-                print(f'Error adding commands: {e}')
-        
+        try:
+            if not self.synced:  # Check if the commands have been synced
+                try:
+                    synced = await self.tree.sync(guild=GUILD_ID) # Sync commands to the specified guild
+                    self.synced = True
+                    print(f'Synced {len(synced)} command(s) to the guild.')
+                except Exception as e: # Catch exceptions during syncing
+                    print(f'Error syncing commands: {e}')
+            if not self.added:
+                try:
+                    self.add_view(RuleButton())  # Add the view to the bot
+                    self.add_view(ApplicationButton())  # Add the view to the bot
+                    self.added = True
+                    print('Commands added to the bot.')
+                except Exception as e: # Catch exceptions during adding commands
+                    print(f'Error adding commands: {e}')
+            print(f'Bot is ready. Logged in as {self.user}.') # Print bot's username
 
+        except Exception as e: # Catch any other exceptions
+            print(f'Error in on_ready: {e}')
 
     async def on_message(self, message):    
         if message.author == self.user:
@@ -121,13 +126,52 @@ async def setup_rules(interaction: discord.Interaction):
 # --------------------------------------------------------------------------------------------
 
 # Application class
+class ApplicationButton(discord.ui.View):
+    def __init__(self)-> None:
+        super().__init__(timeout=None)  # No timeout for the view
 
+    @discord.ui.button(label="Apply", style=discord.ButtonStyle.primary, custom_id="apply_button")
+    async def apply_button_callback(self, interaction: discord.Interaction, button: discord.ui.Button):
+        application = utils.get(interaction.guild.text_channels, name=f"application-{interaction.user.name.lower()}-{interaction.user.discriminator}")
+        if application is not None:
+            await interaction.response.send_message("You already have an open application.", ephemeral=True)
+            return
+        else:
+            try:
+                overwrites = {
+                    interaction.guild.default_role: discord.PermissionOverwrite(read_messages=False),
+                    interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
+                    interaction.guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True),
+                    interaction.guild.get_role(CEO_ROLE_ID): discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True),
+                    interaction.guild.get_role(MANAGER_ROLE_ID): discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True),
+                    interaction.guild.get_role(JUNIOR_MANAGER_ROLE_ID): discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True)
+                }
+            except Exception as e:
+                overwrites = {
+                    interaction.guild.default_role: discord.PermissionOverwrite(read_messages=False),
+                    interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
+                    interaction.guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True, read_message_history=True),
+                }
+            channel = await interaction.guild.create_text_channel(
+                name=f"application-{interaction.user.name}-{interaction.user.discriminator}",
+                overwrites=overwrites,
+                reason=f"New application channel for {interaction.user.name}"
+            )
+            await channel.send(f"{interaction.user.mention}")
+            await interaction.response.send_message("Application process started!", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
 
 # Application setup command
-
-
+@client.tree.command(name="setup_application", description="Sets up the application process", guild=GUILD_ID)
+async def setup_application(interaction: discord.Interaction):
+    embed = discord.Embed(
+        title="Application",
+        description="Please press the button below to start your application.",
+        color=discord.Color.green()
+    )
+    view = ApplicationButton()
+    await interaction.response.send_message(embed=embed, view=view)
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 
