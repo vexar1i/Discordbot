@@ -1,5 +1,6 @@
 #import the discord library and commands extension
 import os
+import re
 import discord
 from discord.ext import commands
 from discord import app_commands, utils
@@ -101,7 +102,7 @@ async def setup_rules(interaction: discord.Interaction):
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 
-# Application class
+# Application class for application creation
 class ApplicationButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -149,11 +150,75 @@ class ApplicationButton(discord.ui.View):
             color=discord.Color.green()
             )
         embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
-        await channel.send(embed=embed)
+        await channel.send(embed=embed, view=CloseApplicationButton())
         await interaction.response.send_message("Application process started!", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
+#application close button class
+class CloseApplicationButton(discord.ui.View):
+    def __init__(self)-> None:
+        super().__init__(timeout=None)  # No timeout for the view
 
+    @discord.ui.button(label="Close Application", style=discord.ButtonStyle.green, custom_id="close_application_approved")
+    async def approve_application_button_callback(self, interaction, button):
+        embed = discord.Embed(
+            title="are you sure you want to close this application?",
+            color=discord.Color.blurple()
+        )
+        await interaction.response.send_message(embed=embed, view=ConfirmCloseApplicationButton(), ephemeral=True)
+
+# --------------------------------------------------------------------------------------------
+#confirm close application button class
+class ConfirmCloseApplicationButton(discord.ui.View):
+    def __init__(self)-> None:
+        super().__init__(timeout=None)  # No timeout for the view
+
+    @discord.ui.button(label="Confirm Close", style=discord.ButtonStyle.danger, custom_id="confirm_close_application")
+    async def confirm_close_application_button_callback(self, interaction, button):
+        overwrites={
+                interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False)
+            }
+        await interaction.channel.edit(
+            name=f"closed-{interaction.channel.name}",
+            reason="Application closed",
+            overwrites=overwrites,
+            category=discord.utils.get(interaction.guild.categories, id=closed_applications_groop_id)
+            ) 
+
+# --------------------------------------------------------------------------------------------
+# approve command
+@client.tree.command(name="approve_application", description="Approves this application", guild=GUILD_ID)
+async def approve_application(interaction: discord.Interaction, role: discord.Role):
+    if interaction.channel.name.startswith("application-"):
+        # Extract username from channel name (format: application-{username}-{number})
+        parts = interaction.channel.name.split('-')
+        # Everything except 'application' and the last part (number) is the username
+        username = '-'.join(parts[1:-1])
+        
+        # Find the user by name using same regex sanitization as channel creation
+        applican = None
+        for member in interaction.guild.members:
+            clean_member_name = re.sub(r'[^a-z0-9_-]', '', member.name.lower())
+            if clean_member_name == username:
+                applican = member
+                break
+        
+        if applican is None:
+            await interaction.response.send_message("Could not find the applicant.", ephemeral=True)
+            return
+        
+        embed = discord.Embed(
+            title="Approval Confirmation",
+            description=approve_text.format(applican=applican, role=role, member=interaction.user),
+        )
+
+        await applican.add_roles(role)
+        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send("Close?", view=ConfirmCloseApplicationButton(), ephemeral=True)
+    else:
+        await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
+
+# --------------------------------------------------------------------------------------------
 # Application setup command
 @client.tree.command(name="setup_application", description="Sets up the application process", guild=GUILD_ID)
 async def setup_application(interaction: discord.Interaction):
@@ -165,6 +230,8 @@ async def setup_application(interaction: discord.Interaction):
     embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
     view = ApplicationButton()
     await interaction.response.send_message(embed=embed, view=view)
+
+
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 

@@ -80,6 +80,14 @@ application_text = (
 "» Additional Information (optional)"
 )
 #--------------------------------------------------------------------------------------------
+# application text template
+approve_text = (
+"The team has decided to welcome you {applican.mention} as {role.mention}!\n\n"
+"Please remember to always follow the rules and respect the team and other members.\n"
+"Congratulations and welcome aboard!\n\n"
+"In case you have any questions, feel free to reach out to other members or to the person who accepted you ({member.mention}) directly."
+)
+#--------------------------------------------------------------------------------------------
 # Role IDs
 CEO_ROLE_ID = None 
 MANAGER_ROLE_ID = None 
@@ -128,7 +136,9 @@ application_channel_id = 1445534237284630550
 #--------------------------------------------------------------------------------------------
 #chanelgroops IDs
 applications_groop_id = 1464242240762155028
+closed_applications_groop_id = 1464244009424781384
 ticket_groop_id = None
+closed_tickets_groop_id = None
 #--------------------------------------------------------------------------------------------
 # Guild ID
 GUILD_ID = discord.Object(1218733288521465967)  # guld(server) ID
