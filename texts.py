@@ -89,7 +89,7 @@ approve_text = (
 )
 #--------------------------------------------------------------------------------------------
 # Role IDs
-CEO_ROLE_ID = None 
+CEO_ROLE_ID = 1218733288718598210 
 MANAGER_ROLE_ID = None 
 JUNIOR_MANAGER_ROLE_ID = None  
 TRACKERS_MANAGER_ROLE_ID = None  

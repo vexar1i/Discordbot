@@ -48,6 +48,7 @@ class Client(commands.Bot):
                 try:
                     self.add_view(RuleButton())  # Add the view to the bot
                     self.add_view(ApplicationButton())  # Add the view to the bot
+                    self.add_view(CloseApplicationButton())  # Add the view to the bot
                     self.added = True
                     print('Commands added to the bot.')
                 except Exception as e: # Catch exceptions during adding commands
@@ -150,7 +151,7 @@ class ApplicationButton(discord.ui.View):
             color=discord.Color.green()
             )
         embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
-        await channel.send(embed=embed, view=CloseApplicationButton())
+        await channel.send(content=', '.join([f"<@&{role_id}>" for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT if role_id is not None]),embed=embed, view=CloseApplicationButton())
         await interaction.response.send_message("Application process started!", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
@@ -163,7 +164,7 @@ class CloseApplicationButton(discord.ui.View):
     async def approve_application_button_callback(self, interaction, button):
         embed = discord.Embed(
             title="are you sure you want to close this application?",
-            color=discord.Color.blurple()
+            color=discord.Color.red()
         )
         await interaction.response.send_message(embed=embed, view=ConfirmCloseApplicationButton(), ephemeral=True)
 
@@ -175,6 +176,8 @@ class ConfirmCloseApplicationButton(discord.ui.View):
 
     @discord.ui.button(label="Confirm Close", style=discord.ButtonStyle.danger, custom_id="confirm_close_application")
     async def confirm_close_application_button_callback(self, interaction, button):
+        # Respond to the interaction first
+        await interaction.response.send_message("Application closed.")
         overwrites={
                 interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False)
             }
@@ -183,40 +186,68 @@ class ConfirmCloseApplicationButton(discord.ui.View):
             reason="Application closed",
             overwrites=overwrites,
             category=discord.utils.get(interaction.guild.categories, id=closed_applications_groop_id)
-            ) 
+            )
+        
+        # Delete the confirmation message safely
+        try:
+            await interaction.message.delete()
+        except discord.errors.NotFound:
+            pass  # Message was already deleted
+
+# --------------------------------------------------------------------------------------------
+# add role to channel command
+@client.tree.command(name="add_role_to_application", description="Adds a role to the application channel", guild=GUILD_ID)
+async def add_role(interaction: discord.Interaction, role: discord.Role):
+    if interaction.channel.name.startswith("application-"):
+        await interaction.channel.set_permissions(role, view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+        await interaction.response.send_message(f"Role {role.name} has been added to this application channel.", ephemeral=True)
+    else:
+        await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
 # approve command
 @client.tree.command(name="approve_application", description="Approves this application", guild=GUILD_ID)
 async def approve_application(interaction: discord.Interaction, role: discord.Role):
-    if interaction.channel.name.startswith("application-"):
-        # Extract username from channel name (format: application-{username}-{number})
-        parts = interaction.channel.name.split('-')
-        # Everything except 'application' and the last part (number) is the username
-        username = '-'.join(parts[1:-1])
-        
-        # Find the user by name using same regex sanitization as channel creation
-        applican = None
-        for member in interaction.guild.members:
-            clean_member_name = re.sub(r'[^a-z0-9_-]', '', member.name.lower())
-            if clean_member_name == username:
-                applican = member
-                break
-        
-        if applican is None:
-            await interaction.response.send_message("Could not find the applicant.", ephemeral=True)
-            return
-        
-        embed = discord.Embed(
-            title="Approval Confirmation",
-            description=approve_text.format(applican=applican, role=role, member=interaction.user),
-        )
+    has_permission = False
+    user_roles = [r.id for r in interaction.user.roles] # gets user roles
+    for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT: # check if user has permission
+        if role_id in user_roles:
+            has_permission = True
 
-        await applican.add_roles(role)
-        await interaction.response.send_message(embed=embed)
-        await interaction.followup.send("Close?", view=ConfirmCloseApplicationButton(), ephemeral=True)
+    if has_permission is False:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
     else:
-        await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
+        if interaction.channel.name.startswith("application-"):
+            print({interaction.user})
+            # Extract username from channel name (format: application-{username}-{number})
+            parts = interaction.channel.name.split('-')
+            # Everything except 'application' and the last part (number) is the username
+            username = '-'.join(parts[1:-1])
+            
+            # Find the user by name using same regex sanitization as channel creation
+            applican = None
+            for member in interaction.guild.members:
+                clean_member_name = re.sub(r'[^a-z0-9_-]', '', member.name.lower())
+                if clean_member_name == username:
+                    applican = interaction.guild.get_member(member.id)
+                    print(f"Found applicant: {applican}")
+            
+            if applican is None:
+                await interaction.response.send_message("Could not find the applicant.", ephemeral=True)
+                return
+            
+            embed = discord.Embed(
+                title="Approval Confirmation",
+                description=approve_text.format(applican=applican, role=role, member=interaction.user),
+            )
+
+            await applican.add_roles(role, reason="Application approved")
+            await interaction.response.send_message(embed=embed)
+            await interaction.followup.send("Close?", view=ConfirmCloseApplicationButton(), ephemeral=True)
+        else:
+            await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
+            return
 
 # --------------------------------------------------------------------------------------------
 # Application setup command
