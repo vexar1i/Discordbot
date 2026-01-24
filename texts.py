@@ -136,9 +136,6 @@ APPLICATION_CHANNEL_ROLES_DEFAULT = [
 #--------------------------------------------------------------------------------------------
 #chanel IDs
 welcome_channel_id = 1445194674506829894
-rules_channel_id = None
-self_roles_channel_id = None
-application_channel_id = 1445534237284630550
 #--------------------------------------------------------------------------------------------
 #chanelgroops IDs
 applications_groop_id = 1464242240762155028

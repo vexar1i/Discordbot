@@ -91,6 +91,7 @@ class RuleButton(discord.ui.View):
 # Rules command with button
 @client.tree.command(name="setup_rules", description="Sends Rules", guild=GUILD_ID)
 async def setup_rules(interaction: discord.Interaction):
+    channel = interaction.channel # get current channel
     embed = discord.Embed(
         title="Rules", 
         description=rules_text, 
@@ -98,7 +99,7 @@ async def setup_rules(interaction: discord.Interaction):
         )
     embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
     view = RuleButton()
-    await interaction.response.send_message(embed=embed, view=view)
+    await channel.send(embed=embed, view=view)
 
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
@@ -208,6 +209,7 @@ async def add_role(interaction: discord.Interaction, role: discord.Role):
 # approve command
 @client.tree.command(name="approve_application", description="Approves this application", guild=GUILD_ID)
 async def approve_application(interaction: discord.Interaction, role: discord.Role):
+    channel = interaction.channel # get current channel
     has_permission = False
     user_roles = [r.id for r in interaction.user.roles] # gets user roles
     for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT: # check if user has permission
@@ -240,10 +242,12 @@ async def approve_application(interaction: discord.Interaction, role: discord.Ro
             embed = discord.Embed(
                 title="APPROVED",
                 description=approve_text.format(applican=applican, role=role, member=interaction.user),
+                color=discord.Color.green()
             )
             embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
             await applican.add_roles(role, reason="Application approved")
-            await interaction.response.send_message(embed=embed)
+            await channel.send(embed=embed)
+            await interaction.response.send_message("Application approved and role assigned.", ephemeral=True)
             await interaction.followup.send("Close?", view=ConfirmCloseApplicationButton(), ephemeral=True)
         else:
             await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
@@ -253,6 +257,7 @@ async def approve_application(interaction: discord.Interaction, role: discord.Ro
 # deny command
 @client.tree.command(name="deny_application", description="Denies this application", guild=GUILD_ID)
 async def deny_application(interaction: discord.Interaction, role: discord.Role, reason: str):
+    channel = interaction.channel # get current channel
     as_permission = False
     user_roles = [r.id for r in interaction.user.roles] # gets user roles
     for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT: # check if user has permission
@@ -267,9 +272,11 @@ async def deny_application(interaction: discord.Interaction, role: discord.Role,
             embed = discord.Embed(
                 title="DENIED",
                 description=deny_text.format(role=role, reason=reason),
+                color=discord.Color.red()
             )
             embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
-            await interaction.response.send_message(embed=embed)
+            await channel.send(embed=embed)
+            await interaction.response.send_message("Application denied.", ephemeral=True)
             await interaction.followup.send("Close?", view=ConfirmCloseApplicationButton(), ephemeral=True)
         else:
             await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
@@ -279,6 +286,7 @@ async def deny_application(interaction: discord.Interaction, role: discord.Role,
 # Application setup command
 @client.tree.command(name="setup_application", description="Sets up the application process", guild=GUILD_ID)
 async def setup_application(interaction: discord.Interaction):
+    channel = interaction.channel # get current channel
     embed = discord.Embed(
         title="Application",
         description="Please press the button below to start your application.",
@@ -286,7 +294,7 @@ async def setup_application(interaction: discord.Interaction):
     )
     embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
     view = ApplicationButton()
-    await interaction.response.send_message(embed=embed, view=view)
+    await channel.send(embed=embed, view=view)
 
 
 # --------------------------------------------------------------------------------------------
