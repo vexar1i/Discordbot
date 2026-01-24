@@ -181,7 +181,7 @@ class ApplicationButton(discord.ui.View):
         await interaction.response.send_message("Application process started!", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-#application close button class
+# Application close button class
 class CloseApplicationButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -195,7 +195,7 @@ class CloseApplicationButton(discord.ui.View):
         await interaction.response.send_message(embed=embed, view=ConfirmCloseApplicationButton(), ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-#confirm close application button class
+# Confirm close application button class
 class ConfirmCloseApplicationButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
