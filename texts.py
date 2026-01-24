@@ -88,6 +88,12 @@ approve_text = (
 "In case you have any questions, feel free to reach out to other members or to the person who accepted you ({member.mention}) directly."
 )
 #--------------------------------------------------------------------------------------------
+# application text template
+deny_text = (
+"The team has unfortunately decided not to welcome you as a {role.mention}.\n\n"
+"{reason}"
+)
+#--------------------------------------------------------------------------------------------
 # Role IDs
 CEO_ROLE_ID = 1218733288718598210 
 MANAGER_ROLE_ID = None 

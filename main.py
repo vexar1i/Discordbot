@@ -117,7 +117,7 @@ class ApplicationButton(discord.ui.View):
         # Find the highest number for this user's applications
         counter = 1
         for channel in interaction.guild.text_channels:
-            if channel.name.startswith(f"application-{clean_username}-"):
+            if channel.name.startswith(f"application-{clean_username}-") or channel.name.startswith(f"closed-application-{clean_username}-"):
                 try:
                     num = int(channel.name.split('-')[-1])
                     counter = max(counter, num + 1)
@@ -238,11 +238,37 @@ async def approve_application(interaction: discord.Interaction, role: discord.Ro
                 return
             
             embed = discord.Embed(
-                title="Approval Confirmation",
+                title="APPROVED",
                 description=approve_text.format(applican=applican, role=role, member=interaction.user),
             )
-
+            embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
             await applican.add_roles(role, reason="Application approved")
+            await interaction.response.send_message(embed=embed)
+            await interaction.followup.send("Close?", view=ConfirmCloseApplicationButton(), ephemeral=True)
+        else:
+            await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
+            return
+
+# --------------------------------------------------------------------------------------------
+# deny command
+@client.tree.command(name="deny_application", description="Denies this application", guild=GUILD_ID)
+async def deny_application(interaction: discord.Interaction, role: discord.Role, reason: str):
+    as_permission = False
+    user_roles = [r.id for r in interaction.user.roles] # gets user roles
+    for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT: # check if user has permission
+        if role_id in user_roles:
+            has_permission = True
+
+    if has_permission is False:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+    else:
+        if interaction.channel.name.startswith("application-"):
+            embed = discord.Embed(
+                title="DENIED",
+                description=deny_text.format(role=role, reason=reason),
+            )
+            embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
             await interaction.response.send_message(embed=embed)
             await interaction.followup.send("Close?", view=ConfirmCloseApplicationButton(), ephemeral=True)
         else:
