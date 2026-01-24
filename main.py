@@ -2,12 +2,16 @@
 import os
 import re
 import discord
+import importlib
+import sys
+import types
+import time
 from discord.ext import commands
 from discord import app_commands, utils
 from dotenv import load_dotenv
 
-import texts
-from texts import *
+import config
+from config import *
 
 # --------------------------------------------------------------------------------------------
 # Load environment variables from .env file
@@ -15,6 +19,21 @@ load_dotenv(".env")
 # --------------------------------------------------------------------------------------------
 # Define the bot token
 TOKEN: str = os.getenv("DISCORD_BOT_TOKEN")
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# Reloading of config file without restarting the bot
+def reload_config():
+    """
+    Reload config.py and inject all its variables into the global namespace.
+    After calling this, you can use all variables without 'texts.' prefix.
+    """
+    global config
+    config = importlib.reload(config)  # reload module
+    # Inject all variables into globals()
+    for name, value in vars(config).items():
+        if not name.startswith("__"):  # ignore built-in attributes
+            globals()[name] = value
+# --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 
 # Set up the bot client with intents
@@ -66,7 +85,13 @@ class Client(commands.Bot):
 # --------------------------------------------------------------------------------------------
 
 client = Client()
-
+# --------------------------------------------------------------------------------------------
+# Restarting the bot
+async def restart_bot():
+    """Restarts the bot by terminating the current process."""
+    print("Restarting bot...")
+    await client.close()  # Gracefully close the bot connection
+    os.execv(sys.executable, ['python'] + sys.argv)  # Restart the entire process
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 ## Commands & Functions ##
@@ -296,6 +321,19 @@ async def setup_application(interaction: discord.Interaction):
     view = ApplicationButton()
     await channel.send(embed=embed, view=view)
 
+# --------------------------------------------------------------------------------------------
+# Reload config command
+@client.tree.command(name="reload_config", description="Reloads the configuration file", guild=GUILD_ID)
+async def reload_configuration(interaction: discord.Interaction):
+    reload_config()
+    await interaction.response.send_message("Configuration reloaded.", ephemeral=True)
+
+# --------------------------------------------------------------------------------------------
+# Restart bot command
+@client.tree.command(name="restart_bot", description="Restarts the bot", guild=GUILD_ID)
+async def restart_bot_command(interaction: discord.Interaction):
+    await interaction.response.send_message("Restarting bot...", ephemeral=True)
+    await restart_bot()
 
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
