@@ -91,11 +91,12 @@ approve_text = (
 # application text template
 deny_text = (
 "The team has unfortunately decided not to welcome you as a {role.mention}.\n\n"
+"Reason:\n"
 "{reason}"
 )
 #--------------------------------------------------------------------------------------------
 # Role IDs
-CEO_ROLE_ID = 1218733288718598210 
+CEO_ROLE_ID = 1464698794452189427 
 MANAGER_ROLE_ID = None 
 JUNIOR_MANAGER_ROLE_ID = None  
 TRACKERS_MANAGER_ROLE_ID = None  
@@ -109,8 +110,8 @@ JUNIOR_DISCORD_MODERATOR_ROLE_ID = None
 JUNIOR_DRIVE_MODERATOR_ROLE_ID = None  
 
 #other roles
-veryfied_role_id = None 
-driver_role_id = None 
+veryfied_role_id = 1464698794351394950 
+driver_role_id = 1464698794422567088 
 #--------------------------------------------------------------------------------------------
 #Role hierarchy list
 ROLE_HIERARCHY = [
@@ -135,14 +136,14 @@ APPLICATION_CHANNEL_ROLES_DEFAULT = [
     ]
 #--------------------------------------------------------------------------------------------
 #chanel IDs
-welcome_channel_id = 1445194674506829894
+welcome_channel_id = 1464698795831984383
 #--------------------------------------------------------------------------------------------
 #chanelgroops IDs
-applications_groop_id = 1464242240762155028
-closed_applications_groop_id = 1464244009424781384
-ticket_groop_id = None
-closed_tickets_groop_id = None
+applications_groop_id = 1464698796792610819
+closed_applications_groop_id = 1464698801288773651
+ticket_groop_id = 1464698796792610821
+closed_tickets_groop_id = 1464698801288773651
 #--------------------------------------------------------------------------------------------
 # Guild ID
-GUILD_ID = discord.Object(1218733288521465967)  # guld(server) ID
+GUILD_ID = discord.Object(1464698794175234375)  # guld(server) ID
 # --------------------------------------------------------------------------------------------

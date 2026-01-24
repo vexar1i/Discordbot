@@ -37,8 +37,12 @@ def reload_config():
 # --------------------------------------------------------------------------------------------
 
 # Set up the bot client with intents
-intents = discord.Intents.all() # Enable all intents
+intents = discord.Intents.default() # Enable all intents
 intents.message_content = True  # Enable message content intent
+intents.members = True  # Enable members intent
+intents.guilds = True  # Enable guilds intent
+intents.reactions = True  # Enable reactions intent
+intents.bans = True  # Enable bans intent
 
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
@@ -116,15 +120,21 @@ class RuleButton(discord.ui.View):
 # Rules command with button
 @client.tree.command(name="setup_rules", description="Sends Rules", guild=GUILD_ID)
 async def setup_rules(interaction: discord.Interaction):
-    channel = interaction.channel # get current channel
-    embed = discord.Embed(
-        title="Rules", 
-        description=rules_text, 
-        color=discord.Color.green()
+    if interaction.user.guild_permissions.administrator:
+        channel = interaction.channel # get current channel
+        embed = discord.Embed(
+            title="Rules", 
+            description=rules_text, 
+            color=discord.Color.green()
         )
-    embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
-    view = RuleButton()
-    await channel.send(embed=embed, view=view)
+        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+        view = RuleButton()
+        await channel.send(embed=embed, view=view)
+        await interaction.response.send_message("Rules setup complete.", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+    
 
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
@@ -283,7 +293,7 @@ async def approve_application(interaction: discord.Interaction, role: discord.Ro
 @client.tree.command(name="deny_application", description="Denies this application", guild=GUILD_ID)
 async def deny_application(interaction: discord.Interaction, role: discord.Role, reason: str):
     channel = interaction.channel # get current channel
-    as_permission = False
+    has_permission = False
     user_roles = [r.id for r in interaction.user.roles] # gets user roles
     for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT: # check if user has permission
         if role_id in user_roles:
@@ -311,29 +321,44 @@ async def deny_application(interaction: discord.Interaction, role: discord.Role,
 # Application setup command
 @client.tree.command(name="setup_application", description="Sets up the application process", guild=GUILD_ID)
 async def setup_application(interaction: discord.Interaction):
-    channel = interaction.channel # get current channel
-    embed = discord.Embed(
-        title="Application",
-        description="Please press the button below to start your application.",
-        color=discord.Color.green()
-    )
-    embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
-    view = ApplicationButton()
-    await channel.send(embed=embed, view=view)
+    if interaction.user.guild_permissions.administrator:
+        channel = interaction.channel # get current channel
+        embed = discord.Embed(
+            title="Application",
+            description="Please press the button below to start your application.",
+            color=discord.Color.green()
+        )
+        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+        view = ApplicationButton()
+        await channel.send(embed=embed, view=view)
+        await interaction.response.send_message("Application setup complete.", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+    
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
 
 # --------------------------------------------------------------------------------------------
 # Reload config command
 @client.tree.command(name="reload_config", description="Reloads the configuration file", guild=GUILD_ID)
 async def reload_configuration(interaction: discord.Interaction):
-    reload_config()
-    await interaction.response.send_message("Configuration reloaded.", ephemeral=True)
+    if interaction.user.guild_permissions.administrator:
+        reload_config()
+        await interaction.response.send_message("Configuration reloaded.", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
 # Restart bot command
 @client.tree.command(name="restart_bot", description="Restarts the bot", guild=GUILD_ID)
 async def restart_bot_command(interaction: discord.Interaction):
-    await interaction.response.send_message("Restarting bot...", ephemeral=True)
-    await restart_bot()
+    if interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("Restarting bot...", ephemeral=True)
+        await restart_bot()
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
 
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
