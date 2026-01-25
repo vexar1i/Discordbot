@@ -95,6 +95,11 @@ deny_text = (
 "{reason}"
 )
 #--------------------------------------------------------------------------------------------
+# ticket text template
+ticket_text = (
+"{member.mention} Please describe your issue or question in detail so that we can assist you effectively."
+)
+#--------------------------------------------------------------------------------------------
 # Role IDs
 CEO_ROLE_ID = 1464698794452189427 
 MANAGER_ROLE_ID = None 
@@ -129,10 +134,22 @@ ROLE_HIERARCHY = [
     JUNIOR_DRIVE_MODERATOR_ROLE_ID
 ]
 #--------------------------------------------------------------------------------------------
+# Application team roles that will have access to application channels
 APPLICATION_CHANNEL_ROLES_DEFAULT = [
     CEO_ROLE_ID, 
     JUNIOR_MANAGER_ROLE_ID,
     MANAGER_ROLE_ID
+    ]
+#--------------------------------------------------------------------------------------------
+# Ticket team roles that will have access to ticket channels
+TICKET_CHANNEL_ROLES_DEFAULT = [
+    CEO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    DISCORD_MODERATOR_ROLE_ID,
+    DRIVE_MODERATOR_ROLE_ID,
+    JUNIOR_DISCORD_MODERATOR_ROLE_ID,
+    JUNIOR_DRIVE_MODERATOR_ROLE_ID
     ]
 #--------------------------------------------------------------------------------------------
 #chanel IDs
