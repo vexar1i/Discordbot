@@ -485,6 +485,7 @@ async def deny_ticket(interaction: discord.Interaction):
     else:
         await interaction.response.send_message("This command can only be used in ticket channels.", ephemeral=True)
         return
+    
 # --------------------------------------------------------------------------------------------
 # Ticket system setup command
 @client.tree.command(name="setup_ticket", description="Sets up the ticket system", guild=GUILD_ID)
