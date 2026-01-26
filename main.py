@@ -137,9 +137,19 @@ class RuleButton(discord.ui.View):
 
     @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, custom_id="verify_button")
     async def verify_button_callback(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if veryfied_role_id is not None: 
-            await interaction.user.add_roles(discord.Object(veryfied_role_id))
-            await interaction.response.send_message("You have been verified!", ephemeral=True)
+        if veryfied_role_id is not None:
+            try:
+                role = interaction.guild.get_role(veryfied_role_id)
+                if role is None:
+                    await interaction.response.send_message("Verification role not found. Please contact an administrator.", ephemeral=True)
+                    return
+                await interaction.user.add_roles(role)
+                await interaction.response.send_message("You have been verified!", ephemeral=True)
+            except discord.errors.Forbidden:
+                await interaction.response.send_message("I don't have permission to assign roles. Please contact an administrator.", ephemeral=True)
+            except Exception as e:
+                await interaction.response.send_message(f"An error occurred: {str(e)}", ephemeral=True)
+                print(f"Verify button error: {e}")
         else:
             await interaction.response.send_message("Verification role is not set up yet.", ephemeral=True)
 
