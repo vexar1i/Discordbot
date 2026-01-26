@@ -1,8 +1,9 @@
 # This file contains all changable variables and texts for the bot
 import discord
-#--------------------------------------------------------------------------------------------
-## Templates and Texts ##
-# rules text
+# --------------------------------------------------------------------------------------------
+# region Templates and Texts #
+# --------------------------------------------------------------------------------------------
+# region rules text
 rules_text = (
     f"__***GENERAL RULES***__\n"
     f"§1. No slurs or hate speech.\n\n"
@@ -58,20 +59,26 @@ rules_text = (
     f"The Discord ToS always apply. Not knowing the rules does not protect you from consequences.\n"
     f"If you have any further questions or need clarification, feel free to contact the team."
 )
-#--------------------------------------------------------------------------------------------
-# welcome message text
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region welcome message text
 welcome_message = (
     "Hello {member.mention}, and welcome to /:\ Furry Services.\n"
     "Please enjoy your time here and have a nice stay!\n\n"
     "Remember to keep your hands on the wheel and your eyes on the road!"
 )
-#--------------------------------------------------------------------------------------------
-# extra info welcome message
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region extra info welcome message
 extra_info_welcome = (
     f"Go to \'self-roles\' and set up your roles. \n Then go to \'rules\' and accept them."
 )
-#--------------------------------------------------------------------------------------------
-# application text template
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region application text template
 application_text = (
 "{member.mention} Please follow the format provided:\n"
 "⚠⚠ Template ⚠⚠\n"
@@ -80,29 +87,41 @@ application_text = (
 "» Position\n"
 "» Additional Information (optional)"
 )
-#--------------------------------------------------------------------------------------------
-# application text template
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region application text template
 approve_text = (
 "The team has decided to welcome you {applican.mention} as {role.mention}!\n\n"
 "Please remember to always follow the rules and respect the team and other members.\n"
 "Congratulations and welcome aboard!\n\n"
 "In case you have any questions, feel free to reach out to other members or to the person who accepted you ({member.mention}) directly."
 )
-#--------------------------------------------------------------------------------------------
-# application text template
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region application text template
 deny_text = (
 "The team has unfortunately decided not to welcome you as a {role.mention}.\n\n"
 "Reason:\n"
 "{reason}"
 )
-#--------------------------------------------------------------------------------------------
-# ticket text template
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region ticket text template
 ticket_text = (
 "{member.mention} Please describe your issue or question in detail so that we can assist you effectively."
 )
-#--------------------------------------------------------------------------------------------
-## other config variables ##
-# Role IDs
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region other config variables
+# --------------------------------------------------------------------------------------------
+# region Role IDs
 CEO_ROLE_ID = 1464698794452189427 
 MANAGER_ROLE_ID = None 
 JUNIOR_MANAGER_ROLE_ID = None  
@@ -114,13 +133,17 @@ RECRUTER_ROLE_ID = None
 DISCORD_MODERATOR_ROLE_ID = None  
 DRIVE_MODERATOR_ROLE_ID = None  
 JUNIOR_DISCORD_MODERATOR_ROLE_ID = None  
-JUNIOR_DRIVE_MODERATOR_ROLE_ID = None  
-
-#other roles
+JUNIOR_DRIVE_MODERATOR_ROLE_ID = None
+# --------------------------------------------------------------------------------------------
+# region other roles
 veryfied_role_id = 1464698794351394950 
 driver_role_id = 1464698794422567088 
-#--------------------------------------------------------------------------------------------
-#Role hierarchy list
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Role hierarchy list
 ROLE_HIERARCHY = [
     CEO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -135,15 +158,19 @@ ROLE_HIERARCHY = [
     JUNIOR_DISCORD_MODERATOR_ROLE_ID,
     JUNIOR_DRIVE_MODERATOR_ROLE_ID
 ]
-#--------------------------------------------------------------------------------------------
-# Application team roles that will have access to application channels
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Application team roles that will have access to application channels
 APPLICATION_CHANNEL_ROLES_DEFAULT = [
     CEO_ROLE_ID, 
     JUNIOR_MANAGER_ROLE_ID,
     MANAGER_ROLE_ID
     ]
-#--------------------------------------------------------------------------------------------
-# Ticket team roles that will have access to ticket channels
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Ticket team roles that will have access to ticket channels
 TICKET_CHANNEL_ROLES_DEFAULT = [
     CEO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -153,23 +180,36 @@ TICKET_CHANNEL_ROLES_DEFAULT = [
     JUNIOR_DISCORD_MODERATOR_ROLE_ID,
     JUNIOR_DRIVE_MODERATOR_ROLE_ID
     ]
-#--------------------------------------------------------------------------------------------
-#chanel IDs
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region channel IDs
 welcome_channel_id = 1464698795831984383
-#--------------------------------------------------------------------------------------------
-#chanelgroops IDs
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region channel groups IDs
 applications_groop_id = 1464698796792610819
 closed_applications_groop_id = 1464698801288773651
 ticket_groop_id = 1464698796792610821
 closed_tickets_groop_id = 1464698801288773651
-#--------------------------------------------------------------------------------------------
-#log channel IDs
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region log channel IDs
 bot_log_channel_id = None
 application_log_channel_id = None
 ticket_log_channel_id = None
 punishment_log_channel_id = None
 warning_log_channel_id = None
-#--------------------------------------------------------------------------------------------
-# Guild ID
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Guild ID
 GUILD_ID = discord.Object(1464698794175234375)  # guld(server) ID
+# --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------

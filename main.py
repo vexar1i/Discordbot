@@ -1,4 +1,5 @@
-#import the discord library and commands extension
+# region Imports
+# import the discord library and commands extension
 import os
 import re
 import discord
@@ -12,10 +13,11 @@ from dotenv import load_dotenv
 
 import config
 from config import *
-
+# --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-# Loading bor token 
+# region Bot Token Loading
 # --------------------------------------------------------------------------------------------
 # Load environment variables from .env file
 load_dotenv(".env")
@@ -23,6 +25,10 @@ load_dotenv(".env")
 # Define the bot token
 TOKEN: str = os.getenv("DISCORD_BOT_TOKEN")
 # --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Config Reload Function
 # --------------------------------------------------------------------------------------------
 # Reloading of config file without restarting the bot
 def reload_config():
@@ -38,6 +44,10 @@ def reload_config():
             globals()[name] = value
             
 # --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Intents Setup
 # --------------------------------------------------------------------------------------------
 # Set up the bot client with intents
 intents = discord.Intents.default() # Enable all intents
@@ -46,10 +56,14 @@ intents.members = True  # Enable members intent
 intents.guilds = True  # Enable guilds intent
 intents.reactions = True  # Enable reactions intent
 intents.bans = True  # Enable bans intent
-
+# --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-## Main class for Bot & bot instance ##
+# region Bot Client Class
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Main class for Bot & bot instance #
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 
@@ -92,29 +106,32 @@ class Client(commands.Bot):
     async def on_message(self, message):    
         if message.author == self.user:
             return  # Ignore messages from the bot itself
-
+# --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-
 client = Client()
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-# Restarting the bot
+# region Restarting the bot
+# --------------------------------------------------------------------------------------------
 async def restart_bot():
     """Restarts the bot by terminating the current process."""
     print("Restarting bot...")
     await client.close()  # Gracefully close the bot connection
     os.execv(sys.executable, ['python'] + sys.argv)  # Restart the entire process
 # --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
-## Commands & Functions ##
-# --------------------------------------------------------------------------------------------
-# --------------------------------------------------------------------------------------------
-# Rules system & Rules command
+# endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-
-# Rule button class
+# region Commands & Functions #
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Rules system & Rules command
+# --------------------------------------------------------------------------------------------
+# region Rule button class
 class RuleButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -128,8 +145,9 @@ class RuleButton(discord.ui.View):
             await interaction.response.send_message("Verification role is not set up yet.", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-
-# Rules command with button
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Rules command with button
 @client.tree.command(name="setup_rules", description="Sends Rules", guild=GUILD_ID)
 async def setup_rules(interaction: discord.Interaction):
     if interaction.user.guild_permissions.administrator:
@@ -148,12 +166,15 @@ async def setup_rules(interaction: discord.Interaction):
         return
 
 # --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
-# Application system & Application commands
+# endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-
-# Application class for application creation
+# region Application system & Application commands
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Application class for application creation
 class ApplicationButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -206,7 +227,9 @@ class ApplicationButton(discord.ui.View):
         await interaction.response.send_message("Application process started!", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-# Application close button class
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Application close button class
 class CloseApplicationButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -220,7 +243,9 @@ class CloseApplicationButton(discord.ui.View):
         await interaction.response.send_message(embed=embed, view=ConfirmCloseApplicationButton(), ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-# Confirm close application button class
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Confirm close application button class
 class ConfirmCloseApplicationButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -246,7 +271,9 @@ class ConfirmCloseApplicationButton(discord.ui.View):
             pass  # Message was already deleted
 
 # --------------------------------------------------------------------------------------------
-# add role to channel command
+# endregion
+# --------------------------------------------------------------------------------------------
+# region add role to channel command
 @client.tree.command(name="add_role_to_application", description="Adds a role to the application channel", guild=GUILD_ID)
 async def add_role(interaction: discord.Interaction, role: discord.Role):
     if interaction.channel.name.startswith("application-"):
@@ -256,7 +283,9 @@ async def add_role(interaction: discord.Interaction, role: discord.Role):
         await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-# approve command
+# endregion
+# --------------------------------------------------------------------------------------------
+# region approve command
 @client.tree.command(name="approve_application", description="Approves this application", guild=GUILD_ID)
 async def approve_application(interaction: discord.Interaction, role: discord.Role):
     channel = interaction.channel # get current channel
@@ -304,7 +333,9 @@ async def approve_application(interaction: discord.Interaction, role: discord.Ro
             return
 
 # --------------------------------------------------------------------------------------------
-# deny command
+# endregion
+# --------------------------------------------------------------------------------------------
+# region deny command
 @client.tree.command(name="deny_application", description="Denies this application", guild=GUILD_ID)
 async def deny_application(interaction: discord.Interaction, role: discord.Role, reason: str):
     channel = interaction.channel # get current channel
@@ -333,7 +364,9 @@ async def deny_application(interaction: discord.Interaction, role: discord.Role,
             return
 
 # --------------------------------------------------------------------------------------------
-# Application setup command
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Application setup command
 @client.tree.command(name="setup_application", description="Sets up the application process", guild=GUILD_ID)
 async def setup_application(interaction: discord.Interaction):
     if interaction.user.guild_permissions.administrator:
@@ -352,12 +385,15 @@ async def setup_application(interaction: discord.Interaction):
         return
 
 # --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
-# Ticket system & Ticket commands
+# endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-
-# Ticket button class
+# region Ticket system & Ticket commands
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Ticket button class
 class TicketButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -410,7 +446,9 @@ class TicketButton(discord.ui.View):
         await interaction.response.send_message("Ticket process started!", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-# Ticket close button class
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Ticket close button class
 class CloseTicketButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -424,7 +462,9 @@ class CloseTicketButton(discord.ui.View):
         await interaction.response.send_message(embed=embed, view=ConfirmCloseTicketButton(), ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-# Confirm close ticket button class
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Confirm close ticket button class
 class ConfirmCloseTicketButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -450,7 +490,9 @@ class ConfirmCloseTicketButton(discord.ui.View):
             pass  # Message was already deleted
 
 # --------------------------------------------------------------------------------------------
-# Approve ticket command
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Approve ticket command
 @client.tree.command(name="approve_ticket", description="Approves this ticket", guild=GUILD_ID)
 async def approve_ticket(interaction: discord.Interaction):
     channel = interaction.channel # get current channel
@@ -473,8 +515,9 @@ async def approve_ticket(interaction: discord.Interaction):
         return
 
 # --------------------------------------------------------------------------------------------
-# Deny ticket command
-# Approve ticket command
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Deny ticket command
 @client.tree.command(name="deny_ticket", description="Denies this ticket", guild=GUILD_ID)
 async def deny_ticket(interaction: discord.Interaction):
     channel = interaction.channel # get current channel
@@ -495,9 +538,11 @@ async def deny_ticket(interaction: discord.Interaction):
     else:
         await interaction.response.send_message("This command can only be used in ticket channels.", ephemeral=True)
         return
-    
+
 # --------------------------------------------------------------------------------------------
-# Ticket system setup command
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Ticket system setup command
 @client.tree.command(name="setup_ticket", description="Sets up the ticket system", guild=GUILD_ID)
 async def setup_ticket(interaction: discord.Interaction):
     if interaction.user.guild_permissions.administrator:
@@ -516,11 +561,15 @@ async def setup_ticket(interaction: discord.Interaction):
         return
 
 # --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
-# Moderation commands
+# endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-# unban class
+# region Moderation commands
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region unban class
 class UnbanButton(discord.ui.View):
     def __init__(self, user_id: int)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -533,7 +582,9 @@ class UnbanButton(discord.ui.View):
         await interaction.response.send_message(f"User {user} has been unbanned.", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-# Ban command
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Ban command
 @client.tree.command(name="ban_user", description="Bans a user from the server", guild=GUILD_ID)
 async def ban_user(interaction: discord.Interaction, user: discord.Member, reason: str):
     if interaction.user.guild_permissions.ban_members or interaction.user.guild_permissions.administrator:
@@ -556,12 +607,15 @@ async def ban_user(interaction: discord.Interaction, user: discord.Member, reaso
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-# Admin commands for bor reload or restart
+# region Admin commands for bot reload or restart
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-# Reload config command
+# region Reload config command
 @client.tree.command(name="reload_config", description="Reloads the configuration file", guild=GUILD_ID)
 async def reload_configuration(interaction: discord.Interaction):
     if interaction.user.guild_permissions.administrator:
@@ -572,7 +626,9 @@ async def reload_configuration(interaction: discord.Interaction):
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
-# Restart bot command
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Restart bot command
 @client.tree.command(name="restart_bot", description="Restarts the bot", guild=GUILD_ID)
 async def restart_bot_command(interaction: discord.Interaction):
     if interaction.user.guild_permissions.administrator:
@@ -583,8 +639,15 @@ async def restart_bot_command(interaction: discord.Interaction):
         return
 
 # --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
-## Events ##
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Events #
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 
@@ -592,11 +655,10 @@ async def restart_bot_command(interaction: discord.Interaction):
 
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-# join event
+# region join event
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-
-# Join message
+# region Join message
 async def on_member_join(member):
     print(f'{member} has joined the server.')
     channel = client.get_channel(welcome_channel_id)
@@ -616,6 +678,11 @@ async def on_member_join(member):
         await member.add_roles(discord.Object(driver_role_id)) # Assign a default role (replace 'driver role' with actual role)
 
 # --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
 
 client.run(TOKEN)
