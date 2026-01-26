@@ -1,7 +1,8 @@
 # This file contains all changable variables and texts for the bot
 import discord
 #--------------------------------------------------------------------------------------------
-# # rules text
+## Templates and Texts ##
+# rules text
 rules_text = (
     f"__***GENERAL RULES***__\n"
     f"§1. No slurs or hate speech.\n\n"
@@ -100,6 +101,7 @@ ticket_text = (
 "{member.mention} Please describe your issue or question in detail so that we can assist you effectively."
 )
 #--------------------------------------------------------------------------------------------
+## other config variables ##
 # Role IDs
 CEO_ROLE_ID = 1464698794452189427 
 MANAGER_ROLE_ID = None 
@@ -160,6 +162,13 @@ applications_groop_id = 1464698796792610819
 closed_applications_groop_id = 1464698801288773651
 ticket_groop_id = 1464698796792610821
 closed_tickets_groop_id = 1464698801288773651
+#--------------------------------------------------------------------------------------------
+#log channel IDs
+bot_log_channel_id = None
+application_log_channel_id = None
+ticket_log_channel_id = None
+punishment_log_channel_id = None
+warning_log_channel_id = None
 #--------------------------------------------------------------------------------------------
 # Guild ID
 GUILD_ID = discord.Object(1464698794175234375)  # guld(server) ID

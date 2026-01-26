@@ -79,6 +79,7 @@ class Client(commands.Bot):
                     self.add_view(TicketButton())  # Add the view to the bot
                     self.add_view(CloseTicketButton())  # Add the view to the bot
                     self.add_view(ConfirmCloseTicketButton())  # Add the view to the bot
+                    self.add_view(UnbanButton())  # Add the view to the bot
                     self.added = True
                     print('Commands added to the bot.')
                 except Exception as e: # Catch exceptions during adding commands
@@ -514,6 +515,47 @@ async def setup_ticket(interaction: discord.Interaction):
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
 
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# Moderation commands
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# unban class
+class UnbanButton(discord.ui.View):
+    def __init__(self, user_id: int)-> None:
+        super().__init__(timeout=None)  # No timeout for the view
+        self.user_id = user_id
+
+    @discord.ui.button(label="Unban User", style=discord.ButtonStyle.red, custom_id="unban_user_button")
+    async def unban_user_button_callback(self, interaction: discord.Interaction, button: discord.ui.Button):
+        user = await client.fetch_user(self.user_id)
+        await interaction.guild.unban(user)
+        await interaction.response.send_message(f"User {user} has been unbanned.", ephemeral=True)
+
+# --------------------------------------------------------------------------------------------
+# Ban command
+@client.tree.command(name="ban_user", description="Bans a user from the server", guild=GUILD_ID)
+async def ban_user(interaction: discord.Interaction, user: discord.Member, reason: str):
+    if interaction.user.guild_permissions.ban_members or interaction.user.guild_permissions.administrator:
+        await user.ban(reason=reason)
+        if punishment_log_channel_id is not None:
+            log_channel = client.get_channel(punishment_log_channel_id)
+            embed = discord.Embed(
+                title="User Banned",
+                description=f"User {user} has been banned by {interaction.user} ({interaction.user.id}) for reason: \n {reason}",
+                color=discord.Color.red()
+            )
+            embed.add_field(name="User ID", value=str(user.id), inline=True)
+            embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+            view = UnbanButton(user_id=user.id)
+            await log_channel.send(embed=embed, view=view)
+        else:
+            print("Punishment log channel ID is not set.")
+        await interaction.response.send_message(f"User {user} has been banned for reason: \n {reason}", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+
+# --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # Admin commands for bor reload or restart
