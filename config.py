@@ -137,8 +137,8 @@ JUNIOR_DISCORD_MODERATOR_ROLE_ID = None
 JUNIOR_DRIVE_MODERATOR_ROLE_ID = None
 # --------------------------------------------------------------------------------------------
 # region other roles
-veryfied_role_id = None
-driver_role_id = None
+veryfied_role_id = 1464698794351394950
+driver_role_id = 1464698794422567088
 # --------------------------------------------------------------------------------------------
 # region self roles
 # --------------------------------------------------------------------------------------------
@@ -157,7 +157,6 @@ self_role_iberia_role_id = [1464698794305388704, "iberia"]
 self_role_italia_role_id = [1464698794305388703, "italia"]
 self_role_road_to_the_black_sea_role_id = [1464698794305388702, "road_to_the_black_sea"]
 self_role_scandinavia_role_id = [1464698794305388701, "scandinavia"]
-# --
 self_role_vive_la_france_role_id = [1464698794305388700, "vive_la_france"]
 self_role_greece_role_id = [1464698794305388699, "greece"]
 self_role_west_balkans_role_id = [1464698794254794963, "west_balkans"]
@@ -172,14 +171,12 @@ self_role_utah_role_id = [1464698794254794959, "utah"]
 self_role_colorado_role_id = [1464698794254794958, "colorado"]
 self_role_texas_self_role_id = [1464698794254794957, "texas"]
 self_role_oklahoma_role_id = [1464698794254794956, "oklahoma"]
-# --
 self_role_nebraska_role_id = [1464698794254794955, "nebraska"]
 self_role_missouri_role_id = [1464698794254794954, "missouri"]
 self_role_new_mexico_role_id = [1464698794175234384, "new_mexico"]
 self_role_washington_role_id = [1464698794175234383, "washington"]
 self_role_idaho_role_id = [1464698794175234382, "idaho"]
 self_role_wyoming_role_id = [1464698794175234381, "wyoming"]
-# --
 self_role_montana_role_id = [1464698794175234380, "montana"]
 self_role_kansas_role_id = [1464698794175234379, "kansas"]
 self_role_arkansas_role_id = [1464698794175234378, "arkansas"]
@@ -190,46 +187,43 @@ self_role_iowa_role_id = [1464698794175234377, "iowa"]
 # region self roles layout
 self_role_id = None
 self_role_massage_nr_1 = [self_role_keyboard_role_id, self_role_mouse_role_id, self_role_wheel_role_id, self_role_controller_role_id]
-self_role_massage_nr_2 = [self_role_beyond_the_baltic_sea_role_id, self_role_going_east_role_id, self_role_iberia_role_id, self_role_italia_role_id, self_role_road_to_the_black_sea_role_id, self_role_scandinavia_role_id]
-self_role_massage_nr_3 = [self_role_vive_la_france_role_id, self_role_greece_role_id, self_role_west_balkans_role_id, self_role_nordic_horizons_role_id]
-self_role_massage_nr_4 = [self_role_arizona_role_id, self_role_oregon_role_id, self_role_utah_role_id, self_role_colorado_role_id, self_role_texas_self_role_id, self_role_oklahoma_role_id]
-self_role_massage_nr_5 = [self_role_nebraska_role_id, self_role_missouri_role_id, self_role_new_mexico_role_id, self_role_washington_role_id, self_role_idaho_role_id, self_role_wyoming_role_id]
-self_role_massage_nr_6 = [self_role_montana_role_id, self_role_kansas_role_id, self_role_arkansas_role_id, self_role_iowa_role_id]
-self_role_numbers = 6
-self_role_number_layout = [self_role_massage_nr_1, self_role_massage_nr_2, self_role_massage_nr_3, self_role_massage_nr_4, self_role_massage_nr_5, self_role_massage_nr_6]
+self_role_massage_nr_2 = [self_role_beyond_the_baltic_sea_role_id, self_role_going_east_role_id, self_role_iberia_role_id, self_role_italia_role_id, self_role_road_to_the_black_sea_role_id, self_role_scandinavia_role_id, self_role_vive_la_france_role_id, self_role_greece_role_id, self_role_west_balkans_role_id, self_role_nordic_horizons_role_id]
+self_role_massage_nr_3 = [self_role_arizona_role_id, self_role_oregon_role_id, self_role_utah_role_id, self_role_colorado_role_id, self_role_texas_self_role_id, self_role_oklahoma_role_id, self_role_nebraska_role_id, self_role_missouri_role_id, self_role_new_mexico_role_id, self_role_washington_role_id, self_role_idaho_role_id, self_role_wyoming_role_id, self_role_montana_role_id, self_role_kansas_role_id, self_role_arkansas_role_id, self_role_iowa_role_id]
+self_role_numbers = 3
+self_role_number_layout = [self_role_massage_nr_1, self_role_massage_nr_2, self_role_massage_nr_3]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region self tietles
 self_role_title_1 = "Steering"
-self_role_title_2 = "ETS DLC 001"
-self_role_title_3 = "ETS DLC 002"
-self_role_title_4 = "ATS DLC 001"
-self_role_title_5 = "ATS DLC 002"
-self_role_title_6 = "ATS DLC 003"
-self_role_title = [self_role_title_1, self_role_title_2, self_role_title_3, self_role_title_4, self_role_title_5, self_role_title_6]
+self_role_title_2 = "ETS DLC "
+self_role_title_3 = "ATS DLC"
+self_role_title = [self_role_title_1, self_role_title_2, self_role_title_3]
 # --------------------------------------------------------------------------------------------
 # endregion
 # # --------------------------------------------------------------------------------------------
 # region self discriptions
 self_role_description_1 = "Choose your steering wheel, mouse, keyboard or controller role to let other members know how you play!"
-self_role_description_2 = f"Chose the Map dlc's you have for ETS2  (here from <@&{self_role_beyond_the_baltic_sea_role_id[0]}> to <@&{self_role_scandinavia_role_id[0]}>)"
-self_role_description_3 = f"Chose the Map dlc's you have for ETS2  (here from <@&{self_role_vive_la_france_role_id[0]}> to <@&{self_role_nordic_horizons_role_id[0]}>)"
-self_role_description_4 = f"Chose the Map dlc's you have for ATS (here from <@&{self_role_arizona_role_id[0]}> to <@&{self_role_oklahoma_role_id[0]}>)"
-self_role_description_5 = f"Chose the Map dlc's you have for ATS (here from <@&{self_role_nebraska_role_id[0]}> to <@&{self_role_wyoming_role_id[0]}>)"
-self_role_description_6 = f"Chose the Map dlc's you have for ATS (here from <@&{self_role_montana_role_id[0]}> to <@&{self_role_iowa_role_id[0]}>)"
-self_role_description = [self_role_description_1, self_role_description_2, self_role_description_3, self_role_description_4, self_role_description_5, self_role_description_6]
+self_role_description_2 = f"Chose the Map dlc's you have for ETS2"
+self_role_description_3 = f"Chose the Map dlc's you have for ATS"
+self_role_description = [self_role_description_1, self_role_description_2, self_role_description_3]
 # --------------------------------------------------------------------------------------------
 # endregion
 # # ------------------------------------------------------------------------------------------
 # region self colors
 self_role_color_1 = discord.Color.yellow()
 self_role_color_2 = discord.Color.green()
-self_role_color_3 = discord.Color.green()
-self_role_color_4 = discord.Color.dark_green()
-self_role_color_5 = discord.Color.dark_green()
-self_role_color_6 = discord.Color.dark_green()
-self_role_color = [self_role_color_1, self_role_color_2, self_role_color_3, self_role_color_4, self_role_color_5, self_role_color_6]
+self_role_color_3 = discord.Color.dark_green()
+self_role_color = [self_role_color_1, self_role_color_2, self_role_color_3]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region self button styles
+# Available styles: discord.ButtonStyle.primary, secondary, success, danger
+self_role_button_style_1 = discord.ButtonStyle.primary
+self_role_button_style_2 = discord.ButtonStyle.success
+self_role_button_style_3 = discord.ButtonStyle.secondary
+self_role_button_style = [self_role_button_style_1, self_role_button_style_2, self_role_button_style_3]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
