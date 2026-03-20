@@ -3,62 +3,109 @@ import discord
 # --------------------------------------------------------------------------------------------
 # region Templates and Texts #
 # --------------------------------------------------------------------------------------------
-# region rules text
-rules_text = (
-    f"__***GENERAL RULES***__\n"
-    f"§1. No slurs or hate speech.\n\n"
-    f"§2. Advertising is not allowed.\n\n"
-    f"§3. No sexist, racist, discriminatory, extremist or otherwise harmful comments.\n\n"
-    f"§4. Do not share private or personal data without the explicit consent of the person concerned.\n\n"
-    f"§5. Do not insult or provoke moderators or staff members.\n\n"
-    f"§6. No aggressive behavior or harassment.\n\n"
-    f"§7. Conflicts with the team must be discussed privately, not publicly.\n\n"
-    f"§8. Threats of any kind (real-life, digital, emotional, etc.) are prohibited.\n\n"
-    f"§9. Use all channels only for their intended purposes.\n\n"
-    f"§10. GIFs are allowed as long as they remain youth-friendly.\n\n"
-    f"§11. Begging for ranks, roles, or special privileges is forbidden.\n\n"
-    f"§12. Minimum age for server access is 13+.\n\n"
-    f"§13. No political or religious debates to avoid unnecessary conflict.\n\n"
-    f"§14.  Follow staff instructions immediately when given.\n\n"
-    f"§15. Use common sense. (if you think something might be a problem, don’t do it.)\n\n"
-    f"__***CHAT RULES***__\n"
-    f"§1. No unnecessary pinging of members or staff.\n\n"
-    f"§2. Any image sent in the Discord may be used for the VTC website (by posting it, you give permission).\n\n"
-    f"§3. Avoid spamming reactions, emojis, or repeated messages.\n\n"
-    f"§4. English or the server’s main language only, unless the channel allows otherwise.\n\n"
-    f"__***VOICE CHANNEL RULES***__\n"
-    f"§1. No recording voices without permission.\n"
-    f"ㅤㅤ§1.1. Drives may be recorded; by participating, you\n"
-    f"ㅤㅤconsent to your voice being used (e.g., YouTube, videos).\n"
-    f"§2. Bots may not be exploited or manipulated.\n\n"
-    f"§3. Soundboards are allowed, but do not overuse them.\n\n"
-    f"§4. Avoid loud background noises (construction, yelling, fans, etc.). [we know sometimes you can\'t avoid it]\n"
-    f"ㅤㅤ$4.1. But maybe use push-to-talk if your background noise\n"
-    f"ㅤㅤcannot be controlled.\n\n"
-    f"$5. Microphone abuse is prohibited.\n\n"
-    f"$6. Keep conversations friendly and avoid talking over others.\n\n"
-    f"__***GAME RULES***__\n"
-    f"§1. Be nice and respectful to all players.\n\n"
-    f"§2. No speeding beyond the event/game rules.\n\n"
-    f"§3. Do not abuse the horn.\n\n"
-    f"§4. Follow traffic rules during convoys unless instructed otherwise.\n\n"
-    f"§5. Keep a safe distance to avoid collisions.\n\n"
-    f"__***DRIVE / EVENT RULES***__\n"
-    f"§1. The event planner has the highest authority during the drive.\n"
-    f"ㅤㅤ§1.1. The organizer may remove participants from an\n"
-    f"ㅤㅤevent for misbehavior.\n"
-    f"ㅤㅤ§1.2. Only the CEO and COO outrank the organizer.\n"
-    f"ㅤㅤ§1.3. Default hierarchy:\n"
-    f"ㅤㅤCEO ← COO ← Organizer ←\n"
-    f"ㅤㅤ← Event-Team ← Staff ← Drivers\n\n"
-    f"§2. Follow convoy instructions immediately to prevent disruptions. (As long as they play by the TMP rules.)\n\n"
-    f"§3. No overtaking unless explicitly permitted.\n\n"
-    f"§4. Stay in your position/slot unless told otherwise or unless ther is no given position/slot.\n\n"
-    f"§5. Please try  to join on time.\n\n"
-    f"__***FINAL NOTES***__\n"
-    f"The Discord ToS always apply. Not knowing the rules does not protect you from consequences.\n"
-    f"If you have any further questions or need clarification, feel free to contact the team."
+# region rules titel and descriptions
+rules_title_welcome = "👋 Welcome to /:\ Furry Services!"
+rules_description_welcome = (
+    f"Welcome to our community! 🚛\n\n"
+    f"These rules apply to Discord, in-game, and during events.\n"
+    f"We’re here to have fun, drive together, and keep things respectful.\n\n"
+    f"If you’re unsure about something, just use common sense ^^"
 )
+rules_title_general = "🌐 General Rules"
+rules_description_general = (
+    f"• Be respectful, no hate speech or discrimination\n"
+    f"• No advertising or self-promo without permission\n"
+    f"• No harassment, toxicity, or drama\n"
+    f"• No threats (seriously, just don’t)\n"
+    f"• Respect staff and listen when asked\n"
+    f"• Keep problems in DMs, not public chats\n"
+    f"• No impersonating others\n"
+    f"• No political/religious debates\n"
+    f"• Don’t share personal info without consent\n"
+    f"• Keep content friendly\n"
+    f"• You must be 13+\n"
+    f"• Use common sense at all times\n"
+)
+rules_title_chat = "💬 Chat Rules"
+rules_description_chat = (
+    f"• No spam (messages, emojis, reactions)\n"
+    f"• Don’t ping people/staff for no reason\n"
+    f"• Use the main language of the server\n"
+    f"• Stay in the right channels\n"
+    f"• Don’t type in ALL CAPS or weird spammy text\n"
+    f"• Screenshots/images may be used for VTC media\n"
+    f"• No NSFW content\n"
+    f"• Use threads for long discussions"
+)
+rules_title_voice = "🔊 Voice Chat"
+rules_description_voice = (
+    f"• Don’t record people without permission\n"
+    f"• Events/drives may be recorded (you joining = okay with it)\n"
+    f"• Try to avoid loud background noise\n"
+    f"• Use push-to-talk if needed\n"
+    f"• No mic spamming or ear-rape\n"
+    f"• Soundboards are fine, don’t overdo it\n"
+    f"• Don’t talk over others"
+)
+rules_title_in_game = "🎮 In-Game Rules"
+rules_description_in_game = (
+    f"• Follow TruckersMP rules\n"
+    f"• Be respectful to everyone on the road\n"
+    f"• Stick to event speed limits\n"
+    f"• Don’t spam your horn\n"
+    f"• Drive safe and stay in control"
+)
+rules_title_convoys_events = "🚛 Convoys & Events"
+rules_description_convoys_events = (
+    f"none"
+)
+rules_title_vtc = "🏢 VTC rules"
+rules_description_vtc = (
+    f"• Represent the VTC in a good way\n"
+    f"• Stay somewhat active\n"
+    f"• Be chill with other members\n"
+    f"• Don’t do anything that makes the VTC look bad\n"
+    f"• Join events when you can"
+)
+rules_title_breaking = "⚠️ Breaking Rules"
+rules_description_breaking = (
+    f"If you break the rules, it can lead to:\n"
+    f"• Warning\n"
+    f"• Kick\n"
+    f"• Ban\n\n"
+    f"Staff decisions are final... just don’t make it that far 😄"
+)
+rules_title_end = "❤️ That’s It"
+rules_description_end = (
+    f"We’re here to have fun, drive together, and enjoy the game 🚛\n"
+    f"Don’t overthink it... just be a decent fluff or human ^^\n"
+    f"Welcome to the family! 🐾\n\n"
+    f"Kind regards,\n"
+    f"/:\ Furry Services Team"
+)
+
+rules_titles = [
+    rules_title_welcome,
+    rules_title_general,
+    rules_title_chat,
+    rules_title_voice,
+    rules_title_in_game,
+    rules_title_convoys_events,
+    rules_title_vtc,
+    rules_title_breaking,
+    rules_title_end
+]
+rules_descriptions = [
+    rules_description_welcome,
+    rules_description_general,
+    rules_description_chat,
+    rules_description_voice,
+    rules_description_in_game,
+    rules_description_convoys_events,
+    rules_description_vtc,
+    rules_description_breaking,
+    rules_description_end
+]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -123,22 +170,29 @@ ticket_text = (
 # --------------------------------------------------------------------------------------------
 # region Role IDs
 CEO_ROLE_ID = 1464698794452189427 
+COO_ROLE_ID = None
 MANAGER_ROLE_ID = None 
 JUNIOR_MANAGER_ROLE_ID = None  
-HEAD_DISCORD_MODERATOR_ROLE_ID = None
+HEAD_DISCORD_MOD_ROLE_ID = None
 HEAD_EVENT_TEAM_ROLE_ID = None 
-HEAD_DRIVE_MODERATOR_ROLE_ID = None
-HEAD_RECRUITER_ROLE_ID = None 
-TRACKERS_MANAGER_ROLE_ID = None  
-DISCORD_MODERATOR_ROLE_ID = None  
-EVENT_TEAM_ROLE_ID = None  
-DRIVE_MODERATOR_ROLE_ID = None  
-WEBSITE_ROLE_ID = None  
-RECRUTER_ROLE_ID = None  
-JUNIOR_DISCORD_MODERATOR_ROLE_ID = None  
-JUNIOR_DRIVE_MODERATOR_ROLE_ID = None
-JUNIOR_WEBSITE_ROLE_ID = None
-JUNIOR_RECRUTER_ROLE_ID = None
+HEAD_DRIVE_MOD_ROLE_ID = None
+HEAD_RECRUITER_ROLE_ID = None
+HEAD_WEBSITE_ROLE_ID = None
+HEAD_MEDIA_ROLE_ID = None
+DISCORD_MOD_ROLE_ID = None
+JR_DISCORD_MOD_ROLE_ID = None
+EVENT_TEAM_ROLE_ID = None
+JR_EVENT_TEAM_ROLE_ID = None
+DRIVE_MOD_ROLE_ID = None
+JR_DRIVE_MOD_ROLE_ID = None
+TRACKERS_MANAGER_ROLE_ID = None
+RECRUTER_ROLE_ID = None
+JR_RECRUTER_ROLE_ID = None
+WEBSITE_ROLE_ID = None
+JR_WEBSITE_ROLE_ID = None
+MEDIA_ROLE_ID = None
+JR_MEDIA_ROLE_ID = None
+
 # --------------------------------------------------------------------------------------------
 # region other roles
 veryfied_role_id = 1464698794351394950
@@ -238,26 +292,140 @@ self_role_button_style = [self_role_button_style_1, self_role_button_style_2, se
 # region Role hierarchy list
 ROLE_HIERARCHY = [
     CEO_ROLE_ID,
+    COO_ROLE_ID,
     MANAGER_ROLE_ID,
     JUNIOR_MANAGER_ROLE_ID,
-    TRACKERS_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
-    WEBSITE_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID,
     EVENT_TEAM_ROLE_ID,
+    JR_EVENT_TEAM_ROLE_ID,
+    DRIVE_MOD_ROLE_ID,
+    JR_DRIVE_MOD_ROLE_ID,
+    TRACKERS_MANAGER_ROLE_ID,
     RECRUTER_ROLE_ID,
-    DISCORD_MODERATOR_ROLE_ID,
-    DRIVE_MODERATOR_ROLE_ID,
-    JUNIOR_DISCORD_MODERATOR_ROLE_ID,
-    JUNIOR_DRIVE_MODERATOR_ROLE_ID
+    JR_RECRUTER_ROLE_ID,
+    WEBSITE_ROLE_ID,
+    JR_WEBSITE_ROLE_ID,
+    MEDIA_ROLE_ID,
+    JR_MEDIA_ROLE_ID
 ]
 # --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Role max slots
+ROLE_MAX_SLOTS = [
+    CEO_MAX_SLOTS := 1,
+    COO_MAX_SLOTS := 1,
+    MANAGER_MAX_SLOTS := 1,
+    JUNIOR_MANAGER_MAX_SLOTS := 1,
+    HEAD_DISCORD_MOD_MAX_SLOTS := 1,
+    HEAD_EVENT_TEAM_MAX_SLOTS := 1,
+    HEAD_DRIVE_MOD_MAX_SLOTS := 1,
+    HEAD_RECRUITER_MAX_SLOTS := 1,
+    HEAD_WEBSITE_MAX_SLOTS := 1,
+    HEAD_MEDIA_MAX_SLOTS := 1,
+    DISCORD_MOD_MAX_SLOTS := 1,
+    JR_DISCORD_MOD_MAX_SLOTS := 2,
+    EVENT_TEAM_MAX_SLOTS := 4,
+    JR_EVENT_TEAM_MAX_SLOTS := 2,
+    DRIVE_MOD_MAX_SLOTS := 6,
+    JR_DRIVE_MOD_MAX_SLOTS := 2,
+    TRACKERS_MANAGER_MAX_SLOTS := 1,
+    RECRUTER_MAX_SLOTS := 3,
+    JR_RECRUTER_MAX_SLOTS := 1,
+    WEBSITE_MAX_SLOTS := 2,
+    JR_WEBSITE_MAX_SLOTS := 1,
+    MEDIA_MAX_SLOTS := 2,
+    JR_MEDIA_MAX_SLOTS := 1
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region application slots and template variables
+curent_discord_mods = 0
+curent_jr_discord_mods = 0
+curent_event_team = 0
+curent_jr_event_team = 0
+curent_drive_mods = 0
+curent_jr_drive_mods = 0
+curent_recruiters = 0
+curent_jr_recruiters = 0
+curent_website_team = 0
+curent_jr_website_team = 0
+curent_media_team = 0
+curent_jr_media_team = 0
+
+application_slots_text = (
+    f"Slots location for positions are as follows:\n\n"
+    f"Discord Moderator Team:\n"
+    f"    Normal: {curent_discord_mods}/{DISCORD_MOD_MAX_SLOTS}\n"
+    f"    Junior: {curent_jr_discord_mods}/{JR_DISCORD_MOD_MAX_SLOTS}\n\n"
+    f"Event Team:\n"
+    f"    Normal: {curent_event_team}/{EVENT_TEAM_MAX_SLOTS}\n"
+    f"    Junior: {curent_jr_event_team}/{JR_EVENT_TEAM_MAX_SLOTS}\n\n"
+    f"Drive Moderator Team:\n"
+    f"    Normal: {curent_drive_mods}/{DRIVE_MOD_MAX_SLOTS}\n"
+    f"    Junior: {curent_jr_drive_mods}/{JR_DRIVE_MOD_MAX_SLOTS}\n\n"
+    f"Recruiter Team:\n"
+    f"    Normal: {curent_recruiters}/{RECRUTER_MAX_SLOTS}\n"
+    f"    Junior: {curent_jr_recruiters}/{JR_RECRUTER_MAX_SLOTS}\n\n"
+    f"Website Team:\n"
+    f"    Normal: {curent_website_team}/{WEBSITE_MAX_SLOTS}\n"
+    f"    Junior: {curent_jr_website_team}/{JR_WEBSITE_MAX_SLOTS}\n\n"
+    f"Media Team:\n"
+    f"    Normal: {curent_media_team}/{MEDIA_MAX_SLOTS}\n"
+    f"    Junior: {curent_jr_media_team}/{JR_MEDIA_MAX_SLOTS}\n\n"
+)
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Application team roles that will have access to application channels
 APPLICATION_CHANNEL_ROLES_DEFAULT = [
     CEO_ROLE_ID, 
+    COO_ROLE_ID,
     JUNIOR_MANAGER_ROLE_ID,
-    MANAGER_ROLE_ID
+    MANAGER_ROLE_ID,
+    ]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Application team roles that will be showing at the application slots message
+APPLICATION_CHANNEL_ROLES_SLOTS = [
+    DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID,
+    EVENT_TEAM_ROLE_ID,
+    JR_EVENT_TEAM_ROLE_ID,
+    DRIVE_MOD_ROLE_ID,
+    JR_DRIVE_MOD_ROLE_ID,
+    RECRUTER_ROLE_ID,
+    JR_RECRUTER_ROLE_ID,
+    WEBSITE_ROLE_ID,
+    JR_WEBSITE_ROLE_ID,
+    MEDIA_ROLE_ID,
+    JR_MEDIA_ROLE_ID
+    ]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Application slots saved curent number of member
+APPLICATION_CHANNEL_ROLES_SLOTS = [
+    discord_mods := 0,
+    jr_discord_mods := 0,
+    event_team := 0,
+    jr_event_team := 0,
+    drive_mod := 0,
+    jr_drive_mod := 0,
+    recruter := 0,
+    jr_recruter := 0,
+    website := 0,
+    jr_website := 0,
+    media := 0,
+    jr_media := 0
     ]
 # --------------------------------------------------------------------------------------------
 # endregion
@@ -265,31 +433,37 @@ APPLICATION_CHANNEL_ROLES_DEFAULT = [
 # region Ticket team roles that will have access to ticket channels
 TICKET_CHANNEL_ROLES_DEFAULT = [
     CEO_ROLE_ID,
+    COO_ROLE_ID,
     MANAGER_ROLE_ID,
     JUNIOR_MANAGER_ROLE_ID,
-    DISCORD_MODERATOR_ROLE_ID,
-    DRIVE_MODERATOR_ROLE_ID,
-    JUNIOR_DISCORD_MODERATOR_ROLE_ID,
-    JUNIOR_DRIVE_MODERATOR_ROLE_ID
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID,
     ]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region channel IDs
 welcome_channel_id = 1464698795831984383
+application_channel_id = 1464698796792610817
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region channel groups IDs
-applications_groop_id = 1464698796792610819
-closed_applications_groop_id = 1464698801288773651
-ticket_groop_id = 1464698796792610821
-closed_tickets_groop_id = 1464698801288773651
+application_group_id = 1464698796792610819
+closed_applications_group_id = 1464698801288773651
+ticket_group_id = 1464698796792610821
+closed_tickets_group_id = 1464698801288773651
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region log channel IDs
-bot_log_channel_id = None
+bot_log_channel_id = 1464698800974332016
 application_log_channel_id = None
 ticket_log_channel_id = None
 punishment_log_channel_id = None
