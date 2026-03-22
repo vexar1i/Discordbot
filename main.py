@@ -95,6 +95,8 @@ class Client(commands.Bot):
                     self.add_view(TicketButton())  # Add the view to the bot
                     self.add_view(CloseTicketButton())  # Add the view to the bot
                     self.add_view(ConfirmCloseTicketButton())  # Add the view to the bot
+                    self.add_view(DenyApplicationButton())  # Add the view to the bot
+                    self.add_view(ApproveApplicationButton())  # Add the view to the bot
                     for message_index, role_entries in enumerate(self_role_number_layout):
                         style = get_self_role_button_style(message_index)
                         self.add_view(SelfRoleView(role_entries, message_index=message_index, button_style=style))  # Register persistent self-role views
@@ -113,7 +115,7 @@ class Client(commands.Bot):
                     description=f"The bot has started and is ready to use. Logged in as {self.user}.",
                     color=discord.Color.green()
                 )
-                embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+                embed.set_thumbnail(url=f"{thumbnail}")
                 embed.set_footer(text=f"Bot started at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} MET Thanks to Cutie Ashien")
                 await channel.send(embed=embed)
             else:
@@ -191,7 +193,7 @@ async def setup_rules(interaction: discord.Interaction):
                 description=description,
                 color=discord.Color.blue()
             )
-            embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+            embed.set_thumbnail(url=f"{thumbnail}")
 
             is_last = index == (len(rules_titles) - 1)
             if is_last:
@@ -200,6 +202,38 @@ async def setup_rules(interaction: discord.Interaction):
                 await channel.send(embed=embed)
 
         await interaction.followup.send("Rules setup complete.", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Refresh rules command to delet old rules messages and resend them with the updated rules from config
+@client.tree.command(name="refresh_rules", description="Refreshes the rules message", guild=GUILD_ID)
+async def refresh_rules(interaction: discord.Interaction):
+    if interaction.user.guild_permissions.administrator:
+        await interaction.response.defer(ephemeral=True)
+        channel = interaction.channel # get current channel
+        async for message in channel.history(limit=200):
+            if message.author == client.user and message.embeds and message.embeds[0].title in rules_titles:
+                await message.delete()
+
+        for index, (title, description) in enumerate(zip(rules_titles, rules_descriptions)):
+            embed = discord.Embed(
+                title=title,
+                description=description,
+                color=discord.Color.blue()
+            )
+            embed.set_thumbnail(url=f"{thumbnail}")
+
+            is_last = index == (len(rules_titles) - 1)
+            if is_last:
+                await channel.send(embed=embed, view=RuleButton())
+            else:
+                await channel.send(embed=embed)
+
+        await interaction.followup.send("Rules refreshed successfully.", ephemeral=True)
     else:
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
@@ -251,7 +285,6 @@ async def refresh_application_slots():
             return
 
         updated_slots_text = get_application_slots_text(guild)
-        print("Application slots refreshed.")
 
         channel = client.get_channel(application_channel_id)
         if channel is None:
@@ -268,8 +301,9 @@ async def refresh_application_slots():
             description=updated_slots_text,
             color=discord.Color.green()
         )
-        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+        embed.set_thumbnail(url=f"{thumbnail}")
         await message.edit(embed=embed)
+        print("Application slots refreshed.")
     except Exception as e:
         print(f"Error refreshing application slots: {e}")
 
@@ -309,7 +343,7 @@ async def setup_application(interaction: discord.Interaction):
             description=updated_slots_text,
             color=discord.Color.green()
         )
-        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+        embed.set_thumbnail(url=f"{thumbnail}")
 
         slots_message = await find_message_by_embed_title(channel, "Application Slots")
         if slots_message is None:
@@ -325,6 +359,106 @@ async def setup_application(interaction: discord.Interaction):
         await interaction.response.send_message("Application setup complete.", ephemeral=True)
     else:
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Application accept button class
+class ApproveApplicationButton(discord.ui.View):
+    def __init__(self)-> None:
+        super().__init__(timeout=None)  # No timeout for the view
+
+    @discord.ui.button(label="Approve Application", style=discord.ButtonStyle.green, custom_id="approve_application_button")
+    async def approve_application_button_callback(self, interaction, button):
+        # checks if its not the applicant trying to approve the application and if the user has the staff role
+        if interaction.user.guild_permissions.administrator or any(role.id in APPLICATION_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None) or any(role.id in APPLICATION_CHANNEL_ROLES_HEAD for role in interaction.user.roles if role.id is not None):
+            # Find the applicant from the channel's permission overwrites
+            applicant = None
+            for target, overwrite in interaction.channel.overwrites.items():
+                if isinstance(target, discord.Member) and target != interaction.guild.me:
+                    applicant = target
+                    break
+
+            # Determine which junior role to assign based on the channel name
+            channel_name = interaction.channel.name
+            role_to_add = None
+            if channel_name.startswith("application-discord-mod-"):
+                role_to_add = interaction.guild.get_role(JR_DISCORD_MOD_ROLE_ID)
+            elif channel_name.startswith("application-event-team-"):
+                role_to_add = interaction.guild.get_role(JR_EVENT_TEAM_ROLE_ID)
+            elif channel_name.startswith("application-drive-mod-"):
+                role_to_add = interaction.guild.get_role(JR_DRIVE_MOD_ROLE_ID)
+            elif channel_name.startswith("application-recruiter-"):
+                role_to_add = interaction.guild.get_role(JR_RECRUTER_ROLE_ID)
+            elif channel_name.startswith("application-website-team-"):
+                role_to_add = interaction.guild.get_role(JR_WEBSITE_ROLE_ID)
+            elif channel_name.startswith("application-media-team-"):
+                role_to_add = interaction.guild.get_role(JR_MEDIA_ROLE_ID)
+
+            if applicant is not None and role_to_add is not None:
+                try:
+                    await applicant.add_roles(role_to_add)
+                    await applicant.add_roles(interaction.guild.get_role(STAFF_ROLE_ID))
+                except discord.errors.Forbidden:
+                    await interaction.response.send_message("Could not assign role: missing permissions.", ephemeral=True)
+                    return
+
+            embed = discord.Embed(
+                title="Application Approved",
+                description="Your application has been approved by the staff. This applicaton will be colosed soon. If you have any questions, please contact the staff.",
+                color=discord.Color.green()
+            )
+            embed.set_thumbnail(url=f"{thumbnail}")
+            await interaction.response.send_message(embed=embed)
+        else:
+            await interaction.response.send_message("You do not have permission to use this.", ephemeral=True)
+
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Application deny button class
+class DenyApplicationButton(discord.ui.View):
+    def __init__(self)-> None:
+        super().__init__(timeout=None)  # No timeout for the view
+
+    @discord.ui.button(label="Deny Application", style=discord.ButtonStyle.red, custom_id="deny_application_button")
+    async def deny_application_button_callback(self, interaction, button):
+        # checks if its not the applicant trying to deny the application and if the user has the staff role
+        if interaction.user.guild_permissions.administrator or any(role.id in APPLICATION_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None) or any(role.id in APPLICATION_CHANNEL_ROLES_HEAD for role in interaction.user.roles if role.id is not None):
+            embed = discord.Embed(
+                title="Application Denied",
+                description="Your application has been denied by the staff. This applicaton will be colosed soon. If you have any questions, please contact the staff.",
+                color=discord.Color.red()
+            )
+            embed.set_thumbnail(url=f"{thumbnail}")
+            await interaction.response.send_message(embed=embed)
+        else:
+            await interaction.response.send_message("You do not have permission to use this.", ephemeral=True)
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Close Application command for staff to close the application channel after approving or denying the application
+@client.tree.command(name="close_application", description="Closes this application channel", guild=GUILD_ID)
+async def close_application(interaction: discord.Interaction):
+    channel = interaction.channel # get current channel
+    if channel.name.startswith("application-"):
+        if interaction.user.guild_permissions.administrator or any(role.id in APPLICATION_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None) or any(role.id in APPLICATION_CHANNEL_ROLES_HEAD for role in interaction.user.roles if role.id is not None):
+            await channel.edit(name=f"closed-{channel.name}", reason="Application closed", category=discord.utils.get(interaction.guild.categories, id=closed_applications_group_id))
+            await channel.set_permissions(interaction.guild.default_role, view_channel=False, read_messages=False)
+            applicant = None
+            for target, overwrite in interaction.channel.overwrites.items():
+                if isinstance(target, discord.Member) and target != interaction.guild.me:
+                    applicant = target
+                    break
+            await channel.set_permissions(applicant, view_channel=False, read_messages=False, send_messages=False)
+            
+            await interaction.response.send_message("Application channel closed.", ephemeral=True)
+        else:
+            await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+            return
+    else:
+        await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
         return
 
 # --------------------------------------------------------------------------------------------
@@ -461,8 +595,13 @@ class AplicationCreateChanel():
             description=application_text.format(member=self.interaction.user), 
             color=discord.Color.green()
             )
-        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
-        await channel.send(content=', '.join([f"<@&{role_id}>" for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT if role_id is not None]),embed=embed)
+        embed.set_thumbnail(url=f"{thumbnail}")
+        combined_view = discord.ui.View(timeout=None)
+        for item in ApproveApplicationButton().children:
+            combined_view.add_item(item)
+        for item in DenyApplicationButton().children:
+            combined_view.add_item(item)
+        await channel.send(content=', '.join([f"<@&{role_id}>" for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT if role_id is not None]),embed=embed, view=combined_view)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -525,13 +664,187 @@ async def setup_application(interaction: discord.Interaction):
         channel = interaction.channel # get current channel
         embed = discord.Embed(
             title="Application",
-            description="Please press the button below to start your application.",
+            description="Please Select your application from the dropdown menu below to start the application process.",
             color=discord.Color.green()
         )
-        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+        embed.set_thumbnail(url=f"{thumbnail}")
         view = ApplicationDropdown()
         await channel.send(embed=embed, view=view)
         await interaction.response.send_message("Application setup complete.", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Drive request system & Drive request commands
+# --------------------------------------------------------------------------------------------
+# region setup event calender command
+@client.tree.command(name="setup_drive_request_calender", description="Sets up the drive request calender", guild=GUILD_ID)
+async def setup_drive_request_calender(interaction: discord.Interaction):
+    if interaction.user.guild_permissions.administrator:
+        channel = interaction.channel # get current channel
+        calendar_title = globals().get("drive_request_calender_title") or globals().get("drive_calender_title") or "Drive Calendar"
+        calendar_description = globals().get("drive_request_calender_description") or globals().get("drive_calender_description") or "Calendar description is not configured."
+        embed = discord.Embed(
+            title=calendar_title,
+            description=calendar_description,
+            color=discord.Color.green()
+        )
+        embed.set_thumbnail(url=f"{thumbnail}")
+        await channel.send(embed=embed)
+        await interaction.response.send_message("Drive request calender setup complete.", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region grabbing the curent number of drives in the provided month
+async def get_drive_request_slots_text(guild: discord.Guild, month: int | None = None) -> int:
+    month_names = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    ]
+
+    if month is None:
+        month = time.localtime().tm_mon
+
+    if month < 1 or month > 12:
+        return 0
+
+    channel = guild.get_channel(drive_request_channel_id) or client.get_channel(drive_request_channel_id)
+    if channel is None or not hasattr(channel, "history"):
+        return 0
+
+    calendar_title = globals().get("drive_request_calender_title") or globals().get("drive_calender_title")
+    if not calendar_title:
+        return 0
+
+    message = await find_message_by_embed_title(channel, calendar_title)
+    if message is None or not message.embeds:
+        return 0
+
+    description = message.embeds[0].description or ""
+    month_name = month_names[month - 1]
+
+    match = re.search(rf"(?im)^\s*{re.escape(month_name)}\s*:\s*(\d+)\s*/\s*\d+\s*drives?\s*$", description)
+    if not match:
+        return 0
+
+    return int(match.group(1))
+
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Drive request create chanel class only if slots are not full for this month
+class DriveRequestCreateChanel():
+    def __init__(self, interaction: discord.Interaction, month: str):
+        self.interaction = interaction
+        self.month = month
+
+    async def _send_ephemeral(self, content: str):
+        if self.interaction.response.is_done():
+            await self.interaction.followup.send(content, ephemeral=True)
+        else:
+            await self.interaction.response.send_message(content, ephemeral=True)
+
+    async def create_channel(self):
+        try:
+            month_number = int(self.month)
+        except ValueError:
+            await self._send_ephemeral("Invalid month selected.")
+            return
+
+        month_names = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        ]
+        if month_number < 1 or month_number > 12:
+            await self._send_ephemeral("Invalid month selected.")
+            return
+
+        month_name = month_names[month_number - 1]
+        current_drives = await get_drive_request_slots_text(self.interaction.guild, month_number)
+        slot_limit = globals().get("DRIVE_REQUEST_MAX_SLOTS") or globals().get("MAX_DRIVES_PER_MONTH") or 0
+        if slot_limit and current_drives >= slot_limit:
+            await self._send_ephemeral(f"Sorry, the slots for {month_name} drive requests are currently full. Please try again later.")
+            return
+
+        user_slug = re.sub(r"[^a-z0-9-]", "", self.interaction.user.name.lower().replace(" ", "-"))
+        if not user_slug:
+            user_slug = str(self.interaction.user.id)
+        channel_name = f"drive-request-{month_name.lower()}-{user_slug}"[:100]
+        existing_channel = discord.utils.get(
+            self.interaction.guild.text_channels,
+            name=channel_name
+        )
+        if existing_channel:
+            await self._send_ephemeral("You already have an open drive request channel for this month. Please use that channel for your drive request.")
+            return
+
+        overwrites = {
+            self.interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False),
+            self.interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+            self.interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+        }
+        channel = await self.interaction.guild.create_text_channel(
+            name=channel_name,
+            overwrites=overwrites,
+            reason=f"New drive request channel for {self.month} created by {self.interaction.user.name}",
+            category=discord.utils.get(self.interaction.guild.categories, id=drive_request_group_id)
+        )
+        embed = discord.Embed(
+            title=f"{month_name} Drive Request",
+            description=(globals().get("drive_request_text") or "{member.mention} Please describe your drive request in detail.").format(member=self.interaction.user),
+            color=discord.Color.green()
+            )
+        embed.set_thumbnail(url=f"{thumbnail}")
+        mentions = [f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None]
+        await channel.send(content=", ".join(mentions), embed=embed)
+        await self._send_ephemeral("Drive request channel created successfully.")
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Drive request Dropdown class for drive request creation
+class DriveMonthSelect(discord.ui.Select):
+    def __init__(self):
+        options = []
+        months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        for month in range(1, 13):
+            options.append(discord.SelectOption(label=months[month - 1], description=f"Start drive request process for {months[month - 1]}", value=f"{month}"))
+        super().__init__(placeholder="Select the month of your drive request...", options=options, min_values=1, max_values=1, custom_id="drive_request_month_select")
+
+    async def callback(self, interaction: discord.Interaction):
+        selected_value = self.values[0]
+        await DriveRequestCreateChanel(interaction, selected_value).create_channel()
+
+
+class DriveDropdown(discord.ui.View):
+    def __init__(self) -> None:
+        super().__init__(timeout=None)  # No timeout for the view
+        self.add_item(DriveMonthSelect())
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Drive request setup command
+@client.tree.command(name="setup_drive_request", description="Sets up the drive request process", guild=GUILD_ID)
+async def setup_drive_request(interaction: discord.Interaction):
+    if interaction.user.guild_permissions.administrator:
+        channel = interaction.channel # get current channel
+        embed = discord.Embed(
+            title="Drive Request",
+            description="Please Select the month of your drive request from the dropdown menu below to start the drive request process.",
+            color=discord.Color.green()
+        )
+        embed.set_thumbnail(url=f"{thumbnail}")
+        view = DriveDropdown()
+        await channel.send(embed=embed, view=view)
+        await interaction.response.send_message("Drive request setup complete.", ephemeral=True)
     else:
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
@@ -592,7 +905,7 @@ class TicketButton(discord.ui.View):
             description=ticket_text.format(member=interaction.user), 
             color=discord.Color.red()
             )
-        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+        embed.set_thumbnail(url=f"{thumbnail}")
         view = CloseTicketButton()
         await channel.send(content=', '.join([f"<@&{role_id}>" for role_id in TICKET_CHANNEL_ROLES_DEFAULT if role_id is not None]),embed=embed, view=view)
         await interaction.response.send_message("Ticket process started!", ephemeral=True)
@@ -655,7 +968,7 @@ async def approve_ticket(interaction: discord.Interaction):
                 description="Your ticket has been approved by the staff.",
                 color=discord.Color.green()
             )
-            embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+            embed.set_thumbnail(url=f"{thumbnail}")
             await interaction.channel.send(embed=embed)
             view = ConfirmCloseTicketButton()
             await interaction.response.send_message("Ticket approved.", view=view, ephemeral=True)
@@ -680,7 +993,7 @@ async def deny_ticket(interaction: discord.Interaction):
                 description="Your ticket has been denied by the staff.",
                 color=discord.Color.red()
             )
-            embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+            embed.set_thumbnail(url=f"{thumbnail}")
             await interaction.channel.send(embed=embed)
             view = ConfirmCloseTicketButton()
             await interaction.response.send_message("Ticket denied.", view=view, ephemeral=True)
@@ -704,7 +1017,7 @@ async def setup_ticket(interaction: discord.Interaction):
             description="Please click the button below to contact our staff and create a support ticket.",
             color=discord.Color.red()
         )
-        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+        embed.set_thumbnail(url=f"{thumbnail}")
         view = TicketButton()
         await channel.send(embed=embed, view=view)
         await interaction.response.send_message("Ticket system setup complete.", ephemeral=True)
@@ -738,7 +1051,7 @@ async def unban_user(interaction: discord.Interaction, user: discord.User, reaso
                 color=discord.Color.green()
             )
             embed.add_field(name="User ID", value=str(user.id), inline=True)
-            embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+            embed.set_thumbnail(url=f"{thumbnail}")
             await log_channel.send(embed=embed)
         else:
             print("Punishment log channel ID is not set.")
@@ -767,7 +1080,7 @@ async def ban_user(interaction: discord.Interaction, user: discord.User, reason:
                     color=discord.Color.red()
                 )
                 embed.add_field(name="User ID", value=str(user.id), inline=True)
-                embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+                embed.set_thumbnail(url=f"{thumbnail}")
                 await log_channel.send(embed=embed)
             else:
                 print("Punishment log channel ID is not set.")
@@ -847,7 +1160,7 @@ async def setup_selfroles(interaction: discord.Interaction):
             role_entries = self_role_number_layout[message_nr]
             style = get_self_role_button_style(message_nr)
             view = SelfRoleView(role_entries, message_index=message_nr, button_style=style)
-            embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+            embed.set_thumbnail(url=f"{thumbnail}")
             await channel.send(embed=embed, view=view)
         await interaction.followup.send("Self-role setup complete.", ephemeral=True)
     else:
@@ -919,7 +1232,7 @@ async def on_member_join(member):
         value=extra_info_welcome,
         inline=False
           )
-    embed.set_thumbnail(url="https://cdn.discordapp.com/icons/1234503365480681574/84e16eb73c16f7227aa1e579ede584ce.webp")
+    embed.set_thumbnail(url=f"{thumbnail}")
     await channel.send(embed=embed)
     if driver_role_id is not None: 
         await member.add_roles(discord.Object(driver_role_id)) # Assign a default role (replace 'driver role' with actual role)
