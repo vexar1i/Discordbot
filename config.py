@@ -504,35 +504,10 @@ MAX_DRIVES_PER_MONTH = 4
 # --------------------------------------------------------------------------------------------
 # endregion
 # Drive calender message
-curent_january = 0
-curent_february = 0
-curent_march = 0
-curent_april = 0
-curent_may = 0
-curent_june = 0
-curent_july = 0
-curent_august = 0
-curent_september = 0
-curent_october = 0
-curent_november = 0
-curent_december = 0
-
 drive_calender_title = "📅 Drive Calendar"
-drive_calender_description = (
-    f"Here you can find the drive calendar for the current year. \n\n"
-    f"January: {curent_january}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"February: {curent_february}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"March: {curent_march}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"April: {curent_april}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"May: {curent_may}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"June: {curent_june}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"July: {curent_july}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"August: {curent_august}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"September: {curent_september}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"October: {curent_october}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"November: {curent_november}/{MAX_DRIVES_PER_MONTH} drives\n"
-    f"December: {curent_december}/{MAX_DRIVES_PER_MONTH} drives\n"
-)
+drive_calender_description = [
+    f"Here you can find the drive calendar for the current months. \n\n"
+]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

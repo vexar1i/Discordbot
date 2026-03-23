@@ -3,7 +3,6 @@
 import os
 import re
 import asyncio
-from click import edit
 import discord
 import importlib
 import sys
@@ -689,7 +688,33 @@ async def setup_drive_request_calender(interaction: discord.Interaction):
     if interaction.user.guild_permissions.administrator:
         channel = interaction.channel # get current channel
         calendar_title = globals().get("drive_request_calender_title") or globals().get("drive_calender_title") or "Drive Calendar"
-        calendar_description = globals().get("drive_request_calender_description") or globals().get("drive_calender_description") or "Calendar description is not configured."
+        calendar_header = globals().get("drive_request_calender_description") or globals().get("drive_calender_description") or []
+        
+        # Build the calendar description as a list
+        calendar_lines = []
+        
+        # Add any header text from config
+        if isinstance(calendar_header, list):
+            calendar_lines.extend(calendar_header)
+        elif isinstance(calendar_header, str):
+            calendar_lines.append(calendar_header)
+        
+        # getting curen month to set the months in right order with the curent month first
+        curent_month = time.localtime().tm_mon
+        start_month = curent_month
+        # sething the months in right order (curent first)
+        months = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+            ]
+        months = months[start_month - 1:] + months[:start_month - 1]
+        for month in range(1, 13):
+            month_name = months[month-1]
+            calendar_lines.append(f"{month_name}: 0/{MAX_DRIVES_PER_MONTH} drives")
+        
+        # Join the list into a string for the embed
+        calendar_description = "\n".join(calendar_lines)
+        
         embed = discord.Embed(
             title=calendar_title,
             description=calendar_description,
@@ -760,10 +785,13 @@ class DriveRequestCreateChanel():
             await self._send_ephemeral("Invalid month selected.")
             return
 
+        # ordering months with current month first
+        current_month = time.localtime().tm_mon
         month_names = [
             "January", "February", "March", "April", "May", "June",
             "July", "August", "September", "October", "November", "December"
         ]
+        month_names = month_names[current_month - 1:] + month_names[:current_month - 1]
         if month_number < 1 or month_number > 12:
             await self._send_ephemeral("Invalid month selected.")
             return
@@ -814,7 +842,15 @@ class DriveRequestCreateChanel():
 class DriveMonthSelect(discord.ui.Select):
     def __init__(self):
         options = []
-        months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        # gets curent month
+        curent_month = time.localtime().tm_mon
+        start_month = curent_month
+        # creates options for the next 12 months starting from the curent month
+        months = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+            ]
+        months = months[start_month - 1:] + months[:start_month - 1]
         for month in range(1, 13):
             options.append(discord.SelectOption(label=months[month - 1], description=f"Start drive request process for {months[month - 1]}", value=f"{month}"))
         super().__init__(placeholder="Select the month of your drive request...", options=options, min_values=1, max_values=1, custom_id="drive_request_month_select")
