@@ -880,8 +880,12 @@ class ApproveDriveRequestButton(discord.ui.View):
             )
             embed.set_thumbnail(url=f"{thumbnail}")
             await interaction.response.send_message(embed=embed)
-            close_other_drive_requests(interaction.guild, month_number, channel.id)
             await message.edit(embed=discord.Embed(title=message.embeds[0].title, description=updated_description, color=message.embeds[0].color))
+            # checking if the slots are now full and if they are, sending a message in the channel and denying other drive requests for this month by sending a message in the channel but not closing the channel so the user can ask for more info if needed
+            current_drives = int(re.search(rf"(?im)^\s*{re.escape(month_name)}\s*:\s*(\d+)\s*/\s*\d+\s*drives?\s*$", updated_description).group(1))
+            if current_drives >= MAX_DRIVES_PER_MONTH:
+                close_other_drive_requests(guild, month_number, channel.id)
+                await interaction.followup.send("The slots for this month drive requests are now full. Other drive requests for this month got denied.", ephemeral=True)
         else:
             await interaction.response.send_message("You do not have permission to use this.", ephemeral=True)
 # endregion
