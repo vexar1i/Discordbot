@@ -71,7 +71,7 @@ intents.bans = True  # Enable bans intent
 # The main bot client class
 class Client(commands.Bot):
     def __init__(self,):
-        super().__init__(intents=intents, command_prefix='.')
+        super().__init__(intents=intents, command_prefix='!')
         self.synced = False  # We use this to check if the bot has synced the commands
         self.added = False  # We use this to check if the bot has added the commands
         
@@ -131,6 +131,7 @@ class Client(commands.Bot):
     async def on_message(self, message):    
         if message.author == self.user:
             return  # Ignore messages from the bot itself
+        await self.process_commands(message)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -772,6 +773,37 @@ async def get_drive_request_slots_text(guild: discord.Guild, month: int | None =
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# region ! Command to read and send the drive request message in the drive request channel via embed
+@client.command(name="send_request_message", help="Sends the drive request message in the drive request channel")
+async def send_request_message(ctx):
+    # checking if its and drive request channel
+    if not ctx.channel.name.startswith("drive-request-"):
+        await ctx.send(f"This command can only be used in drive request channels. {ctx.author.mention}")
+        await ctx.message.delete()
+        return
+
+    content_parts = ctx.message.content.split("\n", 1)
+    if len(content_parts) < 2 or not content_parts[1].strip():
+        await ctx.send("Please put your announcement text on the next line after `!send_request_message`.")
+        return
+
+    request_text = content_parts[1].strip()
+    month_name = ctx.channel.name.split("-")[2].capitalize()
+    try:
+        embed = discord.Embed(
+            title=f"{month_name} Drive Request",
+            description=request_text,
+            color=discord.Color.green()
+        )
+        embed.set_thumbnail(url=f"{thumbnail}")
+        await ctx.send(embed=embed)
+        await ctx.message.delete()
+    except Exception as e:
+        await ctx.send("An error occurred while sending the drive request message. Please contact an administrator.")
+        print(f"Error in send_request_message command: {e}")
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
 # region Drive request deny button class for staff to deny the drive request and close the channel
 class DenyDriveRequestButton(discord.ui.View):
     def __init__(self)-> None:
@@ -954,7 +986,7 @@ class DriveRequestCreateChanel():
         )
         embed = discord.Embed(
             title=f"{month_name} Drive Request",
-            description=(globals().get("drive_request_text") or "{member.mention} Please send your drive request announcement. (By that we mean the message which will get resend in the eventschanel) via /send_request_message").format(member=self.interaction.user),
+            description=(globals().get("drive_request_text") or "{member.mention} Please send your drive request announcement. (By that we mean the message which will get resend in the eventschanel) via !send_request_message and then in the NEXT LINE starting with our request message").format(member=self.interaction.user),
             color=discord.Color.green()
             )
         embed.set_thumbnail(url=f"{thumbnail}")
