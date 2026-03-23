@@ -503,11 +503,20 @@ DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT = [
 MAX_DRIVES_PER_MONTH = 4
 # --------------------------------------------------------------------------------------------
 # endregion
-# Drive calender message
+# region Drive calender message
 drive_calender_title = "📅 Drive Calendar"
 drive_calender_description = [
     f"Here you can find the drive calendar for the current months. \n\n"
 ]
+# endregion
+# region Drive request message
+drive_request_description = (
+"{member.mention} Please send your drive request announcement. (By that we mean the message which will get resend in the events channel) via \"!send_request_message\" with the format:\n\n"
+"⚠⚠ Template ⚠⚠\n"
+"» !send_request_message \"VTC Name\"\n"
+"» **NEW LINE** Drive Request Announcement (the message that will get resend in the events channel)\n"
+)
+# endregion
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -517,6 +526,7 @@ drive_calender_description = [
 welcome_channel_id = 1464698795831984383
 application_channel_id = 1464698796792610817
 drive_request_channel_id = 1464698796792610818
+event_channel_id = 1464698796276449465
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

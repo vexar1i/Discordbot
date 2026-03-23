@@ -786,12 +786,12 @@ async def send_request_message(ctx):
     if len(content_parts) < 2 or not content_parts[1].strip():
         await ctx.send("Please put your announcement text on the next line after `!send_request_message`.")
         return
-
+    VTC_name = content_parts[0][len("!send_request_message"):].strip()
     request_text = content_parts[1].strip()
     month_name = ctx.channel.name.split("-")[2].capitalize()
     try:
         embed = discord.Embed(
-            title=f"{month_name} Drive Request",
+            title=f"{VTC_name} Drive Invitation for {month_name}",
             description=request_text,
             color=discord.Color.green()
         )
@@ -904,6 +904,21 @@ class ApproveDriveRequestButton(discord.ui.View):
             if description == updated_description:
                 await interaction.response.send_message("Sorry, the slots for this month drive requests are currently full. Prefer to deny it", ephemeral=True)
                 return
+            
+            # searching for the drive request message in the channel and if found sending it in event chanel and if not spiting out an error that the need to send the drive request message via !send_request_message command
+            drive_request_message = None
+            # search if the embed contains "Drive Invitation for"
+            async for msg in channel.history(limit=100):
+                if msg.embeds and msg.embeds[0].title and "Drive Invitation for" in msg.embeds[0].title:
+                    drive_request_message = msg
+                    break
+
+            if drive_request_message is None:
+                await interaction.response.send_message("Drive request message not found in the channel. Please make sure to send the drive request message using the `!send_request_message` command.")
+                return
+            else:
+                sent_message = await guild.get_channel(event_channel_id).send(embed=drive_request_message.embeds[0])
+                await sent_message.add_reaction("📢")
 
             embed = discord.Embed(
                 title="Drive Request Approved",
@@ -986,7 +1001,7 @@ class DriveRequestCreateChanel():
         )
         embed = discord.Embed(
             title=f"{month_name} Drive Request",
-            description=(globals().get("drive_request_text") or "{member.mention} Please send your drive request announcement. (By that we mean the message which will get resend in the eventschanel) via !send_request_message and then in the NEXT LINE starting with our request message").format(member=self.interaction.user),
+            description=drive_request_description.format(member=self.interaction.user),
             color=discord.Color.green()
             )
         embed.set_thumbnail(url=f"{thumbnail}")
