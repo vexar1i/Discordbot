@@ -96,6 +96,7 @@ class Client(commands.Bot):
                     self.add_view(ConfirmCloseTicketButton())  # Add the view to the bot
                     self.add_view(DenyApplicationButton())  # Add the view to the bot
                     self.add_view(ApproveApplicationButton())  # Add the view to the bot
+                    self.add_view(DriveDropdown())  # Add the view to the bot
                     for message_index, role_entries in enumerate(self_role_number_layout):
                         style = get_self_role_button_style(message_index)
                         self.add_view(SelfRoleView(role_entries, message_index=message_index, button_style=style))  # Register persistent self-role views
@@ -735,6 +736,9 @@ async def get_drive_request_slots_text(guild: discord.Guild, month: int | None =
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
     ]
+    # sorting the months with curent month first
+    current_month = time.localtime().tm_mon
+    month_names = month_names[current_month - 1:] + month_names[:current_month - 1]
 
     if month is None:
         month = time.localtime().tm_mon
