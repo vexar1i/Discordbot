@@ -97,6 +97,8 @@ class Client(commands.Bot):
                     self.add_view(DenyApplicationButton())  # Add the view to the bot
                     self.add_view(ApproveApplicationButton())  # Add the view to the bot
                     self.add_view(DriveDropdown())  # Add the view to the bot
+                    self.add_view(DenyDriveRequestButton())  # Add the view to the bot
+                    self.add_view(ApproveDriveRequestButton())  # Add the view to the bot
                     for message_index, role_entries in enumerate(self_role_number_layout):
                         style = get_self_role_button_style(message_index)
                         self.add_view(SelfRoleView(role_entries, message_index=message_index, button_style=style))  # Register persistent self-role views
@@ -770,6 +772,124 @@ async def get_drive_request_slots_text(guild: discord.Guild, month: int | None =
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# region Drive request deny button class for staff to deny the drive request and close the channel
+class DenyDriveRequestButton(discord.ui.View):
+    def __init__(self)-> None:
+        super().__init__(timeout=None)  # No timeout for the view
+
+    @discord.ui.button(label="Deny Drive Request", style=discord.ButtonStyle.red, custom_id="deny_drive_request_button")
+    async def deny_drive_request_button_callback(self, interaction, button):
+        if interaction.user.guild_permissions.administrator or any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None):
+            embed = discord.Embed(
+                title="Drive Request Denied",
+                description="Your drive request has been denied by the staff. This channel will be deleted soon. If you have any questions, please contact the staff.",
+                color=discord.Color.red()
+            )
+            embed.set_thumbnail(url=f"{thumbnail}")
+            await interaction.response.send_message(embed=embed)
+        else:
+            await interaction.response.send_message("You do not have permission to use this.", ephemeral=True)
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Drive request aprove approve button class for staff to aprove the drive request / also logic to update the calendar by adding 1 to the curent month and updating the message if the limmet is not full else sending a message that the slots are full, + denying other drive requests for this month by sending a message in the channel but not closing the channel so the user can ask for more info if needed
+# region update_drive_request_calendar
+def update_drive_request_calendar(description: str, month: int) -> str:
+    month_names = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    ]
+    # sorting the months with curent month first
+    current_month = time.localtime().tm_mon
+    month_names = month_names[current_month - 1:] + month_names[:current_month - 1]
+
+    if month < 1 or month > 12:
+        return description
+
+    month_name = month_names[month - 1]
+    # adding 1 to the curent month drives if the limmet is not full else sending a message that the slots are full, + denying other drive requests for this month by sending a message in the channel but not closing the channel so the user can ask for more info if needed
+    def replace_match(match):
+        current_drives = int(match.group(1))
+        if current_drives >= MAX_DRIVES_PER_MONTH:
+            return match.group(0)
+        new_drives = current_drives + 1
+        return f"{month_name}: {new_drives}/{MAX_DRIVES_PER_MONTH} drives"
+    # using regex to find the line with the month name and update the number of drives for that month
+    updated_description = re.sub(rf"(?im)^\s*{re.escape(month_name)}\s*:\s*(\d+)\s*/\s*\d+\s*drives?\s*$", replace_match, description)
+    return updated_description
+# endregion
+# region close_other_drive_requests
+def close_other_drive_requests(guild: discord.Guild, month: int, curent_channel_id: int):
+    month_names = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    ]
+    month_name = month_names[month]
+
+    for channel in guild.text_channels:
+        if channel.id == curent_channel_id:
+            continue
+        if channel.name.startswith(f"drive-request-{month_name.lower()}-"):
+            embed = discord.Embed(
+                title="Drive Request Denied",
+                description="Sorry, the slots for this month drive requests are currently full. This drive request has been denied by the staff. If you have any questions, please contact the staff.",
+                color=discord.Color.red()
+            )
+            embed.set_thumbnail(url=f"{thumbnail}")
+            asyncio.create_task(channel.send(embed=embed))
+# endregion
+# region Drive request aprove button class for staff to aprove the drive request and update the calendar
+class ApproveDriveRequestButton(discord.ui.View):
+    def __init__(self)-> None:
+        super().__init__(timeout=None)  # No timeout for the view
+
+    @discord.ui.button(label="Approve Drive Request", style=discord.ButtonStyle.green, custom_id="approve_drive_request_button")
+    async def approve_drive_request_button_callback(self, interaction, button):
+        if interaction.user.guild_permissions.administrator or any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None):
+            channel = interaction.channel
+            guild = interaction.guild
+            if guild is None:
+                await interaction.response.send_message("This action can only be used in a server.", ephemeral=True)
+                return
+            month_name = channel.name.split("-")[2]
+            month_number = time.strptime(month_name, "%B").tm_mon
+            drive_request_channel = guild.get_channel(drive_request_channel_id) or client.get_channel(drive_request_channel_id)
+            if drive_request_channel is None or not hasattr(drive_request_channel, "history"):
+                await interaction.response.send_message("Drive request channel not found. Please contact an administrator.", ephemeral=True)
+                return
+
+            calendar_title = globals().get("drive_request_calender_title") or globals().get("drive_calender_title")
+            if not calendar_title:
+                await interaction.response.send_message("Calendar title not found in config. Please contact an administrator.", ephemeral=True)
+                return
+
+            message = await find_message_by_embed_title(drive_request_channel, calendar_title)
+            if message is None or not message.embeds:
+                await interaction.response.send_message("Calendar message not found. Please contact an administrator.", ephemeral=True)
+                return
+
+            description = message.embeds[0].description or ""
+            updated_description = update_drive_request_calendar(description, month_number)
+
+            if description == updated_description:
+                await interaction.response.send_message("Sorry, the slots for this month drive requests are currently full. Prefer to deny it", ephemeral=True)
+                return
+
+            embed = discord.Embed(
+                title="Drive Request Approved",
+                description="Your drive request has been approved by the staff. This drive request will be announced in the events channel soon. If you have any questions, please contact the staff.",
+                color=discord.Color.green()
+            )
+            embed.set_thumbnail(url=f"{thumbnail}")
+            await interaction.response.send_message(embed=embed)
+            close_other_drive_requests(interaction.guild, month_number, channel.id)
+            await message.edit(embed=discord.Embed(title=message.embeds[0].title, description=updated_description, color=message.embeds[0].color))
+        else:
+            await interaction.response.send_message("You do not have permission to use this.", ephemeral=True)
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
 # region Drive request create chanel class only if slots are not full for this month
 class DriveRequestCreateChanel():
     def __init__(self, interaction: discord.Interaction, month: str):
@@ -832,12 +952,17 @@ class DriveRequestCreateChanel():
         )
         embed = discord.Embed(
             title=f"{month_name} Drive Request",
-            description=(globals().get("drive_request_text") or "{member.mention} Please describe your drive request in detail.").format(member=self.interaction.user),
+            description=(globals().get("drive_request_text") or "{member.mention} Please send your drive request announcement. (By that we mean the message which will get resend in the eventschanel) via /send_request_message").format(member=self.interaction.user),
             color=discord.Color.green()
             )
         embed.set_thumbnail(url=f"{thumbnail}")
         mentions = [f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None]
-        await channel.send(content=", ".join(mentions), embed=embed)
+        combined_view = discord.ui.View()
+        for item in ApproveDriveRequestButton().children:
+            combined_view.add_item(item)
+        for item in DenyDriveRequestButton().children:
+            combined_view.add_item(item)
+        await channel.send(content=", ".join(mentions), embed=embed, view=combined_view)
         await self._send_ephemeral("Drive request channel created successfully.")
 # --------------------------------------------------------------------------------------------
 # endregion
