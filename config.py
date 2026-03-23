@@ -500,7 +500,7 @@ DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT = [
 ]
 # --------------------------------------------------------------------------------------------
 # Max drives per month
-MAX_DRIVES_PER_MONTH = 5
+MAX_DRIVES_PER_MONTH = 4
 # --------------------------------------------------------------------------------------------
 # endregion
 # Drive calender message

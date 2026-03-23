@@ -799,9 +799,6 @@ def update_drive_request_calendar(description: str, month: int) -> str:
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
     ]
-    # sorting the months with curent month first
-    current_month = time.localtime().tm_mon
-    month_names = month_names[current_month - 1:] + month_names[:current_month - 1]
 
     if month < 1 or month > 12:
         return description
@@ -824,7 +821,8 @@ def close_other_drive_requests(guild: discord.Guild, month: int, curent_channel_
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
     ]
-    month_name = month_names[month]
+
+    month_name = month_names[month - 1]
 
     for channel in guild.text_channels:
         if channel.id == curent_channel_id:
