@@ -57,7 +57,15 @@ rules_description_in_game = (
 )
 rules_title_convoys_events = "🚛 Convoys & Events"
 rules_description_convoys_events = (
-    f"none"
+    f"• Please come on time if you are looking to participate in a convoy\n"
+    f"• Don't cause unnecessary drama that can lead to punishments if you don't stop when told to\n"
+    f"• Follow only the Event/Drive team members and no one else\n"
+    f"• Cars are only for Event/Drive team members\n"
+    f"• If you see an Event/Drive team member trying to merge into the drive, please let them merge in\n"
+    f"• Overtaking is prohibited unless something else is specified\n"
+    f"• Please try to come prepared with a truck that is fully fueled and has low damage\n"
+    f"• Follow the rules, for an example if the light is ready stop and if it's 80km/h speed limit we are gonna go 80km/h\n"
+    f"• All other TMP rules apply\n"
 )
 rules_title_vtc = "🏢 VTC rules"
 rules_description_vtc = (
@@ -181,8 +189,8 @@ HEAD_WEBSITE_ROLE_ID = None
 HEAD_MEDIA_ROLE_ID = None
 DISCORD_MOD_ROLE_ID = None
 JR_DISCORD_MOD_ROLE_ID = None
-EVENT_TEAM_ROLE_ID = None
-JR_EVENT_TEAM_ROLE_ID = None
+EVENT_TEAM_ROLE_ID = 1464698794452189421
+JR_EVENT_TEAM_ROLE_ID = 1464698794452189421
 DRIVE_MOD_ROLE_ID = None
 JR_DRIVE_MOD_ROLE_ID = None
 TRACKERS_MANAGER_ROLE_ID = None
@@ -192,6 +200,7 @@ WEBSITE_ROLE_ID = None
 JR_WEBSITE_ROLE_ID = None
 MEDIA_ROLE_ID = None
 JR_MEDIA_ROLE_ID = None
+STAFF_ROLE_ID = 1464698794452189421
 
 # --------------------------------------------------------------------------------------------
 # region other roles
@@ -277,7 +286,7 @@ self_role_color = [self_role_color_1, self_role_color_2, self_role_color_3]
 # endregion
 # --------------------------------------------------------------------------------------------
 # region self button styles
-# Available styles: discord.ButtonStyle.primary, secondary, success, danger
+# Available styles: discord.ButtonStyle.primary, success, secondary
 self_role_button_style_1 = discord.ButtonStyle.primary
 self_role_button_style_2 = discord.ButtonStyle.success
 self_role_button_style_3 = discord.ButtonStyle.secondary
@@ -317,6 +326,8 @@ ROLE_HIERARCHY = [
 ]
 # --------------------------------------------------------------------------------------------
 # endregion
+# --------------------------------------------------------------------------------------------
+# region Application stuff
 # --------------------------------------------------------------------------------------------
 # region Role max slots
 ROLE_MAX_SLOTS = [
@@ -394,6 +405,18 @@ APPLICATION_CHANNEL_ROLES_DEFAULT = [
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# region Application team roles that will have access to application channels
+APPLICATION_CHANNEL_ROLES_HEAD = [
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+    ]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
 # region Application team roles that will be showing at the application slots message
 APPLICATION_CHANNEL_ROLES_SLOTS = [
     DISCORD_MOD_ROLE_ID,
@@ -430,6 +453,10 @@ APPLICATION_CHANNEL_ROLES_SLOTS = [
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Ticket stuff
+# --------------------------------------------------------------------------------------------
 # region Ticket team roles that will have access to ticket channels
 TICKET_CHANNEL_ROLES_DEFAULT = [
     CEO_ROLE_ID,
@@ -448,9 +475,58 @@ TICKET_CHANNEL_ROLES_DEFAULT = [
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Drive Request stuff
+# --------------------------------------------------------------------------------------------
+# region Drive Request team roles that will have access to drive request channels
+DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID,
+    EVENT_TEAM_ROLE_ID,
+    JR_EVENT_TEAM_ROLE_ID,
+    DRIVE_MOD_ROLE_ID,
+    JR_DRIVE_MOD_ROLE_ID
+]
+# --------------------------------------------------------------------------------------------
+# Max drives per month
+MAX_DRIVES_PER_MONTH = 4
+# --------------------------------------------------------------------------------------------
+# endregion
+# region Drive calender message
+drive_calender_title = "📅 Drive Calendar"
+drive_calender_description = [
+    f"Here you can find the drive calendar for the current months. \n\n"
+]
+# endregion
+# region Drive request message
+drive_request_description = (
+"{member.mention} Please send your drive request announcement. (By that we mean the message which will get resend in the events channel) via \"!send_request_message\" with the format:\n\n"
+"⚠⚠ Template ⚠⚠\n"
+"» !send_request_message \"VTC Name\"\n"
+"» **NEW LINE** Drive Request Announcement (the message that will get resend in the events channel)\n"
+)
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
 # region channel IDs
 welcome_channel_id = 1464698795831984383
 application_channel_id = 1464698796792610817
+drive_request_channel_id = 1464698796792610818
+event_channel_id = 1464698796276449465
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -459,6 +535,8 @@ application_group_id = 1464698796792610819
 closed_applications_group_id = 1464698801288773651
 ticket_group_id = 1464698796792610821
 closed_tickets_group_id = 1464698801288773651
+drive_request_group_id = 1464698796792610821
+closed_drive_requests_group_id = 1464698801288773651
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -476,6 +554,11 @@ warning_log_channel_id = None
 # --------------------------------------------------------------------------------------------
 # region Guild ID
 GUILD_ID = discord.Object(1464698794175234375)  # guld(server) ID
+# --------------------------------------------------------------------------------------------
+# endregion
+# # --------------------------------------------------------------------------------------------
+# region thubnail and image links
+thumbnail = "https://cdn.discordapp.com/avatars/1463926680887361609/b44ce4e195741e9f27d7ef076bd04b41.webp"
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
