@@ -535,7 +535,7 @@ drive_request_description = (
 # --------------------------------------------------------------------------------------------
 # region mod comand permissions
 # region timeout command permissions
-timeout_command_permissions = [
+TIMEOUT_PERMISSION = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -545,9 +545,11 @@ timeout_command_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID
 ]
-remove_timeout_permissions = [
+REMOVE_TIMEOUT_PERMISSION = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -557,12 +559,14 @@ remove_timeout_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID
 ]
 # endregion
 # --------------------------------------------------------------------------------------------
 # region warn command permissions
-warn_command_permissions = [
+WARN_PERMISSION = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -572,9 +576,11 @@ warn_command_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID
 ]
-remove_warn_permissions = [
+REMOVE_WARN_PERMISSION = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -584,12 +590,14 @@ remove_warn_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID
 ]
 # endregion
 # --------------------------------------------------------------------------------------------
 # region kick command permissions
-kick_command_permissions = [
+KICK_PERMISSION = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -599,12 +607,13 @@ kick_command_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID
 ]
 # endregion
 # --------------------------------------------------------------------------------------------
 # region ban command permissions
-ban_command_permissions = [
+BAN_PERMISSION = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -614,9 +623,10 @@ ban_command_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID
 ]
-temp_ban_upto_2_weeks_command_permissions = [
+TEMP_BAN_UPTO_2_WEEKS_PERMISSION = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -626,9 +636,10 @@ temp_ban_upto_2_weeks_command_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID
 ]
-remove_ban_permissions = [
+REMOVE_BAN_PERMISSION = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -638,12 +649,13 @@ remove_ban_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID
 ]
 # endregion
 # --------------------------------------------------------------------------------------------
 # region message purge command permissions and roles to ignore when purging
-message_purge_no_restrictions_permissions = [
+MESSAGE_PURGE_NO_RESTRICTIONS_PERMISSIONS = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -655,7 +667,7 @@ message_purge_no_restrictions_permissions = [
     HEAD_WEBSITE_ROLE_ID,
     HEAD_MEDIA_ROLE_ID
 ]
-message_purge_upto_3_days_of_specific_user_permissions = [
+MESSAGE_PURGE_UPTO_3_DAYS_OF_SPECIFIC_USER_PERMISSIONS = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -665,9 +677,10 @@ message_purge_upto_3_days_of_specific_user_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID
 ]
-massage_purge_upto_3_days_of_specific_user_in_specific_chanel_permissions = [
+MASSAGE_PURGE_UPTO_3_DAYS_OF_SPECIFIC_USER_IN_SPECIFIC_CHANEL_PERMISSIONS = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -677,9 +690,10 @@ massage_purge_upto_3_days_of_specific_user_in_specific_chanel_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID
 ]
-massage_purge_upto_3_days_permissions_in_specific_chanel_permissions = [
+MASSAGE_PURGE_UPTO_3_DAYS_IN_SPECIFIC_CHANEL_PERMISSIONS = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -689,9 +703,10 @@ massage_purge_upto_3_days_permissions_in_specific_chanel_permissions = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID
 ]
-massage_purge_roles_to_ignore_when_purging = [
+MASSAGE_PURGE_ROLES_TO_IGNORE_WHEN_PURGING = [
     CEO_ROLE_ID,
     COO_ROLE_ID,
     MANAGER_ROLE_ID,
@@ -701,7 +716,8 @@ massage_purge_roles_to_ignore_when_purging = [
     HEAD_DRIVE_MOD_ROLE_ID,
     HEAD_RECRUITER_ROLE_ID,
     HEAD_WEBSITE_ROLE_ID,
-    HEAD_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID,
+    DISCORD_MOD_ROLE_ID
 ]
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -734,6 +750,12 @@ application_log_channel_id = None
 ticket_log_channel_id = None
 punishment_log_channel_id = None
 warning_log_channel_id = None
+
+timeout_log_channel_id = 1464698800974332016
+warn_log_channel_id = 1464698800974332016
+kick_log_channel_id = 1464698800974332016
+ban_log_channel_id = 1464698800974332016
+purge_log_channel_id = 1464698800974332016
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

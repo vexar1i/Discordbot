@@ -8,6 +8,7 @@ import importlib
 import sys
 import types
 import time
+from datetime import timedelta
 from discord.ext import commands
 from discord import app_commands, utils
 from dotenv import load_dotenv
@@ -1441,61 +1442,56 @@ async def setup_selfroles(interaction: discord.Interaction):
 # --------------------------------------------------------------------------------------------
 # region Moderation commands
 # --------------------------------------------------------------------------------------------
-# --------------------------------------------------------------------------------------------
-# region unban command
-@client.tree.command(name="unban_user", description="Unbans a user from the server", guild=GUILD_ID)
-async def unban_user(interaction: discord.Interaction, user: discord.User, reason: str):
-    if interaction.user.guild_permissions.ban_members or interaction.user.guild_permissions.administrator:
-        bans = [ban_entry async for ban_entry in interaction.guild.bans()]
-        if not any(ban_entry.user.id == user.id for ban_entry in bans):
-            await interaction.response.send_message(f"User {user} is not banned.", ephemeral=True)
-            return
-        await interaction.guild.unban(user, reason=reason)
-        if punishment_log_channel_id is not None:
-            log_channel = client.get_channel(punishment_log_channel_id)
+# region timeout user command
+@client.tree.command(name="timeout_user", description="Timeouts a user for a specified duration", guild=GUILD_ID)
+async def timeout_user(interaction: discord.Interaction, user: discord.Member, duration: str, reason: str = "No reason provided"): # duration as str so we can use s for seconds, m for minutes, h for hours, d for days
+    if interaction.user.guild_permissions.administrator or any(role.id in TIMEOUT_USER_PERMISSIONS for role in interaction.user.roles if role.id is not None):
+        try:
+            # Convert duration to seconds
+            time_multiplier = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+            unit = duration[-1]
+            if unit not in time_multiplier:
+                await interaction.response.send_message("Invalid duration format. Use s, m, h, or d.", ephemeral=True)
+                return
+            duration_seconds = int(duration[:-1]) * time_multiplier[unit]
+            await user.timeout(timedelta(seconds=duration_seconds), reason=reason)
             embed = discord.Embed(
-                title="User Unbanned",
-                description=f"User {user} has been unbanned by {interaction.user} ({interaction.user.id}) for reason: \n {reason}",
-                color=discord.Color.green()
+                title="User Timed Out",
+                description=f"{user.mention} has been timed out for {duration}. Reason: {reason}",
+                color=discord.Color.orange()
             )
-            embed.add_field(name="User ID", value=str(user.id), inline=True)
             embed.set_thumbnail(url=f"{thumbnail}")
-            await log_channel.send(embed=embed)
-        else:
-            print("Punishment log channel ID is not set.")
-        await interaction.response.send_message(f"User {user} has been unbanned for reason: \n {reason}", ephemeral=True)
+            chanel = interaction.guild.get_channel(timeout_log_channel_id) or client.get_channel(timeout_log_channel_id)
+            if chanel and hasattr(chanel, "send"):
+                await chanel.send(embed=embed)
+            await interaction.response.send_message(f"{user.mention} has been timed out for {duration}. Reason: {reason}", ephemeral=True)
+        except Exception as e:
+            await interaction.response.send_message(f"Failed to timeout {user.mention}. Error: {str(e)}")
     else:
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
-# region Ban command
-@client.tree.command(name="ban_user", description="Bans a user from the server", guild=GUILD_ID)
-async def ban_user(interaction: discord.Interaction, user: discord.User, reason: str):
-    if interaction.user.guild_permissions.ban_members or interaction.user.guild_permissions.administrator:
-        bans = [ban_entry async for ban_entry in interaction.guild.bans()]
-        if any(ban_entry.user.id == user.id for ban_entry in bans):
-            await interaction.response.send_message(f"User {user} is already banned.", ephemeral=True)
-            return
-        else:
-            await interaction.guild.ban(user, reason=reason)
-            if punishment_log_channel_id is not None:
-                log_channel = client.get_channel(punishment_log_channel_id)
-                embed = discord.Embed(
-                    title="User Banned",
-                    description=f"User {user} has been banned by {interaction.user} ({interaction.user.id}) for reason: \n {reason}",
-                    color=discord.Color.red()
-                )
-                embed.add_field(name="User ID", value=str(user.id), inline=True)
-                embed.set_thumbnail(url=f"{thumbnail}")
-                await log_channel.send(embed=embed)
-            else:
-                print("Punishment log channel ID is not set.")
-            await interaction.response.send_message(f"User {user} has been banned for reason: \n {reason}", ephemeral=True)
+# region remove timeout user command
+@client.tree.command(name="remove_timeout", description="Removes timeout from a user", guild=GUILD_ID)
+async def remove_timeout(interaction: discord.Interaction, user: discord.Member, reason: str = "No reason provided"):
+    if interaction.user.guild_permissions.administrator or any(role.id in TIMEOUT_USER_PERMISSIONS for role in interaction.user.roles if role.id is not None):
+        try:
+            await user.timeout(None, reason=reason)
+            embed = discord.Embed(
+                title="User Timeout Removed",
+                description=f"Timeout for {user.mention} has been removed. Reason: {reason}",
+                color=discord.Color.green()
+            )
+            embed.set_thumbnail(url=f"{thumbnail}")
+            chanel = interaction.guild.get_channel(timeout_log_channel_id) or client.get_channel(timeout_log_channel_id)
+            if chanel and hasattr(chanel, "send"):
+                await chanel.send(embed=embed)
+            await interaction.response.send_message(f"Timeout for {user.mention} has been removed. Reason: {reason}", ephemeral=True)
+        except Exception as e:
+            await interaction.response.send_message(f"Failed to remove timeout from {user.mention}. Error: {str(e)}")
     else:
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
