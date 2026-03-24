@@ -143,6 +143,14 @@ class Client(commands.Bot):
 client = Client()
 application_slots_refresh_task = None
 drive_request_calendar_refresh_task = None
+
+
+def register_guild_command(name: str, description: str):
+    existing_command = client.tree.get_command(name, guild=GUILD_ID)
+    if existing_command is not None:
+        client.tree.remove_command(name, guild=GUILD_ID)
+    return client.tree.command(name=name, description=description, guild=GUILD_ID)
+
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region Restarting the bot
@@ -1446,7 +1454,7 @@ async def setup_selfroles(interaction: discord.Interaction):
 # region timeout user command
 @client.tree.command(name="timeout_user", description="Timeouts a user for a specified duration", guild=GUILD_ID)
 async def timeout_user(interaction: discord.Interaction, user: discord.Member, duration: str, reason: str = "No reason provided"): # duration as str so we can use s for seconds, m for minutes, h for hours, d for days
-    if interaction.user.guild_permissions.administrator or any(role.id in TIMEOUT_USER_PERMISSIONS for role in interaction.user.roles if role.id is not None):
+    if interaction.user.guild_permissions.administrator or any(role.id in TIMEOUT_PERMISSION for role in interaction.user.roles if role.id is not None):
         try:
             # Convert duration to seconds
             time_multiplier = {"s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -1476,7 +1484,7 @@ async def timeout_user(interaction: discord.Interaction, user: discord.Member, d
 # region remove timeout user command
 @client.tree.command(name="remove_timeout", description="Removes timeout from a user", guild=GUILD_ID)
 async def remove_timeout(interaction: discord.Interaction, user: discord.Member, reason: str = "No reason provided"):
-    if interaction.user.guild_permissions.administrator or any(role.id in TIMEOUT_USER_PERMISSIONS for role in interaction.user.roles if role.id is not None):
+    if interaction.user.guild_permissions.administrator or any(role.id in REMOVE_TIMEOUT_PERMISSION for role in interaction.user.roles if role.id is not None):
         try:
             await user.timeout(None, reason=reason)
             embed = discord.Embed(
@@ -1532,7 +1540,7 @@ async def warn_user(interaction: discord.Interaction, user: discord.Member, reas
 # endregion
 # --------------------------------------------------------------------------------------------
 # region remove warn user command (finding the warn number of the user and adding removed to the title if found)
-@client.tree.command(name="remove_warn", description="Removes a warn from a user", guild=GUILD_ID)
+@register_guild_command(name="remove_warn", description="Removes a warn from a user")
 async def remove_warn(interaction: discord.Interaction, user: discord.Member, warn_number: int):
     if interaction.user.guild_permissions.administrator or any(role.id in REMOVE_WARN_PERMISSION for role in interaction.user.roles if role.id is not None):
         warn_log_channel = interaction.guild.get_channel(warn_log_channel_id) or client.get_channel(warn_log_channel_id)
@@ -1557,6 +1565,27 @@ async def remove_warn(interaction: discord.Interaction, user: discord.Member, wa
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
 # --------------------------------------------------------------------------------------------
 # endregion
+# --------------------------------------------------------------------------------------------
+# region Kick user command
+@client.tree.command(name="kick_user", description="Kicks a user from the server", guild=GUILD_ID)
+async def kick_user(interaction: discord.Interaction, user: discord.Member, reason: str = "No reason provided"):
+    if interaction.user.guild_permissions.administrator or any(role.id in KICK_PERMISSION for role in interaction.user.roles if role.id is not None):
+        try:
+            await user.kick(reason=reason)
+            embed = discord.Embed(
+                title="User Kicked",
+                description=f"{user.mention} has been kicked from the server. Reason: {reason}",
+                color=discord.Color.orange()
+            )
+            embed.set_thumbnail(url=f"{thumbnail}")
+            chanel = interaction.guild.get_channel(kick_log_channel_id) or client.get_channel(kick_log_channel_id)
+            if chanel and hasattr(chanel, "send"):
+                await chanel.send(embed=embed)
+            await interaction.response.send_message(f"{user.mention} has been kicked from the server. Reason: {reason}", ephemeral=True)
+        except Exception as e:
+            await interaction.response.send_message(f"Failed to kick {user.mention}. Error: {str(e)}", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
