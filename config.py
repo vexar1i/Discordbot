@@ -201,7 +201,7 @@ JR_WEBSITE_ROLE_ID = None
 MEDIA_ROLE_ID = None
 JR_MEDIA_ROLE_ID = None
 STAFF_ROLE_ID = 1464698794452189421
-
+# endregion
 # --------------------------------------------------------------------------------------------
 # region other roles
 veryfied_role_id = 1464698794351394950
@@ -323,6 +323,19 @@ ROLE_HIERARCHY = [
     JR_WEBSITE_ROLE_ID,
     MEDIA_ROLE_ID,
     JR_MEDIA_ROLE_ID
+]
+# --------------------------------------------------------------------------------------------
+HEAD_ROLES_PLUSS_IDS = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
 ]
 # --------------------------------------------------------------------------------------------
 # endregion
@@ -520,7 +533,182 @@ drive_request_description = (
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# region mod comand permissions
+# region timeout command permissions
+timeout_command_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+remove_timeout_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
 # endregion
+# --------------------------------------------------------------------------------------------
+# region warn command permissions
+warn_command_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+remove_warn_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+# endregion
+# --------------------------------------------------------------------------------------------
+# region kick command permissions
+kick_command_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+# endregion
+# --------------------------------------------------------------------------------------------
+# region ban command permissions
+ban_command_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+temp_ban_upto_2_weeks_command_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+remove_ban_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+# endregion
+# --------------------------------------------------------------------------------------------
+# region message purge command permissions and roles to ignore when purging
+message_purge_no_restrictions_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+message_purge_upto_3_days_of_specific_user_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+massage_purge_upto_3_days_of_specific_user_in_specific_chanel_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+massage_purge_upto_3_days_permissions_in_specific_chanel_permissions = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+massage_purge_roles_to_ignore_when_purging = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region channel IDs
 welcome_channel_id = 1464698795831984383
@@ -546,8 +734,6 @@ application_log_channel_id = None
 ticket_log_channel_id = None
 punishment_log_channel_id = None
 warning_log_channel_id = None
-# --------------------------------------------------------------------------------------------
-# endregion
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

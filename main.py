@@ -1358,69 +1358,6 @@ async def setup_ticket(interaction: discord.Interaction):
 # endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-# region Moderation commands
-# --------------------------------------------------------------------------------------------
-# --------------------------------------------------------------------------------------------
-# region unban command
-@client.tree.command(name="unban_user", description="Unbans a user from the server", guild=GUILD_ID)
-async def unban_user(interaction: discord.Interaction, user: discord.User, reason: str):
-    if interaction.user.guild_permissions.ban_members or interaction.user.guild_permissions.administrator:
-        bans = [ban_entry async for ban_entry in interaction.guild.bans()]
-        if not any(ban_entry.user.id == user.id for ban_entry in bans):
-            await interaction.response.send_message(f"User {user} is not banned.", ephemeral=True)
-            return
-        await interaction.guild.unban(user, reason=reason)
-        if punishment_log_channel_id is not None:
-            log_channel = client.get_channel(punishment_log_channel_id)
-            embed = discord.Embed(
-                title="User Unbanned",
-                description=f"User {user} has been unbanned by {interaction.user} ({interaction.user.id}) for reason: \n {reason}",
-                color=discord.Color.green()
-            )
-            embed.add_field(name="User ID", value=str(user.id), inline=True)
-            embed.set_thumbnail(url=f"{thumbnail}")
-            await log_channel.send(embed=embed)
-        else:
-            print("Punishment log channel ID is not set.")
-        await interaction.response.send_message(f"User {user} has been unbanned for reason: \n {reason}", ephemeral=True)
-    else:
-        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Ban command
-@client.tree.command(name="ban_user", description="Bans a user from the server", guild=GUILD_ID)
-async def ban_user(interaction: discord.Interaction, user: discord.User, reason: str):
-    if interaction.user.guild_permissions.ban_members or interaction.user.guild_permissions.administrator:
-        bans = [ban_entry async for ban_entry in interaction.guild.bans()]
-        if any(ban_entry.user.id == user.id for ban_entry in bans):
-            await interaction.response.send_message(f"User {user} is already banned.", ephemeral=True)
-            return
-        else:
-            await interaction.guild.ban(user, reason=reason)
-            if punishment_log_channel_id is not None:
-                log_channel = client.get_channel(punishment_log_channel_id)
-                embed = discord.Embed(
-                    title="User Banned",
-                    description=f"User {user} has been banned by {interaction.user} ({interaction.user.id}) for reason: \n {reason}",
-                    color=discord.Color.red()
-                )
-                embed.add_field(name="User ID", value=str(user.id), inline=True)
-                embed.set_thumbnail(url=f"{thumbnail}")
-                await log_channel.send(embed=embed)
-            else:
-                print("Punishment log channel ID is not set.")
-            await interaction.response.send_message(f"User {user} has been banned for reason: \n {reason}", ephemeral=True)
-    else:
-        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# --------------------------------------------------------------------------------------------
 # region self role system & self role commands (WORKING)
 # --------------------------------------------------------------------------------------------
 # region Add role button class
@@ -1499,6 +1436,72 @@ async def setup_selfroles(interaction: discord.Interaction):
 # endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
+# region Comands
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Moderation commands
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region unban command
+@client.tree.command(name="unban_user", description="Unbans a user from the server", guild=GUILD_ID)
+async def unban_user(interaction: discord.Interaction, user: discord.User, reason: str):
+    if interaction.user.guild_permissions.ban_members or interaction.user.guild_permissions.administrator:
+        bans = [ban_entry async for ban_entry in interaction.guild.bans()]
+        if not any(ban_entry.user.id == user.id for ban_entry in bans):
+            await interaction.response.send_message(f"User {user} is not banned.", ephemeral=True)
+            return
+        await interaction.guild.unban(user, reason=reason)
+        if punishment_log_channel_id is not None:
+            log_channel = client.get_channel(punishment_log_channel_id)
+            embed = discord.Embed(
+                title="User Unbanned",
+                description=f"User {user} has been unbanned by {interaction.user} ({interaction.user.id}) for reason: \n {reason}",
+                color=discord.Color.green()
+            )
+            embed.add_field(name="User ID", value=str(user.id), inline=True)
+            embed.set_thumbnail(url=f"{thumbnail}")
+            await log_channel.send(embed=embed)
+        else:
+            print("Punishment log channel ID is not set.")
+        await interaction.response.send_message(f"User {user} has been unbanned for reason: \n {reason}", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Ban command
+@client.tree.command(name="ban_user", description="Bans a user from the server", guild=GUILD_ID)
+async def ban_user(interaction: discord.Interaction, user: discord.User, reason: str):
+    if interaction.user.guild_permissions.ban_members or interaction.user.guild_permissions.administrator:
+        bans = [ban_entry async for ban_entry in interaction.guild.bans()]
+        if any(ban_entry.user.id == user.id for ban_entry in bans):
+            await interaction.response.send_message(f"User {user} is already banned.", ephemeral=True)
+            return
+        else:
+            await interaction.guild.ban(user, reason=reason)
+            if punishment_log_channel_id is not None:
+                log_channel = client.get_channel(punishment_log_channel_id)
+                embed = discord.Embed(
+                    title="User Banned",
+                    description=f"User {user} has been banned by {interaction.user} ({interaction.user.id}) for reason: \n {reason}",
+                    color=discord.Color.red()
+                )
+                embed.add_field(name="User ID", value=str(user.id), inline=True)
+                embed.set_thumbnail(url=f"{thumbnail}")
+                await log_channel.send(embed=embed)
+            else:
+                print("Punishment log channel ID is not set.")
+            await interaction.response.send_message(f"User {user} has been banned for reason: \n {reason}", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
 # region Admin commands for bot reload or restart
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
@@ -1525,6 +1528,50 @@ async def restart_bot_command(interaction: discord.Interaction):
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
 
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region custom messag send with color and title selection command via ! comand
+"""
+First line comand + title
+second line color in hex code
+third line roles to ping outside of the embed (optional)
+forth line message content
+"""
+head_roles_pluss = [role_id for role_id in HEAD_ROLES_PLUSS_IDS if role_id is not None]
+@client.command(name="send_message")
+async def send_custom_message(ctx, *, message_content: str = None):
+    # Check permissions: administrator or a head role
+    if not ctx.author.guild_permissions.administrator:
+        if not any(role.id in head_roles_pluss for role in ctx.author.roles):
+            await ctx.send("You do not have permission to use this command.")
+            return
+    if message_content is None:
+        await ctx.send(
+            "**Usage:**\n`!send_message <title>\n<#hexcolor>\n[role mentions]\n<message content>`",
+        )
+        return
+    lines = message_content.split("\n")
+    if len(lines) < 3:
+        await ctx.send("Invalid message format. Please provide at least a title, color, and message content.")
+        return
+    title = lines[0].strip()
+    color_line = lines[1].strip()
+    role_mentions_line = lines[2].strip()
+    message_content_line = "\n".join(lines[3:]).strip() if len(lines) > 3 else ""
+    # Validate color
+    if not re.match(r'^#?[0-9A-Fa-f]{6}$', color_line):
+        await ctx.send("Invalid color format. Please provide a hex color code like `#FF5733`.")
+        return
+    color = int(color_line.lstrip('#'), 16)
+    embed = discord.Embed(title=title, description=message_content_line, color=color)
+    embed.set_thumbnail(url=f"{thumbnail}")
+    role_mentions = role_mentions_line.split() if role_mentions_line else []
+    await ctx.message.delete()
+    await ctx.send(content=" ".join(role_mentions), embed=embed)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -1574,4 +1621,4 @@ async def on_member_join(member):
 # endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-client.run(TOKEN)<
+client.run(TOKEN)
