@@ -94,6 +94,7 @@ class Client(commands.Bot):
             if not self.added:
                 try:
                     self.set_temp_unbans_on_startup()
+                    await refresh_drive_request_dropdown()
                     self.add_view(RuleButton())  # Add the view to the bot
                     self.add_view(ApplicationDropdown())  # Add the view to the bot
                     self.add_view(TicketButton())  # Add the view to the bot
@@ -117,7 +118,7 @@ class Client(commands.Bot):
                 application_slots_refresh_task = asyncio.create_task(application_slots_refresh_loop())
                 print('Application slots refresh loop started.')
             if drive_request_calendar_refresh_task is None or drive_request_calendar_refresh_task.done():
-                drive_request_calendar_refresh_task = asyncio.create_task(drive_request_calendar_refresh_loop())
+                drive_request_calendar_refresh_task = asyncio.create_task(drive_request_calendar_and_selection_refresh_loop())
                 print('Drive request calendar refresh loop started.')
             channel = self.get_channel(bot_log_channel_id)
             if channel:
@@ -807,19 +808,6 @@ async def refresh_drive_request_calendar():
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
-# region setting the refresh loop every month to update the calendar at the start of each month
-async def drive_request_calendar_refresh_loop():
-    while True:
-        now = time.localtime()
-        next_month = (now.tm_mon % 12) + 1
-        next_year = now.tm_year + (now.tm_mon // 12)
-        next_refresh_time = time.mktime((next_year, next_month, 1, 0, 0, 0, 0, 0, -1))
-        sleep_duration = max(0, next_refresh_time - time.mktime(now))
-        await asyncio.sleep(sleep_duration)
-        await refresh_drive_request_calendar()
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
 # region grabbing the curent number of drives in the provided month
 async def get_drive_request_slots_text(guild: discord.Guild, month: int | None = None) -> int:
     month_names = [
@@ -827,9 +815,6 @@ async def get_drive_request_slots_text(guild: discord.Guild, month: int | None =
         "July", "August", "September", "October", "November", "December"
     ]
     # sorting the months with curent month first
-    current_month = time.localtime().tm_mon
-    month_names = month_names[current_month - 1:] + month_names[:current_month - 1]
-
     if month is None:
         month = time.localtime().tm_mon
 
@@ -1078,12 +1063,11 @@ class DriveRequestCreateChanel():
             return
 
         # ordering months with current month first
-        current_month = time.localtime().tm_mon
         month_names = [
             "January", "February", "March", "April", "May", "June",
             "July", "August", "September", "October", "November", "December"
         ]
-        month_names = month_names[current_month - 1:] + month_names[:current_month - 1]
+
         if month_number < 1 or month_number > 12:
             await self._send_ephemeral("Invalid month selected.")
             return
@@ -1098,7 +1082,7 @@ class DriveRequestCreateChanel():
         user_slug = re.sub(r"[^a-z0-9-]", "", self.interaction.user.name.lower().replace(" ", "-"))
         if not user_slug:
             user_slug = str(self.interaction.user.id)
-        channel_name = f"drive-request-{month_name.lower()}-{user_slug}"[:100]
+        channel_name = f"drive-request-{month_names[month_number-1].lower()}-{user_slug}"[:100]
         existing_channel = discord.utils.get(
             self.interaction.guild.text_channels,
             name=channel_name
@@ -1147,9 +1131,11 @@ class DriveMonthSelect(discord.ui.Select):
             "January", "February", "March", "April", "May", "June",
             "July", "August", "September", "October", "November", "December"
             ]
+        month_numbers = list(range(1, 13))
+        month_numbers = month_numbers[start_month - 1:] + month_numbers[:start_month - 1]
         months = months[start_month - 1:] + months[:start_month - 1]
         for month in range(1, 13):
-            options.append(discord.SelectOption(label=months[month - 1], description=f"Start drive request process for {months[month - 1]}", value=f"{month}"))
+            options.append(discord.SelectOption(label=months[month - 1], description=f"Start drive request process for {months[month - 1]}", value=f"{month_numbers[month - 1]}"))
         super().__init__(placeholder="Select the month of your drive request...", options=options, min_values=1, max_values=1, custom_id="drive_request_month_select")
 
     async def callback(self, interaction: discord.Interaction):
@@ -1161,6 +1147,37 @@ class DriveDropdown(discord.ui.View):
     def __init__(self) -> None:
         super().__init__(timeout=None)  # No timeout for the view
         self.add_item(DriveMonthSelect())
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Refresh drive request dropdown on restart
+async def refresh_drive_request_dropdown():
+    """Edit the existing Drive Request embed message with a fresh view to update dropdown options."""
+    try:
+        channel = client.get_channel(drive_request_channel_id)
+        if channel is None or not hasattr(channel, "history"):
+            return
+        message = await find_message_by_embed_title(channel, "Drive Request")
+        if message is None:
+            return
+        await message.edit(view=DriveDropdown())
+        print("Drive request dropdown refreshed.")
+    except Exception as e:
+        print(f"Error refreshing drive request dropdown: {e}")
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region setting the refresh loop every month to update the calendar at the start of each month
+async def drive_request_calendar_and_selection_refresh_loop():
+    while True:
+        now = time.localtime()
+        next_month = (now.tm_mon % 12) + 1
+        next_year = now.tm_year + (now.tm_mon // 12)
+        next_refresh_time = time.mktime((next_year, next_month, 1, 0, 0, 0, 0, 0, -1))
+        sleep_duration = max(0, next_refresh_time - time.mktime(now))
+        await asyncio.sleep(sleep_duration)
+        await refresh_drive_request_calendar()
+        await refresh_drive_request_dropdown()
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
