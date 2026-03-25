@@ -52,12 +52,13 @@ def reload_config():
 # region Intents Setup
 # --------------------------------------------------------------------------------------------
 # Set up the bot client with intents
-intents = discord.Intents.default() # Enable all intents
+intents = discord.Intents.default() # Start with default intents
 intents.message_content = True  # Enable message content intent
 intents.members = True  # Enable members intent
 intents.guilds = True  # Enable guilds intent
 intents.reactions = True  # Enable reactions intent
 intents.bans = True  # Enable bans intent
+intents.messages = True  # Enable messages intent
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -137,11 +138,6 @@ class Client(commands.Bot):
 
         except Exception as e: # Catch any other exceptions
             print(f'Error in on_ready: {e}')
-
-    async def on_message(self, message):    
-        if message.author == self.user:
-            return  # Ignore messages from the bot itself
-        await self.process_commands(message)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -166,7 +162,7 @@ async def restart_bot():
 # endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-# region Commands & Functions #
+# region Commands & Functions 
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region Rules system & Rules command
@@ -834,7 +830,7 @@ async def get_drive_request_slots_text(guild: discord.Guild, month: int | None =
         return 0
 
     description = message.embeds[0].description or ""
-    month_name = month_names[month - 1]
+    month_name = month_names[month]
 
     match = re.search(rf"(?im)^\s*{re.escape(month_name)}\s*:\s*(\d+)\s*/\s*\d+\s*drives?\s*$", description)
     if not match:
@@ -1031,7 +1027,13 @@ class ApproveDriveRequestButton(discord.ui.View):
             for item in CloseDriveRequestButton().children:
                 combined_view.add_item(item)
             await interaction.response.send_message(embed=embed, view=combined_view)
-            await message.edit(embed=discord.Embed(title=message.embeds[0].title, description=updated_description, color=message.embeds[0].color))
+            updated_embed = discord.Embed(
+                title=message.embeds[0].title,
+                description=updated_description,
+                color=message.embeds[0].color,
+            )
+            updated_embed.set_thumbnail(url=f"{thumbnail}")
+            await message.edit(embed=updated_embed)
             # checking if the slots are now full and if they are, sending a message in the channel and denying other drive requests for this month by sending a message in the channel but not closing the channel so the user can ask for more info if needed
             current_drives = int(re.search(rf"(?im)^\s*{re.escape(month_name)}\s*:\s*(\d+)\s*/\s*\d+\s*drives?\s*$", updated_description).group(1))
             if current_drives >= MAX_DRIVES_PER_MONTH:
@@ -1072,8 +1074,8 @@ class DriveRequestCreateChanel():
             await self._send_ephemeral("Invalid month selected.")
             return
 
-        month_name = month_names[month_number - 1]
-        current_drives = await get_drive_request_slots_text(self.interaction.guild, month_number)
+        month_name = month_names[month_number-1]
+        current_drives = await get_drive_request_slots_text(self.interaction.guild, month_number-1)
         slot_limit = globals().get("DRIVE_REQUEST_MAX_SLOTS") or globals().get("MAX_DRIVES_PER_MONTH") or 0
         if slot_limit and current_drives >= slot_limit:
             await self._send_ephemeral(f"Sorry, the slots for {month_name} drive requests are currently full. Please try again later.")
@@ -1924,8 +1926,6 @@ async def purge_messages(
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
 # region Admin commands for bot reload or restart
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
@@ -2004,18 +2004,14 @@ async def send_custom_message(ctx, *, message_content: str = None):
 # endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-# region Events #
-# --------------------------------------------------------------------------------------------
-# --------------------------------------------------------------------------------------------
-
-@client.event
-
+# region Events and other event related logic
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region join event
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region Join message
+@client.event
 async def on_member_join(member):
     print(f'{member} has joined the server.')
     channel = client.get_channel(welcome_channel_id)
@@ -2061,7 +2057,8 @@ async def on_member_join(member):
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region unban log
-def on_unban():
+@client.event
+async def on_unban():
     embed = discord.Embed(
         title="User Unbanned",
         description=f"A user has been unbanned from the server.",
@@ -2070,9 +2067,95 @@ def on_unban():
     embed.set_thumbnail(url=f"{thumbnail}")
     chanel = client.get_channel(ban_log_channel_id) or client.get_channel(ban_log_channel_id)
     if chanel and hasattr(chanel, "send"):
-        asyncio.create_task(chanel.send(embed=embed))
+        await chanel.send(embed=embed)
 # --------------------------------------------------------------------------------------------
 # endregion 
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Pic of the month system
+# region auto add emojy on message send in 
+@client.event
+async def on_message(message):
+    if message.author == client.user:
+        return  # Ignore messages from the bot itself
+    
+    # cheing if pic of the month chanel
+    if message.channel.id == pic_of_the_month_channel_id:
+        # cheing if message hase an attachment
+        if message.attachments:
+            # adding reaction to the message
+            try:
+                await message.add_reaction("👍")
+                await message.add_reaction("👎")
+            except Exception as e:
+                print(f"Failed to add reactions to message {message.id} in pic of the month channel. Error: {str(e)}")
+    
+    # Process text commands (like !send_message)
+    await client.process_commands(message)
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region getting top 3 (as command to get the winner on 1-2days before the end of the month and post them in the chanel)
+@client.tree.command(name="get_top_pics", description="Gets the top 3 pics of the month based on reactions", guild=GUILD_ID)
+async def get_top_pics(interaction: discord.Interaction):
+    if interaction.user.guild_permissions.administrator or any(role.id in HEAD_ROLES_PLUSS_IDS for role in interaction.user.roles if role.id is not None):
+        channel = client.get_channel(pic_of_the_month_channel_id)
+        if channel and hasattr(channel, "history"):
+            messages = []
+            curent_month = time.localtime().tm_mon
+            # setting limit for only curent month
+            async for message in channel.history(limit=100):
+                if message.created_at.month != curent_month:
+                    continue
+                if message.attachments:
+                    thumbs_up = 0
+                    thumbs_down = 0
+                    for reaction in message.reactions:
+                        if str(reaction.emoji) == "👍":
+                            thumbs_up = reaction.count - 1 if reaction.me else reaction.count
+                        elif str(reaction.emoji) == "👎":
+                            thumbs_down = reaction.count - 1 if reaction.me else reaction.count
+                    messages.append((message, thumbs_up, thumbs_down))
+
+            if not messages:
+                await interaction.response.send_message("No pictures found in the configured channel.", ephemeral=True)
+                return
+
+            chanel = interaction.channel
+            # sorting by the most thumbs up and least thumbs down
+            messages.sort(key=lambda x: (x[1], -x[2]), reverse=True)
+            top_messages = messages[:3]
+            embed = discord.Embed(
+                title="Top Pics of the Month",
+                description="Here are the top pics of the month based on reactions:",
+            )
+            embed.set_thumbnail(url=f"{thumbnail}")
+            await chanel.send(embed=embed)
+            # add the top 3 pictures as fields in a single embed
+            for i, (message, thumbs_up, thumbs_down) in enumerate(top_messages, start=1):
+                attachment_url = message.attachments[0].url
+                embed = discord.Embed(
+                    title=f"Rank {i}",
+                    description=f"👍 {thumbs_up} | 👎 {thumbs_down}\n[View Original Message]({message.jump_url})"
+                )
+                embed.set_image(url=attachment_url)
+                embed.set_thumbnail(url=f"{thumbnail}")
+                await chanel.send(embed=embed)
+                if i == 1:
+                    try:
+                        await message.add_reaction("👑")
+                    except Exception as e:
+                        print(f"Failed to add crown reaction to message {message.id}. Error: {str(e)}")
+            await interaction.response.send_message("Top pics posted.", ephemeral=True)
+        else:
+            await interaction.response.send_message("Pic of the month channel was not found.", ephemeral=True)
+    else:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

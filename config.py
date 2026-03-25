@@ -704,6 +704,7 @@ welcome_channel_id = 1464698795831984383
 application_channel_id = 1464698796792610817
 drive_request_channel_id = 1464698796792610818
 event_channel_id = 1464698796276449465
+pic_of_the_month_channel_id = 1464698796792610824
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -719,10 +720,8 @@ closed_drive_requests_group_id = 1464698801288773651
 # --------------------------------------------------------------------------------------------
 # region log channel IDs
 bot_log_channel_id = 1464698800974332016
-application_log_channel_id = None
-ticket_log_channel_id = None
-punishment_log_channel_id = None
-warning_log_channel_id = None
+application_log_channel_id = 1464698800974332016
+ticket_log_channel_id = 1464698800974332016
 
 timeout_log_channel_id = 1464698800974332016
 warn_log_channel_id = 1464698800974332016
