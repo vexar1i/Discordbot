@@ -8,6 +8,7 @@ import importlib
 import sys
 import types
 import time
+from pathlib import Path
 from datetime import timedelta
 from discord.ext import commands
 from discord import app_commands, utils
@@ -21,11 +22,17 @@ from config import *
 # --------------------------------------------------------------------------------------------
 # region Bot Token Loading
 # --------------------------------------------------------------------------------------------
-# Load environment variables from .env file
-load_dotenv(".env")
+# Load environment variables from .env file in this script's directory
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 # --------------------------------------------------------------------------------------------
 # Define the bot token
 TOKEN: str = os.getenv("DISCORD_BOT_TOKEN")
+if not TOKEN:
+    raise RuntimeError(
+        "DISCORD_BOT_TOKEN is not set. Create a .env file next to main.py with DISCORD_BOT_TOKEN=your_token "
+        "or export DISCORD_BOT_TOKEN in the environment."
+    )
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -613,7 +620,33 @@ class AplicationCreateChanel():
             combined_view.add_item(item)
         for item in DenyApplicationButton().children:
             combined_view.add_item(item)
-        await channel.send(content=', '.join([f"<@&{role_id}>" for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT if role_id is not None]),embed=embed, view=combined_view)
+        mentions = [
+            f"<@&{role_id}>"
+            for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT
+            if role_id is not None
+        ]
+
+        # Ping the matching head role for this application type.
+        selected_head_role_id = None
+        if self.application_name.lower() == "discord mod":
+            selected_head_role_id = HEAD_DISCORD_MOD_ROLE_ID
+        elif self.application_name.lower() == "event team":
+            selected_head_role_id = HEAD_EVENT_TEAM_ROLE_ID
+        elif self.application_name.lower() == "drive mod":
+            selected_head_role_id = HEAD_DRIVE_MOD_ROLE_ID
+        elif self.application_name.lower() == "recruiter":
+            selected_head_role_id = HEAD_RECRUITER_ROLE_ID
+        elif self.application_name.lower() == "website team":
+            selected_head_role_id = HEAD_WEBSITE_ROLE_ID
+        elif self.application_name.lower() == "media team":
+            selected_head_role_id = HEAD_MEDIA_ROLE_ID
+
+        if selected_head_role_id is not None:
+            mentions.append(f"<@&{selected_head_role_id}>")
+
+        # Deduplicate mentions in case a role appears in multiple config lists.
+        mention_content = " ".join(dict.fromkeys(mentions))
+        await channel.send(content=mention_content, embed=embed, view=combined_view)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -1098,6 +1131,17 @@ class DriveRequestCreateChanel():
             self.interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
             self.interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
         }
+
+        for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT:
+            role = self.interaction.guild.get_role(role_id)
+            if role is not None:
+                overwrites[role] = discord.PermissionOverwrite(
+                    view_channel=True,
+                    read_messages=True,
+                    send_messages=True,
+                    read_message_history=True,
+                )
+
         channel = await self.interaction.guild.create_text_channel(
             name=channel_name,
             overwrites=overwrites,
@@ -1799,6 +1843,7 @@ def set_temp_unbans_on_startup():
     channel="Channel to purge in. Defaults to the current channel",
     only_user="Only purge messages from this user",
     include_bot_messages="Also delete this bot's own messages",
+    cancel_filter="Admin only: include messages from roles normally ignored by purge",
 )
 async def purge_messages(
     interaction: discord.Interaction,
@@ -1806,6 +1851,7 @@ async def purge_messages(
     channel: discord.TextChannel | None = None,
     only_user: discord.Member | None = None,
     include_bot_messages: bool = False,
+    cancel_filter: bool = False,
 ):
     is_unrestricted = interaction.user.guild_permissions.administrator or any(
         role.id in MESSAGE_PURGE_NO_RESTRICTIONS_PERMISSIONS
@@ -1820,6 +1866,13 @@ async def purge_messages(
 
     if not is_unrestricted and not is_restricted:
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+
+    if cancel_filter and not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message(
+            "Only administrators can use cancel_filter.",
+            ephemeral=True,
+        )
         return
 
     await interaction.response.defer(ephemeral=True)
@@ -1862,7 +1915,7 @@ async def purge_messages(
             continue
 
         author_roles = getattr(message.author, "roles", [])
-        if any(role.id in ignored_role_ids for role in author_roles if role.id is not None):
+        if not cancel_filter and any(role.id in ignored_role_ids for role in author_roles if role.id is not None):
             continue
 
         messages_to_delete.append(message)
@@ -1896,6 +1949,7 @@ async def purge_messages(
 
     scope_text = f" from {only_user.mention}" if only_user is not None else ""
     bot_text = " including bot messages" if include_bot_messages else ""
+    cancel_filter_text = " with ignored-role filter canceled" if cancel_filter else ""
 
     purge_log_channel = interaction.guild.get_channel(purge_log_channel_id) or client.get_channel(purge_log_channel_id)
     if purge_log_channel and hasattr(purge_log_channel, "send"):
@@ -1910,6 +1964,7 @@ async def purge_messages(
                 f"Deleted messages: {deleted_count}\n"
                 f"User filter: {filter_user_text}\n"
                 f"Include bot messages: {'Yes' if include_bot_messages else 'No'}\n"
+                f"Cancel ignored-role filter: {'Yes' if cancel_filter else 'No'}\n"
                 f"Permission scope: {permission_scope}"
             ),
             color=discord.Color.orange(),
@@ -1918,7 +1973,7 @@ async def purge_messages(
         await purge_log_channel.send(embed=log_embed)
 
     await interaction.followup.send(
-        f"Purged {deleted_count} messages in {target_channel.mention} after message ID {target_message_id}{scope_text}{bot_text}.",
+        f"Purged {deleted_count} messages in {target_channel.mention} after message ID {target_message_id}{scope_text}{bot_text}{cancel_filter_text}.",
         ephemeral=True,
     )
 # --------------------------------------------------------------------------------------------
@@ -1985,6 +2040,13 @@ async def send_custom_message(ctx, *, message_content: str = None):
     color_line = lines[1].strip()
     role_mentions_line = lines[2].strip()
     message_content_line = "\n".join(lines[3:]).strip() if len(lines) > 3 else ""
+    # Validate title
+    if not title:
+        await ctx.send("Please provide a title on the first line.")
+        return
+    if re.match(r'^#?[0-9A-Fa-f]{6}$', title):
+        await ctx.send("It looks like you put a color where the title should be. Please provide a title on the first line.")
+        return
     # Validate color
     if not re.match(r'^#?[0-9A-Fa-f]{6}$', color_line):
         await ctx.send("Invalid color format. Please provide a hex color code like `#FF5733`.")

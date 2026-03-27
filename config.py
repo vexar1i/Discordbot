@@ -4,7 +4,7 @@ import discord
 # region Templates and Texts #
 # --------------------------------------------------------------------------------------------
 # region rules titel and descriptions
-rules_title_welcome = "👋 Welcome to /:\ Furry Services!"
+rules_title_welcome = "👋 Welcome to /:\\ Furry Services!"
 rules_description_welcome = (
     f"Welcome to our community! 🚛\n\n"
     f"These rules apply to Discord, in-game, and during events.\n"
@@ -89,7 +89,7 @@ rules_description_end = (
     f"Don’t overthink it... just be a decent fluff or human ^^\n"
     f"Welcome to the family! 🐾\n\n"
     f"Kind regards,\n"
-    f"/:\ Furry Services Team"
+    f"/:\\ Furry Services Team"
 )
 
 rules_titles = [
@@ -119,7 +119,7 @@ rules_descriptions = [
 # --------------------------------------------------------------------------------------------
 # region welcome message text
 welcome_message = (
-    "Hello {member.mention}, and welcome to /:\ Furry Services.\n"
+    "Hello {member.mention}, and welcome to /:\\ Furry Services.\n"
     "Please enjoy your time here and have a nice stay!\n\n"
     "Remember to keep your hands on the wheel and your eyes on the road!"
 )
@@ -177,77 +177,77 @@ ticket_text = (
 # region other config variables
 # --------------------------------------------------------------------------------------------
 # region Role IDs
-CEO_ROLE_ID = 1464698794452189427 
-COO_ROLE_ID = None
-MANAGER_ROLE_ID = None 
-JUNIOR_MANAGER_ROLE_ID = None  
-HEAD_DISCORD_MOD_ROLE_ID = None
-HEAD_EVENT_TEAM_ROLE_ID = None 
-HEAD_DRIVE_MOD_ROLE_ID = None
-HEAD_RECRUITER_ROLE_ID = None
-HEAD_WEBSITE_ROLE_ID = None
-HEAD_MEDIA_ROLE_ID = None
-DISCORD_MOD_ROLE_ID = None
-JR_DISCORD_MOD_ROLE_ID = None
-EVENT_TEAM_ROLE_ID = None
-JR_EVENT_TEAM_ROLE_ID = None
-DRIVE_MOD_ROLE_ID = None
-JR_DRIVE_MOD_ROLE_ID = None
-TRACKERS_MANAGER_ROLE_ID = None
-RECRUTER_ROLE_ID = None
-JR_RECRUTER_ROLE_ID = None
-WEBSITE_ROLE_ID = None
-JR_WEBSITE_ROLE_ID = None
-MEDIA_ROLE_ID = None
-JR_MEDIA_ROLE_ID = None
-STAFF_ROLE_ID = None
+CEO_ROLE_ID = 1234503365589733425 
+COO_ROLE_ID = 1486511921057370246
+MANAGER_ROLE_ID = 1234503365589733422 
+JUNIOR_MANAGER_ROLE_ID = 1234503365589733424  
+HEAD_DISCORD_MOD_ROLE_ID = 1486512175873785917
+HEAD_EVENT_TEAM_ROLE_ID = 1486512283109556274 
+HEAD_DRIVE_MOD_ROLE_ID = 1486512281344020600
+HEAD_RECRUITER_ROLE_ID = 1486771380904136804
+HEAD_WEBSITE_ROLE_ID = 1486771385471733770
+HEAD_MEDIA_ROLE_ID = 1486771382690779208
+DISCORD_MOD_ROLE_ID = 1486771386679824627
+JR_DISCORD_MOD_ROLE_ID = 1486771379864076428
+EVENT_TEAM_ROLE_ID = 1486771384293003474
+JR_EVENT_TEAM_ROLE_ID = 1486771393143246959
+DRIVE_MOD_ROLE_ID = 1486771381168242818
+JR_DRIVE_MOD_ROLE_ID = 1486771381940256868
+TRACKERS_MANAGER_ROLE_ID = 1445561875843645440
+RECRUTER_ROLE_ID = 1486773065412120589
+JR_RECRUTER_ROLE_ID = 1486773074153181274
+WEBSITE_ROLE_ID = 1486771386369441903
+JR_WEBSITE_ROLE_ID = 1486771383559262218
+MEDIA_ROLE_ID = 1486772294561960028
+JR_MEDIA_ROLE_ID = 1486512281813520386
+STAFF_ROLE_ID = 1234503365581340680
 # endregion
 # --------------------------------------------------------------------------------------------
 # region other roles
-veryfied_role_id = 1464698794351394950
-driver_role_id = 1464698794422567088
+veryfied_role_id = 1234503365581340678
+driver_role_id = 1234503365581340677
 # --------------------------------------------------------------------------------------------
 # region self roles
 # --------------------------------------------------------------------------------------------
 # region self steering
-self_role_keyboard_role_id = [1464698794351394942, "keyboard"]
-self_role_mouse_role_id = [1464698794351394941, "mouse"]
-self_role_wheel_role_id = [1464698794305388708, "wheel"]
-self_role_controller_role_id = [1464698794305388707, "controller"]
+self_role_keyboard_role_id = [1234506039114862712, "keyboard"]
+self_role_mouse_role_id = [1234506160837496925, "mouse"]
+self_role_wheel_role_id = [1234506359584723016, "wheel"]
+self_role_controller_role_id = [1234506526710956142, "controller"]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region ETS2
-self_role_beyond_the_baltic_sea_role_id = [1464698794305388706, "beyond_the_baltic_sea"]
-self_role_going_east_role_id = [1464698794305388705, "going_east"]
-self_role_iberia_role_id = [1464698794305388704, "iberia"]
-self_role_italia_role_id = [1464698794305388703, "italia"]
-self_role_road_to_the_black_sea_role_id = [1464698794305388702, "road_to_the_black_sea"]
-self_role_scandinavia_role_id = [1464698794305388701, "scandinavia"]
-self_role_vive_la_france_role_id = [1464698794305388700, "vive_la_france"]
-self_role_greece_role_id = [1464698794305388699, "greece"]
-self_role_west_balkans_role_id = [1464698794254794963, "west_balkans"]
-self_role_nordic_horizons_role_id = [1464698794254794962, "nordic_horizons"]
+self_role_beyond_the_baltic_sea_role_id = [1325614328669540384, "beyond_the_baltic_sea"]
+self_role_going_east_role_id = [1325614707674972292, "going_east"]
+self_role_iberia_role_id = [1325614710955180072, "iberia"]
+self_role_italia_role_id = [1325614711680794645, "italia"]
+self_role_road_to_the_black_sea_role_id = [1325614711944777741, "road_to_the_black_sea"]
+self_role_scandinavia_role_id = [1325614712716656751, "scandinavia"]
+self_role_vive_la_france_role_id = [1325615318281883699, "vive_la_france"]
+self_role_greece_role_id = [1336224646466375702, "greece"]
+self_role_west_balkans_role_id = [1336224907423518731, "west_balkans"]
+self_role_nordic_horizons_role_id = [1445524395471667251, "nordic_horizons"]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region ATS
-self_role_arizona_role_id = [1464698794254794961, "arizona"]
-self_role_oregon_role_id = [1464698794254794960, "oregon"]
-self_role_utah_role_id = [1464698794254794959, "utah"]
-self_role_colorado_role_id = [1464698794254794958, "colorado"]
-self_role_texas_self_role_id = [1464698794254794957, "texas"]
-self_role_oklahoma_role_id = [1464698794254794956, "oklahoma"]
-self_role_nebraska_role_id = [1464698794254794955, "nebraska"]
-self_role_missouri_role_id = [1464698794254794954, "missouri"]
-self_role_new_mexico_role_id = [1464698794175234384, "new_mexico"]
-self_role_washington_role_id = [1464698794175234383, "washington"]
-self_role_idaho_role_id = [1464698794175234382, "idaho"]
-self_role_wyoming_role_id = [1464698794175234381, "wyoming"]
-self_role_montana_role_id = [1464698794175234380, "montana"]
-self_role_kansas_role_id = [1464698794175234379, "kansas"]
-self_role_arkansas_role_id = [1464698794175234378, "arkansas"]
-self_role_iowa_role_id = [1464698794175234377, "iowa"]
+self_role_arizona_role_id = [1325617725154005034, "arizona"]
+self_role_oregon_role_id = [1325617726877597807, "oregon"]
+self_role_utah_role_id = [1325617729000046783, "utah"]
+self_role_colorado_role_id = [1325617730472120341, "colorado"]
+self_role_texas_self_role_id = [1325617732569399328, "texas"]
+self_role_oklahoma_role_id = [1325617734553178143, "oklahoma"]
+self_role_nebraska_role_id = [1325617736507723856, "nebraska"]
+self_role_missouri_role_id = [1325617738281914388, "missouri"]
+self_role_new_mexico_role_id = [1325617740182196304, "new_mexico"]
+self_role_washington_role_id = [1325617741880627302, "washington"]
+self_role_idaho_role_id = [1325617743374061719, "idaho"]
+self_role_wyoming_role_id = [1325617745441718382, "wyoming"]
+self_role_montana_role_id = [1325617747165450251, "montana"]
+self_role_kansas_role_id = [1325617748797165660, "kansas"]
+self_role_arkansas_role_id = [1325617750718021693, "arkansas"]
+self_role_iowa_role_id = [1325617752735748126, "iowa"]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -700,40 +700,40 @@ MESSAGE_PURGE_ROLES_TO_IGNORE_WHEN_PURGING = [
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region channel IDs
-welcome_channel_id = 1464698795831984383
-application_channel_id = 1464698796792610817
-drive_request_channel_id = 1464698796792610818
-event_channel_id = 1464698796276449465
-pic_of_the_month_channel_id = 1464698796792610824
+welcome_channel_id = 1486797070055641319
+application_channel_id = 1234503366172872777
+drive_request_channel_id = 1486801196080566402
+event_channel_id = 1466787857351049401
+pic_of_the_month_channel_id = 1234503366172872782
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region channel groups IDs
-application_group_id = 1464698796792610819
-closed_applications_group_id = 1464698801288773651
-ticket_group_id = 1464698796792610821
-closed_tickets_group_id = 1464698801288773651
-drive_request_group_id = 1464698796792610821
-closed_drive_requests_group_id = 1464698801288773651
+application_group_id = 1486801537048121414
+closed_applications_group_id = 1486804194361868370
+ticket_group_id = 1486801786257018960
+closed_tickets_group_id = 1486804602144817352
+drive_request_group_id = 1486801669219160275
+closed_drive_requests_group_id = 1486804348846473326
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region log channel IDs
-bot_log_channel_id = 1464698800974332016
-application_log_channel_id = 1464698800974332016
-ticket_log_channel_id = 1464698800974332016
+bot_log_channel_id = 1486805269684945066
+application_log_channel_id = None
+ticket_log_channel_id = None
 
-timeout_log_channel_id = 1464698800974332016
-warn_log_channel_id = 1464698800974332016
-kick_log_channel_id = 1464698800974332016
-ban_log_channel_id = 1464698800974332016
-purge_log_channel_id = 1464698800974332016
+timeout_log_channel_id = 1486806321473786077
+warn_log_channel_id = 1486805750193061958
+kick_log_channel_id = 1486805893923209450
+ban_log_channel_id = 1486805949841670144
+purge_log_channel_id = 1486806139847971007
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region Guild ID
-GUILD_ID = discord.Object(1464698794175234375)  # guld(server) ID
+GUILD_ID = discord.Object(1234503365480681574)  # guld(server) ID
 # --------------------------------------------------------------------------------------------
 # endregion
 # # --------------------------------------------------------------------------------------------
