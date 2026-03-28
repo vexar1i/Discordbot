@@ -248,6 +248,7 @@ self_role_montana_role_id = [1325617747165450251, "montana"]
 self_role_kansas_role_id = [1325617748797165660, "kansas"]
 self_role_arkansas_role_id = [1325617750718021693, "arkansas"]
 self_role_iowa_role_id = [1325617752735748126, "iowa"]
+self_role_louisiana_role_id = [1487268893511913533, "louisiana"]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -255,7 +256,7 @@ self_role_iowa_role_id = [1325617752735748126, "iowa"]
 self_role_id = None
 self_role_massage_nr_1 = [self_role_keyboard_role_id, self_role_mouse_role_id, self_role_wheel_role_id, self_role_controller_role_id]
 self_role_massage_nr_2 = [self_role_beyond_the_baltic_sea_role_id, self_role_going_east_role_id, self_role_iberia_role_id, self_role_italia_role_id, self_role_road_to_the_black_sea_role_id, self_role_scandinavia_role_id, self_role_vive_la_france_role_id, self_role_greece_role_id, self_role_west_balkans_role_id, self_role_nordic_horizons_role_id]
-self_role_massage_nr_3 = [self_role_arizona_role_id, self_role_oregon_role_id, self_role_utah_role_id, self_role_colorado_role_id, self_role_texas_self_role_id, self_role_oklahoma_role_id, self_role_nebraska_role_id, self_role_missouri_role_id, self_role_new_mexico_role_id, self_role_washington_role_id, self_role_idaho_role_id, self_role_wyoming_role_id, self_role_montana_role_id, self_role_kansas_role_id, self_role_arkansas_role_id, self_role_iowa_role_id]
+self_role_massage_nr_3 = [self_role_arizona_role_id, self_role_oregon_role_id, self_role_utah_role_id, self_role_colorado_role_id, self_role_texas_self_role_id, self_role_oklahoma_role_id, self_role_nebraska_role_id, self_role_missouri_role_id, self_role_new_mexico_role_id, self_role_washington_role_id, self_role_idaho_role_id, self_role_wyoming_role_id, self_role_montana_role_id, self_role_kansas_role_id, self_role_arkansas_role_id, self_role_iowa_role_id, self_role_louisiana_role_id]
 self_role_numbers = 3
 self_role_number_layout = [self_role_massage_nr_1, self_role_massage_nr_2, self_role_massage_nr_3]
 # --------------------------------------------------------------------------------------------
