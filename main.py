@@ -2018,6 +2018,7 @@ First line comand + title
 second line color in hex code
 third line roles to ping outside of the embed (optional)
 forth line message content
+attachments = attachments in embed (optional)
 """
 head_roles_pluss = [role_id for role_id in HEAD_ROLES_PLUSS_IDS if role_id is not None]
 @client.command(name="send_message")
@@ -2029,7 +2030,7 @@ async def send_custom_message(ctx, *, message_content: str = None):
             return
     if message_content is None:
         await ctx.send(
-            "**Usage:**\n`!send_message <title>\n<#hexcolor>\n[role mentions]\n<message content>`",
+            "**Usage:**\n`!send_message <title>\n<#hexcolor>\n[role mentions](optional)\n<message content>\n attachments(optional)`\n\n**Example:**\n`!send_message Announcement\n#FF5733\n@Role1 @Role2\nThis is an important announcement!\nattachments(optional)`",
         )
         return
     lines = message_content.split("\n")
@@ -2054,9 +2055,27 @@ async def send_custom_message(ctx, *, message_content: str = None):
     color = int(color_line.lstrip('#'), 16)
     embed = discord.Embed(title=title, description=message_content_line, color=color)
     embed.set_thumbnail(url=f"{thumbnail}")
+    files_to_send = []
+    first_image_file_name = None
+    for attachment in ctx.message.attachments:
+        try:
+            file_obj = await attachment.to_file()
+            files_to_send.append(file_obj)
+        except Exception as e:
+            print(f"Failed to prepare attachment {attachment.filename}. Error: {e}")
+            continue
+
+        is_image_type = attachment.content_type is not None and attachment.content_type.startswith("image/")
+        is_image_name = attachment.filename.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"))
+        if first_image_file_name is None and (is_image_type or is_image_name):
+            first_image_file_name = file_obj.filename
+
+    if first_image_file_name is not None:
+        embed.set_image(url=f"attachment://{first_image_file_name}")
+
     role_mentions = role_mentions_line.split() if role_mentions_line else []
     await ctx.message.delete()
-    await ctx.send(content=" ".join(role_mentions), embed=embed)
+    await ctx.send(content=" ".join(role_mentions), embed=embed, files=files_to_send)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
