@@ -114,6 +114,7 @@ class Client(commands.Bot):
                     self.add_view(DriveDropdown())  # Add the view to the bot
                     self.add_view(DenyDriveRequestButton())  # Add the view to the bot
                     self.add_view(ApproveDriveRequestButton())  # Add the view to the bot
+                    self.add_view(CloseDriveRequestButton())  # Add the view to the bot
                     self.add_view(UnbanButton())  # Add the view to the bot
                     for message_index, role_entries in enumerate(self_role_number_layout):
                         style = get_self_role_button_style(message_index)
