@@ -102,6 +102,7 @@ class Client(commands.Bot):
             if not self.added:
                 try:
                     self.set_temp_unbans_on_startup()
+                    await refresh_application_dropdown()
                     await refresh_drive_request_dropdown()
                     self.add_view(RuleButton())  # Add the view to the bot
                     self.add_view(ApplicationDropdown())  # Add the view to the bot
@@ -284,6 +285,9 @@ def get_application_slots_text(guild: discord.Guild) -> str:
         f"Drive Moderator Team:\n"
         f"    Normal: {role_count(DRIVE_MOD_ROLE_ID)}/{DRIVE_MOD_MAX_SLOTS}\n"
         f"    Junior: {role_count(JR_DRIVE_MOD_ROLE_ID)}/{JR_DRIVE_MOD_MAX_SLOTS}\n\n"
+        f"Tracker Manager Team:\n"
+        f"    Normal: {role_count(TRACKERS_MANAGER_ROLE_ID)}/{TRACKERS_MANAGER_MAX_SLOTS}\n"
+        f"    Junior: {role_count(JR_TRACKERS_MANAGER_ROLE_ID)}/{JR_TRACKERS_MANAGER_MAX_SLOTS}\n\n"
         f"Recruiter Team:\n"
         f"    Normal: {role_count(RECRUTER_ROLE_ID)}/{RECRUTER_MAX_SLOTS}\n"
         f"    Junior: {role_count(JR_RECRUTER_ROLE_ID)}/{JR_RECRUTER_MAX_SLOTS}\n\n"
@@ -408,6 +412,8 @@ class ApproveApplicationButton(discord.ui.View):
                 role_to_add = interaction.guild.get_role(JR_EVENT_TEAM_ROLE_ID)
             elif channel_name.startswith("application-drive-mod-"):
                 role_to_add = interaction.guild.get_role(JR_DRIVE_MOD_ROLE_ID)
+            elif channel_name.startswith("application-tracker-manager-"):
+                role_to_add = interaction.guild.get_role(JR_TRACKERS_MANAGER_ROLE_ID)
             elif channel_name.startswith("application-recruiter-"):
                 role_to_add = interaction.guild.get_role(JR_RECRUTER_ROLE_ID)
             elif channel_name.startswith("application-website-team-"):
@@ -521,6 +527,11 @@ class AplicationCreateChanel():
             max_slots = DRIVE_MOD_MAX_SLOTS
             role_id_jr = JR_DRIVE_MOD_ROLE_ID
             max_slots_jr = JR_DRIVE_MOD_MAX_SLOTS
+        elif self.application_name.lower() == "tracker manager":
+            role_id = TRACKERS_MANAGER_ROLE_ID
+            max_slots = TRACKERS_MANAGER_MAX_SLOTS
+            role_id_jr = JR_TRACKERS_MANAGER_ROLE_ID
+            max_slots_jr = JR_TRACKERS_MANAGER_MAX_SLOTS
         elif self.application_name.lower() == "recruiter":
             role_id = RECRUTER_ROLE_ID
             max_slots = RECRUTER_MAX_SLOTS
@@ -588,6 +599,10 @@ class AplicationCreateChanel():
             role = self.interaction.guild.get_role(HEAD_DRIVE_MOD_ROLE_ID)
             if role:
                 overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+        elif self.application_name.lower() == "tracker manager" and HEAD_TRACKERS_MANAGER_ROLE_ID is not None:
+            role = self.interaction.guild.get_role(HEAD_TRACKERS_MANAGER_ROLE_ID)
+            if role:
+                overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
         elif self.application_name.lower() == "recruiter" and HEAD_RECRUITER_ROLE_ID is not None:
             role = self.interaction.guild.get_role(HEAD_RECRUITER_ROLE_ID)
             if role:
@@ -634,6 +649,8 @@ class AplicationCreateChanel():
             selected_head_role_id = HEAD_EVENT_TEAM_ROLE_ID
         elif self.application_name.lower() == "drive mod":
             selected_head_role_id = HEAD_DRIVE_MOD_ROLE_ID
+        elif self.application_name.lower() == "tracker manager":
+            selected_head_role_id = HEAD_TRACKERS_MANAGER_ROLE_ID
         elif self.application_name.lower() == "recruiter":
             selected_head_role_id = HEAD_RECRUITER_ROLE_ID
         elif self.application_name.lower() == "website team":
@@ -670,6 +687,11 @@ class AplicationMenu(discord.ui.Select):
                 value="Drive Mod"),
 
             discord.SelectOption(
+                label="Tracker Manager",
+                description="Start application process",
+                value="Tracker Manager"),
+
+            discord.SelectOption(
                 label="Recruiter",
                 description="Start application process",
                 value="Recruiter"),
@@ -699,6 +721,35 @@ class ApplicationDropdown(discord.ui.View):
     def __init__(self) -> None:
         super().__init__(timeout=None)  # No timeout for the view
         self.add_item(AplicationMenu())
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Refresh application dropdown on restart
+async def refresh_application_dropdown():
+    """Edit the existing Application embed message with a fresh view after restart."""
+    try:
+        channel = client.get_channel(application_channel_id)
+        message = None
+        if channel is not None and hasattr(channel, "history"):
+            message = await find_message_by_embed_title(channel, "Application")
+
+        # Fallback: scan guild text channels in case setup was posted elsewhere.
+        if message is None:
+            guild = client.get_guild(GUILD_ID.id)
+            if guild is not None:
+                for text_channel in guild.text_channels:
+                    if not hasattr(text_channel, "history"):
+                        continue
+                    message = await find_message_by_embed_title(text_channel, "Application")
+                    if message is not None:
+                        break
+
+        if message is None:
+            return
+        await message.edit(view=ApplicationDropdown())
+        print("Application dropdown refreshed.")
+    except Exception as e:
+        print(f"Error refreshing application dropdown: {e}")
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
