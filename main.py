@@ -1207,6 +1207,8 @@ class DriveRequestCreateChanel():
             )
         embed.set_thumbnail(url=f"{thumbnail}")
         mentions = [f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None]
+        if driver_role_id is not None:
+            mentions.append(f"<@&{driver_role_id}>")
         combined_view = discord.ui.View()
         for item in ApproveDriveRequestButton().children:
             combined_view.add_item(item)
@@ -2068,9 +2070,10 @@ async def restart_bot_command(interaction: discord.Interaction):
 """
 First line comand + title
 second line color in hex code
-third line roles to ping outside of the embed (optional)
-forth line message content
-attachments = attachments in embed (optional)
+third line the chanel it should post in (optional, if not provided it will post in the same chanel) (chanel as id or mention)
+fourth line roles to ping outside of the embed (optional)
+fifth line message content
+attachments = attachments in embed (optional) (if multiple attachments new embed for each one)
 """
 head_roles_pluss = [role_id for role_id in HEAD_ROLES_PLUSS_IDS if role_id is not None]
 @client.command(name="send_message")
@@ -2082,17 +2085,22 @@ async def send_custom_message(ctx, *, message_content: str = None):
             return
     if message_content is None:
         await ctx.send(
-            "**Usage:**\n`!send_message <title>\n<#hexcolor>\n[role mentions](optional)\n<message content>\n attachments(optional)`\n\n**Example:**\n`!send_message Announcement\n#FF5733\n@Role1 @Role2\nThis is an important announcement!\nattachments(optional)`",
+            "**Usage:**\n"
+            "`!send_message <title>\n"
+            "<#hexcolor>\n"
+            "[#channel or channel-id] (optional)\n"
+            "[@Role1 @Role2] (optional)\n"
+            "<message content>`\n\n"
+            "**Example:**\n"
+            "`!send_message Announcement\n#FF5733\n<#1234567890>\n@Role1 @Role2\nThis is an important announcement!`",
         )
         return
     lines = message_content.split("\n")
-    if len(lines) < 3:
-        await ctx.send("Invalid message format. Please provide at least a title, color, and message content.")
+    if len(lines) < 2:
+        await ctx.send("Invalid message format. Please provide at least a title and color.")
         return
     title = lines[0].strip()
     color_line = lines[1].strip()
-    role_mentions_line = lines[2].strip()
-    message_content_line = "\n".join(lines[3:]).strip() if len(lines) > 3 else ""
     # Validate title
     if not title:
         await ctx.send("Please provide a title on the first line.")
@@ -2105,29 +2113,62 @@ async def send_custom_message(ctx, *, message_content: str = None):
         await ctx.send("Invalid color format. Please provide a hex color code like `#FF5733`.")
         return
     color = int(color_line.lstrip('#'), 16)
-    embed = discord.Embed(title=title, description=message_content_line, color=color)
-    embed.set_thumbnail(url=f"{thumbnail}")
-    files_to_send = []
-    first_image_file_name = None
+
+    idx = 2
+
+    # Detect optional channel on line idx (channel mention <#ID> or raw snowflake ID)
+    target_channel = ctx.channel
+    if idx < len(lines):
+        ch_line = lines[idx].strip()
+        ch_match = re.match(r'^<#(\d+)>$', ch_line) or re.match(r'^(\d{17,20})$', ch_line)
+        if ch_match:
+            channel_id = int(ch_match.group(1))
+            resolved = ctx.guild.get_channel(channel_id) or client.get_channel(channel_id)
+            if resolved is not None and hasattr(resolved, "send"):
+                target_channel = resolved
+                idx += 1
+
+    # Detect optional roles on line idx (lines containing role mentions or deliberately empty)
+    role_content = ""
+    if idx < len(lines):
+        role_line = lines[idx].strip()
+        if re.search(r'<@&\d+>|(?:^|\s)@\S+', role_line) or role_line == "":
+            role_content = role_line
+            idx += 1
+
+    # Remaining lines are the message content
+    message_content_line = "\n".join(lines[idx:]).strip()
+
+    # Prepare all attachments BEFORE deleting the message, so CDN URLs are still valid
+    prepared_files = []
     for attachment in ctx.message.attachments:
         try:
             file_obj = await attachment.to_file()
-            files_to_send.append(file_obj)
+            is_image_type = attachment.content_type is not None and attachment.content_type.startswith("image/")
+            is_image_name = attachment.filename.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"))
+            prepared_files.append((file_obj, is_image_type or is_image_name))
         except Exception as e:
             print(f"Failed to prepare attachment {attachment.filename}. Error: {e}")
-            continue
 
-        is_image_type = attachment.content_type is not None and attachment.content_type.startswith("image/")
-        is_image_name = attachment.filename.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"))
-        if first_image_file_name is None and (is_image_type or is_image_name):
-            first_image_file_name = file_obj.filename
+    if target_channel.id == ctx.channel.id:
+        await ctx.message.delete()
 
-    if first_image_file_name is not None:
-        embed.set_image(url=f"attachment://{first_image_file_name}")
-
-    role_mentions = role_mentions_line.split() if role_mentions_line else []
-    await ctx.message.delete()
-    await ctx.send(content=" ".join(role_mentions), embed=embed, files=files_to_send)
+    if not prepared_files:
+        embed = discord.Embed(title=title, description=message_content_line, color=color)
+        embed.set_thumbnail(url=f"{thumbnail}")
+        await target_channel.send(content=role_content, embed=embed)
+    else:
+        # One embed per attachment; only the first gets title, description, and thumbnail
+        for i, (file_obj, is_image) in enumerate(prepared_files):
+            if i == 0:
+                embed = discord.Embed(title=title, description=message_content_line, color=color)
+                embed.set_thumbnail(url=f"{thumbnail}")
+            else:
+                embed = discord.Embed(color=color)
+            if is_image:
+                embed.set_image(url=f"attachment://{file_obj.filename}")
+            send_content = role_content if i == 0 else ""
+            await target_channel.send(content=send_content, embed=embed, file=file_obj)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -2258,23 +2299,45 @@ async def get_top_pics(interaction: discord.Interaction):
             # sorting by the most thumbs up and least thumbs down
             messages.sort(key=lambda x: (x[1], -x[2]), reverse=True)
             top_messages = messages[:3]
+            # Include everyone tied with the current cutoff score (rank 3 boundary).
+            if len(messages) > 3:
+                cutoff_score = (top_messages[-1][1], -top_messages[-1][2])
+                for extra_message in messages[3:]:
+                    extra_score = (extra_message[1], -extra_message[2])
+                    if extra_score == cutoff_score:
+                        top_messages.append(extra_message)
+                    else:
+                        break
+
+            best_score = (top_messages[0][1], -top_messages[0][2])
             embed = discord.Embed(
                 title="Top Pics of the Month",
                 description="Here are the top pics of the month based on reactions:",
             )
             embed.set_thumbnail(url=f"{thumbnail}")
             await chanel.send(embed=embed)
-            # add the top 3 pictures as fields in a single embed
+            # add the ranked pictures as embeds
+            previous_score = None
+            current_rank = 0
             for i, (message, thumbs_up, thumbs_down) in enumerate(top_messages, start=1):
+                score = (thumbs_up, -thumbs_down)
+                if score != previous_score:
+                    current_rank = i
+                    previous_score = score
+
+                rank_title = f"Rank {current_rank}"
+                if current_rank == 1 and len([m for m in top_messages if (m[1], -m[2]) == best_score]) > 1:
+                    rank_title = "Rank 1 (Tie)"
+
                 attachment_url = message.attachments[0].url
                 embed = discord.Embed(
-                    title=f"Rank {i}",
+                    title=rank_title,
                     description=f"👍 {thumbs_up} | 👎 {thumbs_down}\n[View Original Message]({message.jump_url})"
                 )
                 embed.set_image(url=attachment_url)
                 embed.set_thumbnail(url=f"{thumbnail}")
                 await chanel.send(embed=embed)
-                if i == 1:
+                if score == best_score:
                     try:
                         await message.add_reaction("👑")
                     except Exception as e:
