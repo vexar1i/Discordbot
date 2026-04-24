@@ -949,7 +949,8 @@ async def send_request_message(ctx):
             color=discord.Color.green()
         )
         embed.set_thumbnail(url=f"{thumbnail}")
-        await ctx.send(embed=embed)
+        drivers_role = ctx.guild.get_role(driver_role_id)
+        await ctx.send(content=drivers_role.mention if drivers_role else "@drivers", embed=embed)
         await ctx.message.delete()
     except Exception as e:
         await ctx.send("An error occurred while sending the drive request message. Please contact an administrator.")
@@ -1099,7 +1100,12 @@ class ApproveDriveRequestButton(discord.ui.View):
                 await interaction.response.send_message("Drive request message not found in the channel. Please make sure to send the drive request message using the `!send_request_message` command.")
                 return
             else:
-                sent_message = await guild.get_channel(event_channel_id).send(embed=drive_request_message.embeds[0])
+                drivers_role = guild.get_role(driver_role_id)
+                event_channel = guild.get_channel(event_channel_id)
+                if event_channel is None:
+                    await interaction.response.send_message("Event channel not found. Please check the event channel ID in the config.")
+                    return
+                sent_message = await event_channel.send(content=drivers_role.mention if drivers_role else "@drivers", embed=drive_request_message.embeds[0])
                 await sent_message.add_reaction("📢")
 
             embed = discord.Embed(
@@ -1207,8 +1213,6 @@ class DriveRequestCreateChanel():
             )
         embed.set_thumbnail(url=f"{thumbnail}")
         mentions = [f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None]
-        if driver_role_id is not None:
-            mentions.append(f"<@&{driver_role_id}>")
         combined_view = discord.ui.View()
         for item in ApproveDriveRequestButton().children:
             combined_view.add_item(item)
@@ -1395,7 +1399,7 @@ class ConfirmCloseTicketButton(discord.ui.View):
             name=f"closed-{interaction.channel.name}",
             reason="Ticket closed",
             overwrites=overwrites,
-            category=discord.utils.get(interaction.guild.categories, id=closed_applications_group_id)
+            category=discord.utils.get(interaction.guild.categories, id=closed_tickets_group_id)
             )
         
         # Delete the confirmation message safely

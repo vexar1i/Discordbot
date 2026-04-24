@@ -368,13 +368,13 @@ ROLE_MAX_SLOTS = [
     DRIVE_MOD_MAX_SLOTS := 6,
     JR_DRIVE_MOD_MAX_SLOTS := 2,
     TRACKERS_MANAGER_MAX_SLOTS := 1,
-    JR_TRACKERS_MANAGER_MAX_SLOTS := 1,
+    JR_TRACKERS_MANAGER_MAX_SLOTS := 2,
     RECRUTER_MAX_SLOTS := 3,
     JR_RECRUTER_MAX_SLOTS := 1,
     WEBSITE_MAX_SLOTS := 2,
-    JR_WEBSITE_MAX_SLOTS := 1,
+    JR_WEBSITE_MAX_SLOTS := 2,
     MEDIA_MAX_SLOTS := 2,
-    JR_MEDIA_MAX_SLOTS := 1
+    JR_MEDIA_MAX_SLOTS := 2
 ]
 # --------------------------------------------------------------------------------------------
 # endregion
