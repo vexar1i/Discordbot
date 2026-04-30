@@ -365,8 +365,8 @@ ROLE_MAX_SLOTS = [
     JR_DISCORD_MOD_MAX_SLOTS := 2,
     EVENT_TEAM_MAX_SLOTS := 4,
     JR_EVENT_TEAM_MAX_SLOTS := 2,
-    DRIVE_MOD_MAX_SLOTS := 6,
-    JR_DRIVE_MOD_MAX_SLOTS := 2,
+    DRIVE_MOD_MAX_SLOTS := 15,
+    JR_DRIVE_MOD_MAX_SLOTS := 8,
     TRACKERS_MANAGER_MAX_SLOTS := 1,
     JR_TRACKERS_MANAGER_MAX_SLOTS := 2,
     RECRUTER_MAX_SLOTS := 3,
@@ -754,9 +754,14 @@ purge_log_channel_id = 1486806139847971007
 GUILD_ID = discord.Object(1234503365480681574)  # guld(server) ID
 # --------------------------------------------------------------------------------------------
 # endregion
-# # --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
 # region thubnail and image links
 thumbnail = "https://cdn.discordapp.com/avatars/1463926680887361609/b44ce4e195741e9f27d7ef076bd04b41.webp"
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Random other config variables
+max_pic_of_the_month = 15
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
