@@ -952,8 +952,8 @@ async def send_request_message(ctx):
             color=discord.Color.green()
         )
         embed.set_thumbnail(url=f"{thumbnail}")
-        drivers_role = ctx.guild.get_role(driver_role_id)
-        await ctx.send(content=drivers_role.mention if drivers_role else "@drivers", embed=embed)
+        event_notifications_role = ctx.guild.get_role(event_notifications_role_id)
+        await ctx.send(content=event_notifications_role.mention if event_notifications_role else "@Event Notifications", embed=embed)
         await ctx.message.delete()
     except Exception as e:
         await ctx.send("An error occurred while sending the drive request message. Please contact an administrator.")
@@ -1103,12 +1103,12 @@ class ApproveDriveRequestButton(discord.ui.View):
                 await interaction.response.send_message("Drive request message not found in the channel. Please make sure to send the drive request message using the `!send_request_message` command.")
                 return
             else:
-                drivers_role = guild.get_role(driver_role_id)
+                event_notifications_role = guild.get_role(event_notifications_role_id)
                 event_channel = guild.get_channel(event_channel_id)
                 if event_channel is None:
                     await interaction.response.send_message("Event channel not found. Please check the event channel ID in the config.")
                     return
-                sent_message = await event_channel.send(content=drivers_role.mention if drivers_role else "@drivers", embed=drive_request_message.embeds[0])
+                sent_message = await event_channel.send(content=event_notifications_role.mention if event_notifications_role else "@Event Notifications", embed=drive_request_message.embeds[0])
                 await sent_message.add_reaction("📢")
 
             embed = discord.Embed(
