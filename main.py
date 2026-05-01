@@ -830,7 +830,7 @@ async def setup_drive_request_calender(interaction: discord.Interaction):
 # --------------------------------------------------------------------------------------------
 # region changes the curent month to the top at the start of a new month by editing the calendar message
 
-# updating the curent description so the curent month gets put at top (while moveing the whole line to keep the number of drives accuarte)
+# updating the curent description so the curent month gets put at top (while resetting the old month's drive count to 0 when moved to the bottom)
 def update_drive_request_calendar_month(description: str) -> str:
     month_pattern = re.compile(
         r"(?i)^\s*(January|February|March|April|May|June|July|August|September|October|November|December)\s*:\s*\d+\s*/\s*\d+\s*drives?\s*$"
@@ -847,6 +847,8 @@ def update_drive_request_calendar_month(description: str) -> str:
         return description
 
     first_month_line = lines.pop(first_month_index)
+    # Reset the drive count to 0 when moving the old month to the bottom
+    first_month_line = re.sub(r"(\d+)(\s*/\s*\d+\s*drives?)", r"0\2", first_month_line, count=1)
     lines.append(first_month_line)
     return "\n".join(lines)
 
@@ -1304,6 +1306,76 @@ async def setup_drive_request(interaction: discord.Interaction):
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
 
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Edit drive count command
+@client.tree.command(name="edit_drive_count", description="Manually set the drive count for any month in the drive calendar", guild=GUILD_ID)
+@app_commands.describe(
+    month="The month to edit (e.g. January)",
+    count="The new drive count to set for that month"
+)
+@app_commands.choices(month=[
+    app_commands.Choice(name="January", value="January"),
+    app_commands.Choice(name="February", value="February"),
+    app_commands.Choice(name="March", value="March"),
+    app_commands.Choice(name="April", value="April"),
+    app_commands.Choice(name="May", value="May"),
+    app_commands.Choice(name="June", value="June"),
+    app_commands.Choice(name="July", value="July"),
+    app_commands.Choice(name="August", value="August"),
+    app_commands.Choice(name="September", value="September"),
+    app_commands.Choice(name="October", value="October"),
+    app_commands.Choice(name="November", value="November"),
+    app_commands.Choice(name="December", value="December"),
+])
+async def edit_drive_count(interaction: discord.Interaction, month: str, count: int):
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+
+    if count < 0:
+        await interaction.response.send_message("Drive count cannot be negative.", ephemeral=True)
+        return
+
+    await interaction.response.defer(ephemeral=True)
+
+    calendar_title = globals().get("drive_request_calender_title") or globals().get("drive_calender_title")
+    if not calendar_title:
+        await interaction.followup.send("Calendar title not set in config.", ephemeral=True)
+        return
+
+    channel = interaction.guild.get_channel(drive_request_channel_id) or client.get_channel(drive_request_channel_id)
+    if channel is None or not hasattr(channel, "history"):
+        await interaction.followup.send("Drive request channel not found.", ephemeral=True)
+        return
+
+    message = await find_message_by_embed_title(channel, calendar_title)
+    if message is None or not message.embeds:
+        await interaction.followup.send("Calendar embed not found. Run `/setup_drive_request_calender` first.", ephemeral=True)
+        return
+
+    description = message.embeds[0].description or ""
+
+    updated_description = re.sub(
+        rf"(?im)^\s*({re.escape(month)})\s*:\s*\d+\s*/\s*(\d+)\s*drives?\s*$",
+        lambda m: f"{m.group(1)}: {count}/{m.group(2)} drives",
+        description
+    )
+
+    if updated_description == description:
+        await interaction.followup.send(f"Could not find **{month}** in the calendar.", ephemeral=True)
+        return
+
+    embed = discord.Embed(
+        title=calendar_title,
+        description=updated_description,
+        color=discord.Color.green()
+    )
+    embed.set_thumbnail(url=f"{thumbnail}")
+    await message.edit(embed=embed)
+
+    await interaction.followup.send(f"Updated **{month}** to **{count}/{MAX_DRIVES_PER_MONTH}** drives.", ephemeral=True)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
