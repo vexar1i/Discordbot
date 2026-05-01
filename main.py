@@ -131,7 +131,7 @@ class Client(commands.Bot):
             if drive_request_calendar_refresh_task is None or drive_request_calendar_refresh_task.done():
                 drive_request_calendar_refresh_task = asyncio.create_task(drive_request_calendar_and_selection_refresh_loop())
                 print('Drive request calendar refresh loop started.')
-            channel = self.get_channel(bot_log_channel_id)
+            channel = self.get_channel(startup_log_channel_id)
             if channel:
                 embed = discord.Embed(
                     title="Bot Started",
@@ -1330,7 +1330,7 @@ async def setup_drive_request(interaction: discord.Interaction):
     app_commands.Choice(name="December", value="December"),
 ])
 async def edit_drive_count(interaction: discord.Interaction, month: str, count: int):
-    if not interaction.user.guild_permissions.administrator:
+    if not interaction.user.guild_permissions.administrator or not any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None):
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
 
@@ -1374,6 +1374,20 @@ async def edit_drive_count(interaction: discord.Interaction, month: str, count: 
     )
     embed.set_thumbnail(url=f"{thumbnail}")
     await message.edit(embed=embed)
+
+    log_channel = interaction.guild.get_channel(random_log_channel_id) or client.get_channel(random_log_channel_id)
+    if log_channel and hasattr(log_channel, "send"):
+        log_embed = discord.Embed(
+            title="Drive Count Edited",
+            description=(
+                f"Edited by: {interaction.user.mention}\n"
+                f"Month: **{month}**\n"
+                f"New count: **{count}/{MAX_DRIVES_PER_MONTH}**"
+            ),
+            color=discord.Color.blue(),
+        )
+        log_embed.set_thumbnail(url=f"{thumbnail}")
+        await log_channel.send(embed=log_embed)
 
     await interaction.followup.send(f"Updated **{month}** to **{count}/{MAX_DRIVES_PER_MONTH}** drives.", ephemeral=True)
 # --------------------------------------------------------------------------------------------
@@ -2523,6 +2537,13 @@ async def reset_thumbnails(interaction: discord.Interaction, channel: discord.Te
         await interaction.followup.send("Default thumbnail is not configured.", ephemeral=True)
         return
 
+    scope_hint = f"in #{channel.name}" if channel is not None else "across all text channels"
+    progress_message = await interaction.followup.send(
+        f"Scanning {scope_hint}... this may take a while.",
+        ephemeral=True,
+        wait=True,
+    )
+
     updated_messages = 0
     updated_embeds = 0
     scanned_bot_messages = 0
@@ -2591,8 +2612,8 @@ async def reset_thumbnails(interaction: discord.Interaction, channel: discord.Te
     elapsed_seconds = time.perf_counter() - start_time
     elapsed_text = f"{elapsed_seconds:.2f}s"
 
-    # Send summary to the main bot log channel.
-    log_channel = interaction.guild.get_channel(bot_log_channel_id) or client.get_channel(bot_log_channel_id)
+    # Send summary to the random log channel.
+    log_channel = interaction.guild.get_channel(random_log_channel_id) or client.get_channel(random_log_channel_id)
     if log_channel and hasattr(log_channel, "send"):
         log_embed = discord.Embed(
             title="Thumbnails Reset",
@@ -2645,14 +2666,13 @@ async def reset_thumbnails(interaction: discord.Interaction, channel: discord.Te
     else:
         print("Bot log channel not found. Could not log thumbnail reset summary.")
 
-    await interaction.followup.send(
-        (
+    await progress_message.edit(
+        content=(
             f"Thumbnail reset complete {scope_text}. Updated {updated_embeds} embeds across {updated_messages} messages.\n"
             f"Scanned {scanned_bot_messages} bot messages with embeds.\n"
             f"Skipped channels: {skipped_channels}. Edit errors: {edit_errors}.\n"
             f"Duration: {elapsed_text}."
         ),
-        ephemeral=True,
     )
 # --------------------------------------------------------------------------------------------
 # endregion

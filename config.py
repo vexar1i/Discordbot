@@ -737,7 +737,8 @@ closed_drive_requests_group_id = 1486804348846473326
 # endregion
 # --------------------------------------------------------------------------------------------
 # region log channel IDs
-bot_log_channel_id = 1486805269684945066
+startup_log_channel_id = 1486805269684945066
+random_log_channel_id = 1499910086670291116
 application_log_channel_id = None
 ticket_log_channel_id = None
 
