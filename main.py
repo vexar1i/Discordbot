@@ -2077,7 +2077,8 @@ First line comand + title
 second line color in hex code
 third line the chanel it should post in (optional, if not provided it will post in the same chanel) (chanel as id or mention)
 fourth line roles to ping outside of the embed (optional)
-fifth line message content
+fifth line thumbnail selection (optional(options: Default, Default-text, Bot, Event-Team, Media-Team))
+sixth line message content
 attachments = attachments in embed (optional) (if multiple attachments new embed for each one)
 """
 head_roles_pluss = [role_id for role_id in HEAD_ROLES_PLUSS_IDS if role_id is not None]
@@ -2095,9 +2096,10 @@ async def send_custom_message(ctx, *, message_content: str = None):
             "<#hexcolor>\n"
             "[#channel or channel-id] (optional)\n"
             "[@Role1 @Role2] (optional)\n"
+            "[thumbnail-name] (optional: Default, Default-text, Bot, Event-Team, Media-Team) [IMPORTANT: leave an empty line if not needed]\n"
             "<message content>`\n\n"
             "**Example:**\n"
-            "`!send_message Announcement\n#FF5733\n<#1234567890>\n@Role1 @Role2\nThis is an important announcement!`",
+            "`!send_message Announcement\n#FF5733\n<#1234567890>\n@Role1 @Role2\nDefault\nThis is an important announcement!`",
         )
         return
     lines = message_content.split("\n")
@@ -2131,15 +2133,42 @@ async def send_custom_message(ctx, *, message_content: str = None):
             resolved = ctx.guild.get_channel(channel_id) or client.get_channel(channel_id)
             if resolved is not None and hasattr(resolved, "send"):
                 target_channel = resolved
-                idx += 1
+            idx += 1  # Always advance when a channel ID pattern is detected
 
     # Detect optional roles on line idx (lines containing role mentions or deliberately empty)
     role_content = ""
     if idx < len(lines):
         role_line = lines[idx].strip()
-        if re.search(r'<@&\d+>|(?:^|\s)@\S+', role_line) or role_line == "":
+        # Check if this line contains @ (role mention) or is empty
+        if '@' in role_line or role_line == "":
             role_content = role_line
             idx += 1
+
+    # Detect optional thumbnail on line idx
+    thumbnail_url = thumbnail  # Default thumbnail
+    if idx < len(lines):
+        thumb_line = lines[idx].strip().lower()
+        if thumb_line == "default":
+            thumbnail_url = thumbnail
+            idx += 1
+        elif thumb_line == "default-text":
+            thumbnail_url = thumbnail_text
+            idx += 1
+        elif thumb_line == "bot":
+            thumbnail_url = thumbnail_Bot
+            idx += 1
+        elif thumb_line == "event-team":
+            thumbnail_url = thumbnail_Event_Team
+            idx += 1
+        elif thumb_line == "media-team":
+            thumbnail_url = thumbnail_Media_Team
+            idx += 1
+        elif thumb_line == "":
+            # Empty line - skip to next
+            idx += 1
+        else:
+            await ctx.send("Invalid thumbnail selection. Valid options are: Default, Default-text, Bot, Event-Team, Media-Team.")
+            return
 
     # Remaining lines are the message content
     message_content_line = "\n".join(lines[idx:]).strip()
@@ -2160,14 +2189,14 @@ async def send_custom_message(ctx, *, message_content: str = None):
 
     if not prepared_files:
         embed = discord.Embed(title=title, description=message_content_line, color=color)
-        embed.set_thumbnail(url=f"{thumbnail}")
+        embed.set_thumbnail(url=f"{thumbnail_url}")
         await target_channel.send(content=role_content, embed=embed)
     else:
         # One embed per attachment; only the first gets title, description, and thumbnail
         for i, (file_obj, is_image) in enumerate(prepared_files):
             if i == 0:
                 embed = discord.Embed(title=title, description=message_content_line, color=color)
-                embed.set_thumbnail(url=f"{thumbnail}")
+                embed.set_thumbnail(url=f"{thumbnail_url}")
             else:
                 embed = discord.Embed(color=color)
             if is_image:
@@ -2399,6 +2428,160 @@ async def get_top_pics(interaction: discord.Interaction):
             await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
     except Exception as e:
         await interaction.response.send_message(f"An error occurred while fetching top pics: {str(e)}", ephemeral=True)
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region update every thumbnail to default (in case of error or change)
+@client.tree.command(name="reset_thumbnails", description="Resets bot embed thumbnails (optionally in one channel)", guild=GUILD_ID)
+@app_commands.describe(channel="Optional: only reset in this channel")
+async def reset_thumbnails(interaction: discord.Interaction, channel: discord.TextChannel | None = None):
+    start_time = time.perf_counter()
+
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+
+    await interaction.response.defer(ephemeral=True)
+
+    if interaction.guild is None:
+        await interaction.followup.send("This command can only be used in a server.", ephemeral=True)
+        return
+
+    if not thumbnail:
+        await interaction.followup.send("Default thumbnail is not configured.", ephemeral=True)
+        return
+
+    updated_messages = 0
+    updated_embeds = 0
+    scanned_bot_messages = 0
+    skipped_channels = 0
+    edit_errors = 0
+    channel_stats: dict[int, dict[str, int | str]] = {}
+    error_details: list[str] = []
+
+    target_channels = [channel] if channel is not None else interaction.guild.text_channels
+
+    for target_channel in target_channels:
+        if not isinstance(target_channel, discord.TextChannel):
+            skipped_channels += 1
+            continue
+        if not hasattr(target_channel, "history"):
+            continue
+
+        channel_stats[target_channel.id] = {
+            "name": target_channel.name,
+            "updated_messages": 0,
+            "updated_embeds": 0,
+        }
+
+        try:
+            async for message in target_channel.history(limit=None):
+                if client.user is None or message.author.id != client.user.id:
+                    continue
+                if not message.embeds:
+                    continue
+
+                scanned_bot_messages += 1
+                new_embeds = []
+                message_changed = False
+
+                for existing_embed in message.embeds:
+                    embed_dict = existing_embed.to_dict()
+                    existing_thumbnail = embed_dict.get("thumbnail", {})
+                    existing_url = existing_thumbnail.get("url") if isinstance(existing_thumbnail, dict) else None
+
+                    if existing_url != thumbnail:
+                        embed_dict["thumbnail"] = {"url": thumbnail}
+                        message_changed = True
+
+                    new_embeds.append(discord.Embed.from_dict(embed_dict))
+
+                if message_changed:
+                    try:
+                        await message.edit(embeds=new_embeds)
+                        updated_messages += 1
+                        updated_embeds += len(new_embeds)
+                        channel_stats[target_channel.id]["updated_messages"] += 1
+                        channel_stats[target_channel.id]["updated_embeds"] += len(new_embeds)
+                    except Exception as e:
+                        edit_errors += 1
+                        error_details.append(f"Edit failed in #{target_channel.name} on message {message.id}: {e}")
+                        print(f"Failed to edit message {message.id} in #{target_channel.name}. Error: {e}")
+        except discord.Forbidden:
+            skipped_channels += 1
+            error_details.append(f"Missing permissions to read #{target_channel.name}.")
+        except Exception as e:
+            skipped_channels += 1
+            error_details.append(f"History read failed in #{target_channel.name}: {e}")
+            print(f"Failed to read history for #{target_channel.name}. Error: {e}")
+
+    scope_text = f"in {channel.mention}" if channel is not None else "across all text channels"
+    elapsed_seconds = time.perf_counter() - start_time
+    elapsed_text = f"{elapsed_seconds:.2f}s"
+
+    # Send summary to the main bot log channel.
+    log_channel = interaction.guild.get_channel(bot_log_channel_id) or client.get_channel(bot_log_channel_id)
+    if log_channel and hasattr(log_channel, "send"):
+        log_embed = discord.Embed(
+            title="Thumbnails Reset",
+            description=(
+                f"Triggered by: {interaction.user.mention}\n"
+                f"Scope: {scope_text}\n"
+                f"Updated embeds: {updated_embeds}\n"
+                f"Updated messages: {updated_messages}\n"
+                f"Scanned bot embed messages: {scanned_bot_messages}\n"
+                f"Skipped channels: {skipped_channels}\n"
+                f"Edit errors: {edit_errors}\n"
+                f"Duration: {elapsed_text}"
+            ),
+            color=discord.Color.blue(),
+        )
+        log_embed.set_thumbnail(url=f"{thumbnail}")
+
+        updated_channel_lines = []
+        for stats in channel_stats.values():
+            if stats["updated_messages"] == 0:
+                continue
+            updated_channel_lines.append(
+                f"#{stats['name']}: {stats['updated_embeds']} embeds in {stats['updated_messages']} messages"
+            )
+
+        if updated_channel_lines:
+            if len(updated_channel_lines) > 20:
+                extra_count = len(updated_channel_lines) - 20
+                updated_channel_lines = updated_channel_lines[:20]
+                updated_channel_lines.append(f"... and {extra_count} more channels")
+            log_embed.add_field(
+                name="Updated Channels",
+                value="\n".join(updated_channel_lines)[:1024],
+                inline=False,
+            )
+        else:
+            log_embed.add_field(name="Updated Channels", value="No channel updates were needed.", inline=False)
+
+        if error_details:
+            error_lines = error_details[:10]
+            if len(error_details) > 10:
+                error_lines.append(f"... and {len(error_details) - 10} more errors")
+            log_embed.add_field(
+                name="Errors",
+                value="\n".join(error_lines)[:1024],
+                inline=False,
+            )
+
+        await log_channel.send(embed=log_embed)
+    else:
+        print("Bot log channel not found. Could not log thumbnail reset summary.")
+
+    await interaction.followup.send(
+        (
+            f"Thumbnail reset complete {scope_text}. Updated {updated_embeds} embeds across {updated_messages} messages.\n"
+            f"Scanned {scanned_bot_messages} bot messages with embeds.\n"
+            f"Skipped channels: {skipped_channels}. Edit errors: {edit_errors}.\n"
+            f"Duration: {elapsed_text}."
+        ),
+        ephemeral=True,
+    )
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

@@ -756,7 +756,11 @@ GUILD_ID = discord.Object(1234503365480681574)  # guld(server) ID
 # endregion
 # --------------------------------------------------------------------------------------------
 # region thubnail and image links
-thumbnail = "https://cdn.discordapp.com/avatars/1463926680887361609/b44ce4e195741e9f27d7ef076bd04b41.webp"
+thumbnail = "https://i.postimg.cc/B6LTHtX9/Default-no-text.png"
+thumbnail_text = "https://i.postimg.cc/G28FG99f/Default.png"
+thumbnail_Bot = "https://i.postimg.cc/nzj4BMMg/Bot.png"
+thumbnail_Event_Team = "https://i.postimg.cc/bJDxkddF/Event-Team.png"
+thumbnail_Media_Team = "https://i.postimg.cc/W3FGgttH/Media-Team.png"
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
