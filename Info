@@ -1,0 +1,1423 @@
+========================================
+  /:\  FURRY SERVICES DISCORD BOT
+       COMMANDS & BUTTONS REFERENCE
+========================================
+
+
+----------------------------------------
+  DISCORD.PY CONCEPTS EXPLAINED
+----------------------------------------
+A plain-English explanation of the key Python/Discord.py
+building blocks used throughout this bot.
+
+- - - - - - - - - - - - - - - - - - - -
+  async / await
+- - - - - - - - - - - - - - - - - - - -
+Discord bots do many things at once (handle messages, wait for
+API responses, sleep between tasks, etc.). Python handles this
+with async/await instead of regular functions.
+
+  async def my_function():
+      ...
+
+  Marks a function as "asynchronous" — it can be paused and
+  resumed without blocking everything else.
+
+  await some_function()
+
+  Pauses THIS function until some_function() finishes, but
+  lets other parts of the bot keep running in the meantime.
+  You MUST use await whenever calling a Discord API action
+  (sending messages, editing channels, banning users, etc.).
+  Forgetting await means the action never actually runs.
+
+- - - - - - - - - - - - - - - - - - - -
+  @client.tree.command  (slash commands)
+- - - - - - - - - - - - - - - - - - - -
+A decorator that registers the function below it as a Discord
+slash command (the / commands that appear in the Discord UI).
+
+  @client.tree.command(name="ban_user", description="...", guild=GUILD_ID)
+  async def ban_user(interaction, user, reason):
+      ...
+
+  name        = what users type after /
+  description = shown in Discord's command picker
+  guild       = limits the command to this specific server
+                (vs. global, which takes up to 1 hour to sync)
+
+  After any change to a slash command the bot must sync them
+  with Discord, which happens automatically on startup via
+  client.tree.sync().
+
+- - - - - - - - - - - - - - - - - - - -
+  @client.command  (prefix commands)
+- - - - - - - - - - - - - - - - - - - -
+Registers a classic text command triggered by the ! prefix.
+
+  @client.command(name="send_message")
+  async def send_custom_message(ctx, ...):
+      ...
+
+  Unlike slash commands, these are triggered by typing
+  !send_message in a channel. They receive a `ctx` (context)
+  object instead of an `interaction` object.
+  Prefix commands are NOT shown in the Discord slash command UI.
+
+- - - - - - - - - - - - - - - - - - - -
+  @client.event  (event listeners)
+- - - - - - - - - - - - - - - - - - - -
+Registers a function that Discord calls automatically when
+something happens on the server.
+
+  @client.event
+  async def on_member_join(member):
+      ...
+
+  Common events used in this bot:
+    on_ready        — bot has connected and is ready
+    on_member_join  — someone joined the server
+    on_message      — any message was sent
+    on_unban        — someone was unbanned
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.Interaction  vs  ctx
+- - - - - - - - - - - - - - - - - - - -
+Both represent "the context of who triggered what".
+
+  interaction  — used by slash commands and button/dropdown
+                 callbacks. Contains who clicked, which guild,
+                 which channel, and must be "responded to"
+                 within 3 seconds or Discord shows an error.
+
+  ctx          — used by prefix (!) commands. Simpler object,
+                 no 3-second response deadline.
+
+  Key interaction methods:
+    interaction.response.send_message(...)   — first response
+    interaction.response.defer(...)          — tells Discord
+      "I'm working on it, give me more time" (used for slow
+      commands like /reset_thumbnails)
+    interaction.followup.send(...)           — send additional
+      messages after defer() or after the first response
+
+- - - - - - - - - - - - - - - - - - - -
+  ephemeral=True
+- - - - - - - - - - - - - - - - - - - -
+Makes the bot's response visible ONLY to the person who ran
+the command or clicked the button. Nobody else in the channel
+can see it. Used for confirmations, errors, and private info.
+
+  await interaction.response.send_message("Done!", ephemeral=True)
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.ui.View  (buttons & dropdowns container)
+- - - - - - - - - - - - - - - - - - - -
+A View is a container that holds interactive components
+(buttons, dropdowns) and gets attached to a message.
+
+  class MyView(discord.ui.View):
+      def __init__(self):
+          super().__init__(timeout=None)
+
+  timeout=None means the buttons never expire and keep working
+  even after a bot restart (persistent view).
+  Without timeout=None, buttons stop working after 15 minutes
+  by default.
+
+  To attach a view to a message:
+    await channel.send(embed=embed, view=MyView())
+
+  For persistent views to survive restarts they must also be
+  re-registered on startup:
+    self.add_view(MyView())
+
+- - - - - - - - - - - - - - - - - - - -
+  @discord.ui.button  (button decorator)
+- - - - - - - - - - - - - - - - - - - -
+Defines a clickable button inside a View.
+
+  @discord.ui.button(label="Approve", style=discord.ButtonStyle.green,
+                     custom_id="approve_button")
+  async def my_callback(self, interaction, button):
+      ...
+
+  label      = text shown on the button
+  style      = colour: green / red / gray / primary (blue)
+  custom_id  = unique string ID — REQUIRED for persistent buttons
+               so Discord knows which function to call after a
+               bot restart. Must be unique across ALL buttons.
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.ui.Select  (dropdown decorator)
+- - - - - - - - - - - - - - - - - - - -
+Defines a dropdown menu inside a View.
+
+  class MySelect(discord.ui.Select):
+      def __init__(self):
+          options = [discord.SelectOption(label="Option 1", value="1")]
+          super().__init__(placeholder="Choose...", options=options,
+                           min_values=1, max_values=1,
+                           custom_id="my_select")
+
+      async def callback(self, interaction):
+          chosen = self.values[0]   # what the user picked
+
+  placeholder  = greyed-out text shown before selection
+  min_values   = minimum number of options the user must pick
+  max_values   = maximum number of options the user can pick
+  custom_id    = same rules as buttons — needed for persistence
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.Embed  (rich message cards)
+- - - - - - - - - - - - - - - - - - - -
+Embeds are the formatted card-style messages the bot sends
+(coloured border, title, description, thumbnail, fields).
+
+  embed = discord.Embed(
+      title="My Title",
+      description="Some text here",
+      color=discord.Color.green()
+  )
+  embed.set_thumbnail(url="https://...")
+  embed.add_field(name="Field name", value="Field value", inline=False)
+  await channel.send(embed=embed)
+
+  color sets the left-side coloured bar:
+    discord.Color.green()    — green
+    discord.Color.red()      — red
+    discord.Color.orange()   — orange
+    discord.Color.blue()     — blue
+    discord.Color.dark_red() — dark red
+    discord.Color.yellow()   — yellow
+    int value like 0xFF5733  — any custom hex colour
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.PermissionOverwrite  (channel permissions)
+- - - - - - - - - - - - - - - - - - - -
+Controls who can see/read/write in a channel. Used when
+creating private ticket, application, and drive-request channels.
+
+  overwrites = {
+      guild.default_role: discord.PermissionOverwrite(
+          view_channel=False, read_messages=False),
+      some_member: discord.PermissionOverwrite(
+          view_channel=True, read_messages=True, send_messages=True)
+  }
+  await guild.create_text_channel(name="...", overwrites=overwrites)
+
+  default_role = @everyone — setting this to False makes the
+  channel invisible to all regular members. Then individual
+  members or roles are given True to grant access.
+
+- - - - - - - - - - - - - - - - - - - -
+  timeout  (user mute, NOT view timeout)
+- - - - - - - - - - - - - - - - - - - -
+In Discord, "timeout" means temporarily muting a member so
+they cannot send messages, react, or join voice channels.
+
+  await member.timeout(timedelta(seconds=300), reason="...")
+  await member.timeout(None, reason="...")   # removes timeout
+
+  timedelta comes from Python's datetime module and lets you
+  express durations cleanly (timedelta(minutes=10), etc.).
+  The bot converts strings like "10m" / "2h" / "1d" into
+  timedelta(seconds=...) before calling this.
+
+- - - - - - - - - - - - - - - - - - - -
+  asyncio.create_task  (background tasks)
+- - - - - - - - - - - - - - - - - - - -
+Starts a coroutine running in the background without waiting
+for it to finish. Used for:
+  - Scheduling a temp-ban unban after X seconds.
+  - Running the application-slots refresh loop.
+  - Running the monthly calendar rotation loop.
+
+  asyncio.create_task(some_async_function())
+
+  The current function continues immediately; the task runs
+  on its own alongside everything else.
+
+- - - - - - - - - - - - - - - - - - - -
+  asyncio.sleep  (non-blocking wait)
+- - - - - - - - - - - - - - - - - - - -
+Pauses execution for a number of seconds WITHOUT freezing
+the entire bot. Regular time.sleep() would freeze everything.
+
+  await asyncio.sleep(300)   # wait 5 minutes, bot still runs
+
+- - - - - - - - - - - - - - - - - - - -
+  guild / member / channel / role
+- - - - - - - - - - - - - - - - - - - -
+Core Discord objects used everywhere:
+
+  guild   — the Discord server itself. Has .members, .roles,
+             .text_channels, .get_channel(), .get_role(), etc.
+  member  — a user who is IN the guild. Has .roles, .ban(),
+             .kick(), .timeout(), .add_roles(), .mention, etc.
+  channel — a text channel. Has .send(), .history(), .edit(),
+             .set_permissions(), etc.
+  role    — a server role. Has .members, .id, .mention, etc.
+
+  Getting objects safely:
+    guild.get_channel(id)   — returns None if not found (safe)
+    guild.get_role(id)      — returns None if not found (safe)
+    await guild.fetch_ban() — hits the API, raises NotFound
+                              if user is not banned
+
+- - - - - - - - - - - - - - - - - - - -
+  re  (regular expressions / regex)
+- - - - - - - - - - - - - - - - - - - -
+Python's built-in pattern matching library. Used heavily in
+this bot for:
+  - Sanitising channel names (removing special characters).
+  - Parsing drive counts from calendar embed text.
+  - Finding user IDs inside embed descriptions.
+  - Parsing "10m" / "2h" duration strings.
+
+  re.sub(pattern, replacement, text)  — find & replace
+  re.search(pattern, text)            — find first match
+  re.match(pattern, text)             — match at start only
+
+  Common patterns used here:
+    r'[^a-z0-9-]'     — any character that is NOT a-z, 0-9, -
+    r'<@!?(\d+)>'     — a Discord user mention, captures the ID
+    r'(\d+)'          — one or more digits
+
+- - - - - - - - - - - - - - - - - - - -
+  importlib.reload  (hot config reload)
+- - - - - - - - - - - - - - - - - - - -
+Normally Python imports a file once and caches it. reload()
+forces Python to re-read and re-execute the file.
+
+  config = importlib.reload(config)
+
+  The bot uses this in /reload_config so you can edit config.py
+  and apply changes immediately without restarting the bot.
+  After reloading, all variables from config are re-injected
+  into globals() so the rest of the bot sees the new values.
+
+- - - - - - - - - - - - - - - - - - - -
+  os.execv  (process restart)
+- - - - - - - - - - - - - - - - - - - -
+Replaces the current running process with a fresh copy of itself.
+
+  os.execv(sys.executable, ['python'] + sys.argv)
+
+  Used by /restart_bot. It closes the Discord connection first
+  (await client.close()), then re-launches main.py from scratch
+  as if you ran it manually again. Any background tasks, cached
+  data, or state is fully reset.
+
+
+----------------------------------------
+  SETUP COMMANDS  (Admin only)
+----------------------------------------
+Run these once to deploy interactive messages into the correct channels.
+
+/setup_rules
+  Posts all rule embeds in the current channel.
+  The last embed includes the Verify button.
+
+/refresh_rules
+  Deletes old rule messages and reposts them with the
+  latest text from config.py. Use after editing rules.
+
+/setup_selfroles
+  Posts the three self-role embeds (Steering, ETS2 DLC, ATS DLC)
+  with toggle buttons in the current channel.
+
+/setup_application
+  Posts the application embed with the position dropdown menu.
+
+/setup_application_slots
+  Posts (or updates) the live application slots counter.
+  Auto-refreshes every 5 minutes.
+
+/setup_ticket
+  Posts the ticket embed with the Create Ticket button.
+
+/setup_drive_request
+  Posts the drive request embed with the month dropdown menu.
+
+/setup_drive_request_calender
+  Posts the drive calendar embed showing current drives / max
+  per month, starting from the current month.
+
+
+----------------------------------------
+  RULES & VERIFICATION
+----------------------------------------
+Flow: Admin runs /setup_rules → members read rules → click Verify.
+
+BUTTON: Verify  (green, on the last rules embed)
+  Assigns the configured verified role to the user who clicks it.
+  The role is added once, not toggled.
+
+
+----------------------------------------
+  SELF-ROLES
+----------------------------------------
+Flow: Admin runs /setup_selfroles → members click buttons to toggle roles.
+
+BUTTONS: Role name buttons  (e.g. Keyboard, Wheel, Iberia, Texas, ...)
+  Click once  → assigns that role to you.
+  Click again → removes it.
+
+Three embed messages:
+  1. Steering type  (Keyboard / Mouse / Wheel / Controller)
+  2. ETS2 DLC map packs
+  3. ATS DLC map packs
+
+
+----------------------------------------
+  APPLICATION SYSTEM
+----------------------------------------
+Flow: Member picks a position → private channel created →
+      staff reviews → approve or deny → close.
+
+DROPDOWN: Application menu  (on the application embed)
+  Options: Discord Mod, Event Team, Drive Mod, Tracker Manager,
+           Recruiter, Website Team, Media Team.
+  On select: checks if slots are full and if the user already has
+  an open application. If clear, creates a private channel:
+    application-<position>-<username>
+  Visible only to the applicant, staff roles, and the relevant head role.
+
+BUTTON: Approve Application  (green, inside the application channel)
+  Requires staff / head role.
+  Assigns the matching Junior role + Staff role to the applicant.
+  Sends an approval embed in the channel.
+
+BUTTON: Deny Application  (red, inside the application channel)
+  Requires staff / head role.
+  Sends a denial embed in the channel.
+
+/close_application  (staff only, inside an application channel)
+  Renames channel to closed-application-..., moves it to the
+  closed applications category, hides it from the applicant.
+
+
+----------------------------------------
+  TICKET SYSTEM
+----------------------------------------
+Flow: Member clicks Create Ticket → private channel opens →
+      staff responds → close when done.
+
+BUTTON: Create Ticket  (red, on the ticket embed)
+  Creates a private ticket-<username>-<number> channel visible
+  to the user and all ticket staff roles.
+  Sends a prompt embed asking the user to describe their issue.
+
+BUTTON: Close Ticket  (red, inside the ticket channel)
+  Asks for confirmation before closing.
+
+BUTTON: Confirm Close  (danger/red, ephemeral confirmation)
+  Renames the channel to closed-ticket-..., removes all view
+  permissions, and moves it to the closed tickets category.
+
+/approve_ticket  (staff only, inside a ticket channel)
+  Sends an "Approved" embed and gives staff a Confirm Close button.
+
+/deny_ticket  (staff only, inside a ticket channel)
+  Sends a "Denied" embed and gives staff a Confirm Close button.
+
+
+----------------------------------------
+  DRIVE REQUEST SYSTEM
+----------------------------------------
+Flow: User picks a month → private channel opens → user posts
+      their announcement → staff approves/denies → close.
+
+DROPDOWN: Month selector  (on the drive request embed)
+  Shows the next 12 months starting from the current month.
+  On select: checks if slots for that month are full and if the
+  user already has a request open. If clear, creates a channel:
+    drive-request-<month>-<username>
+
+COMMAND: !send_request_message  (prefix, inside a drive-request channel)
+  Must be run BEFORE approving the drive request.
+  Format:
+    !send_request_message VTC Name
+    Your announcement text here
+  Creates a "VTC Name Drive Invitation for <Month>" embed.
+  This embed is forwarded to the events channel on approval.
+
+BUTTON: Approve Drive Request  (green, inside the drive-request channel)
+  Requires staff role.
+  Looks for the "Drive Invitation for..." embed — error if not found
+  (run !send_request_message first).
+  Forwards the invitation embed to the events channel with a ping.
+  Increments the month's count in the calendar embed.
+  If slots are now full, auto-denies all other open requests for
+  that month.
+  Adds a Close Drive Request button to the response.
+
+BUTTON: Deny Drive Request  (red, inside the drive-request channel)
+  Requires staff role.
+  Sends a denial embed with the Close Drive Request button.
+
+BUTTON: Close Drive Request  (gray)
+  Renames the channel to closed-drive-request-..., moves it to
+  the closed drive requests category, hides it from everyone.
+
+/edit_drive_count  (admin only)
+  Manually set the drive count for any month in the calendar embed.
+  Parameters: month (dropdown), count (number).
+  Logs the change to the log channel.
+  Use in case something breakes
+
+
+----------------------------------------
+  MODERATION COMMANDS  (Slash commands)
+----------------------------------------
+
+/timeout_user @user <duration> [reason]
+  Who: Mod roles
+  Mutes a user. Duration format: 10s / 10m / 2h / 1d
+  Logs to the timeout log channel.
+
+/remove_timeout @user [reason]
+  Who: Mod roles
+  Removes an active timeout.
+  Logs to the timeout log channel.
+
+/warn_user @user <reason>
+  Who: Mod roles
+  Issues a numbered warning (auto-increments per user).
+  Logs to the warn log channel.
+
+/remove_warn @user <warn_number>
+  Who: Mod roles
+  Edits the warn log entry to mark it as "(Removed)".
+
+/kick_user @user [reason]
+  Who: Full mod roles (not Jr)
+  Kicks the user and logs to the kick log channel.
+
+/ban_user @user [reason]
+  Who: Full mod roles
+  Permanently bans. Logs to the ban log with an Unban User button.
+
+/temp_ban_user @user <duration> [reason]
+  Who: Full mod roles
+  Bans for a set time (max 2 weeks).
+  Auto-unbans when the timer expires, even after a bot restart.
+  Duration format: 10m / 2h / 14d
+
+BUTTON: Unban User  (green, appears in the ban log channel)
+  Reads the user ID from the embed description and unbans them.
+  Updates the embed title to "... - Unbanned" and turns it green.
+
+/purge_messages <message_id> [channel] [only_user] [include_bot_messages] [cancel_filter]
+  Who: Mod / head roles
+  Deletes all messages after the given message ID.
+  Jr mods are limited to messages less than 1 day old.
+  channel: can select any chanel where the messages should be purged
+  only_user: select a given user who will only get purged
+  include_bot_messages: will also delete the bot own messages
+  cancel_filter (admin only): also deletes messages from
+    normally protected roles.
+  Logs the action to the purge log channel.
+
+----------------------------------------
+  CUSTOM ANNOUNCEMENT  (!send_message)
+----------------------------------------
+Who: Admins and all head roles.
+Prefix command for posting formatted announcements.
+
+Format (each item on a new line):
+  !send_message Title
+  #HexColor
+  #channel-mention or channel-id       (optional)
+  @Role1 @Role2                        (optional, or leave empty line)
+  Default/Default-text/Bot/Event-Team/Media-Team  (optional thumbnail, needs to be leavt empty if unused)
+  Your message content here
+
+Notes:
+  - Your command message is deleted automatically (EXCEPT IF the chanel id or chanel mention is a diffrent channel).
+  - Attach images to include them in the embed
+    (each attachment gets its own embed).
+  - Leave optional lines blank (empty line) to skip them.
+
+
+----------------------------------------
+  PIC OF THE MONTH
+----------------------------------------
+
+Auto-behavior (no command needed):
+  Any message with an attachment posted in the POTM channel
+  automatically gets 👍 and 👎 reactions added by the bot.
+
+/get_potm  (admin + head roles)
+  Scans the POTM channel for the current month's images.
+  Ranks them by most 👍 and fewest 👎 (up to 3 tiers, max 15 pics).
+  Posts ranked embeds with links to the originals.
+  Adds a 👑 reaction to all first-place entries.
+
+
+----------------------------------------
+  BOT MANAGEMENT  (Admin only)
+----------------------------------------
+
+/reload_config
+  Reloads config.py live without restarting.
+  Use after editing texts, role IDs, slot counts, etc.
+
+/restart_bot
+  Gracefully restarts the entire bot process.
+
+/reset_thumbnails [channel]
+  Scans all bot embed messages (or just one channel) and replaces
+  any outdated thumbnail URLs with the current default.
+  Logs a full summary to the log channel.
+
+
+----------------------------------------
+  AUTOMATIC EVENTS  (no trigger needed)
+----------------------------------------
+
+Member joins server:
+  Sends a welcome embed in the welcome channel.
+  Automatically assigns the Driver role.
+
+New month starts:
+  The drive calendar rotates — the old top month moves to the
+  bottom with its count reset to 0.
+  The month dropdown updates to the new current month.
+
+Bot restarts:
+  All persistent buttons and dropdowns are re-registered.
+  Active temp-bans are re-scheduled so they still expire on time.
+
+
+----------------------------------------
+  DISCORD EVENT HANDLERS  (internal)
+----------------------------------------
+These are Discord gateway events the bot listens to automatically.
+They run in the background and require no user input.
+
+on_ready
+  Fires once when the bot successfully connects to Discord.
+  In order it does:
+    1. Syncs all slash commands to the guild.
+    2. Schedules any pending temp-ban expirations (set_temp_unbans_on_startup).
+    3. Re-attaches fresh views to the existing application and drive
+       request dropdown messages so buttons/dropdowns still work
+       after a restart (refresh_application_dropdown,
+       refresh_drive_request_dropdown).
+    4. Registers all persistent button views (Verify, Tickets,
+       Applications, Drive Requests, Self-Roles, Unban, etc.)
+       so they survive bot restarts without re-running setup commands.
+    5. Starts the application slots refresh loop (every 5 min).
+    6. Starts the drive calendar + dropdown refresh loop (monthly).
+    7. Sends a "Bot Started" embed to the startup log channel.
+    8. Sets the bot status to Online, playing "Ets2 and ATS".
+
+on_member_join  (member)
+  Fires whenever a new user joins the server.
+  - Sends a welcome embed to the welcome channel with the
+    member's mention, a welcome message, and a tip to check
+    self-roles and rules.
+  - Automatically assigns the Driver role to the new member.
+    Retries up to 3 times on transient Discord API errors (5xx).
+
+on_message  (message)
+  Fires on every message sent in any channel the bot can see.
+  Two things happen:
+    1. If the message is in the Pic of the Month channel AND
+       has at least one attachment, the bot adds 👍 and 👎
+       reactions automatically.
+    2. Calls process_commands() so prefix commands like
+       !send_message and !send_request_message are processed.
+  Messages from the bot itself are ignored.
+
+on_unban  (guild, user)
+  Fires whenever any user is unbanned from the server
+  (by any means, including manually in Discord settings).
+  Sends an "User Unbanned" embed to the ban log channel.
+
+
+----------------------------------------
+  BACKGROUND LOOPS  (internal)
+----------------------------------------
+These loops run continuously in the background after on_ready.
+
+application_slots_refresh_loop
+  Runs every 5 minutes.
+  Calls refresh_application_slots() which:
+    - Counts the current members holding each staff role.
+    - Edits the "Application Slots" embed message with live numbers.
+  Keeps the slots display always up to date without any manual command.
+
+drive_request_calendar_and_selection_refresh_loop
+  Sleeps until exactly midnight on the first day of the next month.
+  Then calls:
+    - refresh_drive_request_calendar(): rotates the calendar embed
+      so the new current month is at the top and the old month
+      moves to the bottom with its drive count reset to 0.
+    - refresh_drive_request_dropdown(): rebuilds the month dropdown
+      so the "Select the month..." options always start from the
+      current month rather than showing stale months at the top.
+  After running, the loop sleeps again until the following month.
+
+
+----------------------------------------
+  STARTUP UTILITIES  (run once on on_ready)
+----------------------------------------
+
+set_temp_unbans_on_startup
+  Scans the last 300 messages in the ban log channel looking for
+  "User Temporarily Banned" embeds.
+  For each one found:
+    - If the unban timestamp has already passed → unbans immediately.
+    - If the unban timestamp is in the future → schedules an async
+      task to unban at the correct time.
+  This ensures no temp-ban is forgotten if the bot was offline
+  when it was supposed to expire.
+
+refresh_application_dropdown
+  After a restart the Application dropdown message still exists in
+  the channel but its Python view object is gone.
+  This function finds that message by its embed title ("Application")
+  and calls message.edit(view=ApplicationDropdown()) to reattach
+  a fresh, functional dropdown — so users can still apply without
+  staff needing to run /setup_application again.
+
+refresh_drive_request_dropdown
+  Same as above but for the Drive Request dropdown message
+  ("Drive Request" embed title).
+  Also updates the month options so they start from the current month.
+
+
+========================================
+
+
+
+
+========================================
+  /:\  FURRY SERVICES DISCORD BOT
+       BEFEHLS- & SCHALTFLÄCHEN-REFERENZ
+            (DEUTSCHE VERSION)
+========================================
+
+
+----------------------------------------
+  DISCORD.PY KONZEPTE ERKLÄRT
+----------------------------------------
+Eine verständliche Erklärung der wichtigsten Python/Discord.py-
+Bausteine, die in diesem Bot verwendet werden.
+
+- - - - - - - - - - - - - - - - - - - -
+  async / await
+- - - - - - - - - - - - - - - - - - - -
+Discord-Bots erledigen viele Dinge gleichzeitig (Nachrichten
+verarbeiten, auf API-Antworten warten, zwischen Aufgaben
+schlafen usw.). Python löst das mit async/await statt normaler
+Funktionen.
+
+  async def meine_funktion():
+      ...
+
+  Markiert eine Funktion als „asynchron" — sie kann pausiert
+  und fortgesetzt werden, ohne alles andere zu blockieren.
+
+  await irgendeine_funktion()
+
+  Pausiert DIESE Funktion, bis irgendeine_funktion() fertig
+  ist, lässt aber andere Teile des Bots weiter laufen.
+  await MUSS bei jedem Discord-API-Aufruf verwendet werden
+  (Nachrichten senden, Kanäle bearbeiten, Nutzer bannen usw.).
+  Fehlendes await bedeutet, dass die Aktion nie ausgeführt wird.
+
+- - - - - - - - - - - - - - - - - - - -
+  @client.tree.command  (Slash-Befehle)
+- - - - - - - - - - - - - - - - - - - -
+Ein Dekorator, der die Funktion darunter als Discord-Slash-
+Befehl registriert (die /-Befehle, die in der Discord-UI
+erscheinen).
+
+  @client.tree.command(name="ban_user", description="...", guild=GUILD_ID)
+  async def ban_user(interaction, user, reason):
+      ...
+
+  name        = was Nutzer nach / tippen
+  description = wird im Discord-Befehlsmenü angezeigt
+  guild       = schränkt den Befehl auf diesen Server ein
+                (global dauert die Synchronisierung bis zu 1 Stunde)
+
+  Nach jeder Änderung an einem Slash-Befehl muss der Bot sie mit
+  Discord synchronisieren — das passiert automatisch beim Start
+  über client.tree.sync().
+
+- - - - - - - - - - - - - - - - - - - -
+  @client.command  (Präfix-Befehle)
+- - - - - - - - - - - - - - - - - - - -
+Registriert einen klassischen Textbefehl, der mit ! ausgelöst wird.
+
+  @client.command(name="send_message")
+  async def nachricht_senden(ctx, ...):
+      ...
+
+  Im Gegensatz zu Slash-Befehlen werden diese durch Tippen von
+  !send_message in einem Kanal ausgelöst. Sie erhalten ein
+  `ctx`-Objekt (Kontext) statt eines `interaction`-Objekts.
+  Präfix-Befehle erscheinen NICHT in der Discord-Slash-Befehl-UI.
+
+- - - - - - - - - - - - - - - - - - - -
+  @client.event  (Ereignis-Listener)
+- - - - - - - - - - - - - - - - - - - -
+Registriert eine Funktion, die Discord automatisch aufruft,
+wenn etwas auf dem Server passiert.
+
+  @client.event
+  async def on_member_join(member):
+      ...
+
+  Häufig verwendete Ereignisse in diesem Bot:
+    on_ready        — Bot hat sich verbunden und ist bereit
+    on_member_join  — jemand ist dem Server beigetreten
+    on_message      — eine Nachricht wurde gesendet
+    on_unban        — jemand wurde entbannt
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.Interaction  vs  ctx
+- - - - - - - - - - - - - - - - - - - -
+Beide stellen „den Kontext dar, wer was ausgelöst hat".
+
+  interaction  — wird von Slash-Befehlen und Button-/Dropdown-
+                 Callbacks verwendet. Enthält, wer geklickt hat,
+                 welche Guild, welchen Kanal, und muss innerhalb
+                 von 3 Sekunden „beantwortet" werden, sonst zeigt
+                 Discord einen Fehler.
+
+  ctx          — wird von Präfix-(!)-Befehlen verwendet.
+                 Einfacheres Objekt, keine 3-Sekunden-Frist.
+
+  Wichtige interaction-Methoden:
+    interaction.response.send_message(...)   — erste Antwort
+    interaction.response.defer(...)          — teilt Discord mit:
+      „Ich arbeite daran, gib mir mehr Zeit" (für langsame
+      Befehle wie /reset_thumbnails)
+    interaction.followup.send(...)           — weitere Nachrichten
+      nach defer() oder nach der ersten Antwort senden
+
+- - - - - - - - - - - - - - - - - - - -
+  ephemeral=True
+- - - - - - - - - - - - - - - - - - - -
+Macht die Bot-Antwort NUR für die Person sichtbar, die den
+Befehl ausgeführt oder den Button geklickt hat. Niemand sonst
+im Kanal kann sie sehen. Wird für Bestätigungen, Fehler und
+private Informationen verwendet.
+
+  await interaction.response.send_message("Fertig!", ephemeral=True)
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.ui.View  (Container für Buttons & Dropdowns)
+- - - - - - - - - - - - - - - - - - - -
+Eine View ist ein Container, der interaktive Komponenten
+(Buttons, Dropdowns) enthält und an eine Nachricht angehängt wird.
+
+  class MeineView(discord.ui.View):
+      def __init__(self):
+          super().__init__(timeout=None)
+
+  timeout=None bedeutet, dass die Buttons nie ablaufen und auch
+  nach einem Bot-Neustart funktionieren (persistente View).
+  Ohne timeout=None funktionieren Buttons standardmäßig nach
+  15 Minuten nicht mehr.
+
+  View an eine Nachricht anhängen:
+    await channel.send(embed=embed, view=MeineView())
+
+  Damit persistente Views Neustarts überleben, müssen sie beim
+  Start neu registriert werden:
+    self.add_view(MeineView())
+
+- - - - - - - - - - - - - - - - - - - -
+  @discord.ui.button  (Button-Dekorator)
+- - - - - - - - - - - - - - - - - - - -
+Definiert einen klickbaren Button innerhalb einer View.
+
+  @discord.ui.button(label="Genehmigen", style=discord.ButtonStyle.green,
+                     custom_id="genehmigen_button")
+  async def mein_callback(self, interaction, button):
+      ...
+
+  label      = Text, der auf dem Button angezeigt wird
+  style      = Farbe: green / red / gray / primary (blau)
+  custom_id  = eindeutige String-ID — ERFORDERLICH für persistente
+               Buttons, damit Discord nach einem Neustart weiß,
+               welche Funktion aufgerufen werden soll.
+               Muss über ALLE Buttons hinweg einzigartig sein.
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.ui.Select  (Dropdown-Dekorator)
+- - - - - - - - - - - - - - - - - - - -
+Definiert ein Dropdown-Menü innerhalb einer View.
+
+  class MeinSelect(discord.ui.Select):
+      def __init__(self):
+          optionen = [discord.SelectOption(label="Option 1", value="1")]
+          super().__init__(placeholder="Wählen...", options=optionen,
+                           min_values=1, max_values=1,
+                           custom_id="mein_select")
+
+      async def callback(self, interaction):
+          auswahl = self.values[0]   # was der Nutzer gewählt hat
+
+  placeholder  = grauer Text, der vor der Auswahl angezeigt wird
+  min_values   = Mindestanzahl der Optionen, die gewählt werden müssen
+  max_values   = maximale Anzahl der wählbaren Optionen
+  custom_id    = gleiche Regeln wie bei Buttons — für Persistenz nötig
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.Embed  (formatierte Nachrichtenkarten)
+- - - - - - - - - - - - - - - - - - - -
+Embeds sind die formatierten Karten-Nachrichten, die der Bot
+sendet (farbiger Rand, Titel, Beschreibung, Thumbnail, Felder).
+
+  embed = discord.Embed(
+      title="Mein Titel",
+      description="Etwas Text hier",
+      color=discord.Color.green()
+  )
+  embed.set_thumbnail(url="https://...")
+  embed.add_field(name="Feldname", value="Feldwert", inline=False)
+  await channel.send(embed=embed)
+
+  color legt den farbigen Balken auf der linken Seite fest:
+    discord.Color.green()    — grün
+    discord.Color.red()      — rot
+    discord.Color.orange()   — orange
+    discord.Color.blue()     — blau
+    discord.Color.dark_red() — dunkelrot
+    discord.Color.yellow()   — gelb
+    int-Wert wie 0xFF5733    — beliebige benutzerdefinierte Hex-Farbe
+
+- - - - - - - - - - - - - - - - - - - -
+  discord.PermissionOverwrite  (Kanalberechtigungen)
+- - - - - - - - - - - - - - - - - - - -
+Steuert, wer einen Kanal sehen/lesen/schreiben kann. Wird beim
+Erstellen privater Ticket-, Bewerbungs- und Fahrten-Kanäle verwendet.
+
+  overwrites = {
+      guild.default_role: discord.PermissionOverwrite(
+          view_channel=False, read_messages=False),
+      ein_mitglied: discord.PermissionOverwrite(
+          view_channel=True, read_messages=True, send_messages=True)
+  }
+  await guild.create_text_channel(name="...", overwrites=overwrites)
+
+  default_role = @everyone — auf False gesetzt macht den Kanal für
+  alle normalen Mitglieder unsichtbar. Einzelnen Mitgliedern oder
+  Rollen wird dann True gegeben, um Zugang zu gewähren.
+
+- - - - - - - - - - - - - - - - - - - -
+  timeout  (Nutzer stummschalten, NICHT View-Timeout)
+- - - - - - - - - - - - - - - - - - - -
+In Discord bedeutet „timeout", ein Mitglied vorübergehend
+stummzuschalten, sodass es keine Nachrichten senden, reagieren
+oder Sprachkanälen beitreten kann.
+
+  await member.timeout(timedelta(seconds=300), reason="...")
+  await member.timeout(None, reason="...")   # Timeout aufheben
+
+  timedelta kommt aus Pythons datetime-Modul und ermöglicht es,
+  Zeitspannen übersichtlich auszudrücken (timedelta(minutes=10) usw.).
+  Der Bot wandelt Strings wie "10m" / "2h" / "1d" in
+  timedelta(seconds=...) um, bevor er dies aufruft.
+
+- - - - - - - - - - - - - - - - - - - -
+  asyncio.create_task  (Hintergrundaufgaben)
+- - - - - - - - - - - - - - - - - - - -
+Startet eine Coroutine im Hintergrund, ohne auf deren
+Fertigstellung zu warten. Wird verwendet für:
+  - Planen eines Temp-Ban-Entbannens nach X Sekunden.
+  - Ausführen der Bewerbungsplätze-Aktualisierungsschleife.
+  - Ausführen der monatlichen Kalenderrotationsschleife.
+
+  asyncio.create_task(irgendeine_async_funktion())
+
+  Die aktuelle Funktion läuft sofort weiter; die Aufgabe läuft
+  eigenständig neben allem anderen.
+
+- - - - - - - - - - - - - - - - - - - -
+  asyncio.sleep  (nicht-blockierendes Warten)
+- - - - - - - - - - - - - - - - - - - -
+Pausiert die Ausführung für eine Anzahl von Sekunden, OHNE den
+gesamten Bot einzufrieren. Normales time.sleep() würde alles
+einfrieren.
+
+  await asyncio.sleep(300)   # 5 Minuten warten, Bot läuft weiter
+
+- - - - - - - - - - - - - - - - - - - -
+  guild / member / channel / role
+- - - - - - - - - - - - - - - - - - - -
+Grundlegende Discord-Objekte, die überall verwendet werden:
+
+  guild   — der Discord-Server selbst. Hat .members, .roles,
+             .text_channels, .get_channel(), .get_role() usw.
+  member  — ein Nutzer, der IN der Guild ist. Hat .roles, .ban(),
+             .kick(), .timeout(), .add_roles(), .mention usw.
+  channel — ein Textkanal. Hat .send(), .history(), .edit(),
+             .set_permissions() usw.
+  role    — eine Serverrolle. Hat .members, .id, .mention usw.
+
+  Objekte sicher abrufen:
+    guild.get_channel(id)   — gibt None zurück, wenn nicht gefunden
+    guild.get_role(id)      — gibt None zurück, wenn nicht gefunden
+    await guild.fetch_ban() — trifft die API, wirft NotFound,
+                              wenn der Nutzer nicht gebannt ist
+
+- - - - - - - - - - - - - - - - - - - -
+  re  (reguläre Ausdrücke / Regex)
+- - - - - - - - - - - - - - - - - - - -
+Pythons eingebaute Mustererkennungsbibliothek. Wird in diesem
+Bot intensiv verwendet für:
+  - Bereinigen von Kanalnamen (Sonderzeichen entfernen).
+  - Parsen von Fahrtenzählungen aus Kalender-Embed-Text.
+  - Finden von Nutzer-IDs in Embed-Beschreibungen.
+  - Parsen von "10m" / "2h"-Dauerstrings.
+
+  re.sub(muster, ersatz, text)  — suchen & ersetzen
+  re.search(muster, text)       — erste Übereinstimmung finden
+  re.match(muster, text)        — nur am Anfang abgleichen
+
+  Häufig verwendete Muster hier:
+    r'[^a-z0-9-]'     — jedes Zeichen, das NICHT a-z, 0-9, - ist
+    r'<@!?(\d+)>'     — eine Discord-Nutzererwähnung, erfasst die ID
+    r'(\d+)'          — eine oder mehrere Ziffern
+
+- - - - - - - - - - - - - - - - - - - -
+  importlib.reload  (Hot-Config-Neuladung)
+- - - - - - - - - - - - - - - - - - - -
+Normalerweise importiert Python eine Datei einmal und speichert
+sie zwischen. reload() zwingt Python, die Datei neu zu lesen
+und auszuführen.
+
+  config = importlib.reload(config)
+
+  Der Bot verwendet dies in /reload_config, damit man config.py
+  bearbeiten und Änderungen sofort anwenden kann, ohne den Bot
+  neu zu starten. Nach dem Neuladen werden alle Variablen aus
+  config in globals() neu eingespielt, damit der Rest des Bots
+  die neuen Werte sieht.
+
+- - - - - - - - - - - - - - - - - - - -
+  os.execv  (Prozess-Neustart)
+- - - - - - - - - - - - - - - - - - - -
+Ersetzt den aktuell laufenden Prozess durch eine neue Kopie
+von sich selbst.
+
+  os.execv(sys.executable, ['python'] + sys.argv)
+
+  Wird von /restart_bot verwendet. Schließt zuerst die Discord-
+  Verbindung (await client.close()), startet dann main.py von
+  Grund auf neu, als hätte man es manuell ausgeführt. Alle
+  Hintergrundaufgaben, zwischengespeicherten Daten und der
+  Zustand werden vollständig zurückgesetzt.
+
+
+----------------------------------------
+  SETUP-BEFEHLE  (nur Admin)
+----------------------------------------
+Diese einmalig ausführen, um interaktive Nachrichten in die
+richtigen Kanäle zu senden.
+
+/setup_rules
+  Postet alle Regel-Embeds im aktuellen Kanal.
+  Das letzte Embed enthält den Verify-Button.
+
+/refresh_rules
+  Löscht alte Regelnachrichten und postet sie mit dem aktuellen
+  Text aus config.py neu. Nach dem Bearbeiten von Regeln verwenden.
+
+/setup_selfroles
+  Postet die drei Self-Role-Embeds (Steuerung, ETS2-DLC, ATS-DLC)
+  mit Toggle-Buttons im aktuellen Kanal.
+
+/setup_application
+  Postet das Bewerbungs-Embed mit dem Positions-Dropdown-Menü.
+
+/setup_application_slots
+  Postet (oder aktualisiert) den Live-Bewerbungsplätze-Zähler.
+  Wird alle 5 Minuten automatisch aktualisiert.
+
+/setup_ticket
+  Postet das Ticket-Embed mit dem „Ticket erstellen"-Button.
+
+/setup_drive_request
+  Postet das Fahrtanfrage-Embed mit dem Monats-Dropdown-Menü.
+
+/setup_drive_request_calender
+  Postet das Fahrten-Kalender-Embed mit aktuellen Fahrten / Maximum
+  pro Monat, beginnend mit dem aktuellen Monat.
+
+
+----------------------------------------
+  REGELN & VERIFIZIERUNG
+----------------------------------------
+Ablauf: Admin führt /setup_rules aus → Mitglieder lesen Regeln
+        → klicken auf Verify.
+
+BUTTON: Verify  (grün, im letzten Regel-Embed)
+  Weist dem Nutzer, der klickt, die konfigurierte verifizierte
+  Rolle zu. Die Rolle wird einmalig hinzugefügt, nicht umgeschaltet.
+
+
+----------------------------------------
+  SELF-ROLES
+----------------------------------------
+Ablauf: Admin führt /setup_selfroles aus → Mitglieder klicken
+        Buttons, um Rollen ein-/auszuschalten.
+
+BUTTONS: Rollenname-Buttons  (z.B. Keyboard, Wheel, Iberia, Texas, ...)
+  Einmal klicken  → Rolle wird zugewiesen.
+  Nochmal klicken → Rolle wird entfernt.
+
+Drei Embed-Nachrichten:
+  1. Steuerungstyp  (Keyboard / Mouse / Wheel / Controller)
+  2. ETS2-DLC-Kartenpakete
+  3. ATS-DLC-Kartenpakete
+
+
+----------------------------------------
+  BEWERBUNGSSYSTEM
+----------------------------------------
+Ablauf: Mitglied wählt Position → privater Kanal wird erstellt →
+        Mitarbeiter prüft → genehmigen oder ablehnen → schließen.
+
+DROPDOWN: Bewerbungsmenü  (im Bewerbungs-Embed)
+  Optionen: Discord Mod, Event Team, Drive Mod, Tracker Manager,
+            Recruiter, Website Team, Media Team.
+  Bei Auswahl: Prüft, ob Plätze voll sind und ob der Nutzer
+  bereits einen offenen Antrag hat. Falls frei, wird ein privater
+  Kanal erstellt:
+    application-<position>-<nutzername>
+  Nur für den Bewerber, Mitarbeiterrollen und die relevante
+  Hauptrolle sichtbar.
+
+BUTTON: Approve Application  (grün, im Bewerbungskanal)
+  Benötigt Mitarbeiter-/Hauptrolle.
+  Weist dem Bewerber die passende Junior-Rolle + Staff-Rolle zu.
+  Sendet ein Genehmigungs-Embed im Kanal.
+
+BUTTON: Deny Application  (rot, im Bewerbungskanal)
+  Benötigt Mitarbeiter-/Hauptrolle.
+  Sendet ein Ablehnungs-Embed im Kanal.
+
+/close_application  (nur Mitarbeiter, im Bewerbungskanal)
+  Benennt den Kanal in closed-application-... um, verschiebt ihn
+  in die Kategorie für geschlossene Bewerbungen und verbirgt ihn
+  vor dem Bewerber.
+
+
+----------------------------------------
+  TICKET-SYSTEM
+----------------------------------------
+Ablauf: Mitglied klickt „Ticket erstellen" → privater Kanal öffnet
+        → Mitarbeiter antwortet → schließen wenn erledigt.
+
+BUTTON: Create Ticket  (rot, im Ticket-Embed)
+  Erstellt einen privaten ticket-<nutzername>-<nummer>-Kanal,
+  sichtbar für den Nutzer und alle Ticket-Mitarbeiterrollen.
+  Sendet ein Prompt-Embed, das den Nutzer bittet, sein Problem
+  zu beschreiben.
+
+BUTTON: Close Ticket  (rot, im Ticket-Kanal)
+  Fragt vor dem Schließen nach einer Bestätigung.
+
+BUTTON: Confirm Close  (danger/rot, ephemere Bestätigung)
+  Benennt den Kanal in closed-ticket-... um, entfernt alle
+  Anzeigeberechtigungen und verschiebt ihn in die Kategorie
+  für geschlossene Tickets.
+
+/approve_ticket  (nur Mitarbeiter, im Ticket-Kanal)
+  Sendet ein „Genehmigt"-Embed und gibt dem Mitarbeiter einen
+  Confirm-Close-Button.
+
+/deny_ticket  (nur Mitarbeiter, im Ticket-Kanal)
+  Sendet ein „Abgelehnt"-Embed und gibt dem Mitarbeiter einen
+  Confirm-Close-Button.
+
+
+----------------------------------------
+  FAHRTANFRAGE-SYSTEM
+----------------------------------------
+Ablauf: Nutzer wählt Monat → privater Kanal öffnet → Nutzer
+        postet Ankündigung → Mitarbeiter genehmigt/lehnt ab → schließen.
+
+DROPDOWN: Monatsauswahl  (im Fahrtanfrage-Embed)
+  Zeigt die nächsten 12 Monate beginnend mit dem aktuellen Monat.
+  Bei Auswahl: Prüft, ob Plätze für diesen Monat voll sind und
+  ob der Nutzer bereits eine offene Anfrage hat. Falls frei:
+    drive-request-<monat>-<nutzername>
+
+BEFEHL: !send_request_message  (Präfix, im drive-request-Kanal)
+  Muss VOR der Genehmigung der Fahrtanfrage ausgeführt werden.
+  Format:
+    !send_request_message VTC-Name
+    Dein Ankündigungstext hier
+  Erstellt ein „VTC-Name Drive Invitation for <Monat>"-Embed.
+  Dieses Embed wird bei Genehmigung in den Events-Kanal weitergeleitet.
+
+BUTTON: Approve Drive Request  (grün, im drive-request-Kanal)
+  Benötigt Mitarbeiterrolle.
+  Sucht nach dem „Drive Invitation for..."-Embed — Fehler, wenn
+  nicht gefunden (!send_request_message zuerst ausführen).
+  Leitet das Einladungs-Embed mit Ping in den Events-Kanal weiter.
+  Erhöht den Monatszähler im Kalender-Embed.
+  Falls Plätze jetzt voll: automatische Ablehnung aller anderen
+  offenen Anfragen für diesen Monat.
+  Fügt einen „Fahrtanfrage schließen"-Button zur Antwort hinzu.
+
+BUTTON: Deny Drive Request  (rot, im drive-request-Kanal)
+  Benötigt Mitarbeiterrolle.
+  Sendet ein Ablehnungs-Embed mit dem Close-Button.
+
+BUTTON: Close Drive Request  (grau)
+  Benennt den Kanal in closed-drive-request-... um, verschiebt
+  ihn in die Kategorie für geschlossene Fahrtanfragen und
+  verbirgt ihn vor allen.
+
+/edit_drive_count  (nur Admin)
+  Fahrtanzahl für einen beliebigen Monat im Kalender-Embed
+  manuell setzen.
+  Parameter: month (Dropdown), count (Zahl).
+  Protokolliert die Änderung im Log-Kanal.
+  Verwenden, falls etwas kaputt geht.
+
+
+----------------------------------------
+  MODERATIONSBEFEHLE  (Slash-Befehle)
+----------------------------------------
+
+/timeout_user @nutzer <dauer> [grund]
+  Wer: Mod-Rollen
+  Schaltet einen Nutzer stumm. Dauerformat: 10s / 10m / 2h / 1d
+  Protokolliert im Timeout-Log-Kanal.
+
+/remove_timeout @nutzer [grund]
+  Wer: Mod-Rollen
+  Hebt einen aktiven Timeout auf.
+  Protokolliert im Timeout-Log-Kanal.
+
+/warn_user @nutzer <grund>
+  Wer: Mod-Rollen
+  Erteilt eine nummerierte Verwarnung (pro Nutzer automatisch
+  hochgezählt). Protokolliert im Warn-Log-Kanal.
+
+/remove_warn @nutzer <warn_nummer>
+  Wer: Mod-Rollen
+  Bearbeitet den Warn-Log-Eintrag und markiert ihn als „(Removed)".
+
+/kick_user @nutzer [grund]
+  Wer: Vollständige Mod-Rollen (nicht Jr)
+  Kickt den Nutzer und protokolliert im Kick-Log-Kanal.
+
+/ban_user @nutzer [grund]
+  Wer: Vollständige Mod-Rollen
+  Permanenter Bann. Protokolliert im Ban-Log mit einem
+  „Nutzer entbannen"-Button. Löscht KEINE Nachrichten des Nutzers.
+
+/temp_ban_user @nutzer <dauer> [grund]
+  Wer: Vollständige Mod-Rollen
+  Bannt für eine bestimmte Zeit (max. 2 Wochen).
+  Entbannt automatisch nach Ablauf, auch nach einem Bot-Neustart.
+  Dauerformat: 10m / 2h / 14d
+
+BUTTON: Unban User  (grün, erscheint im Ban-Log-Kanal)
+  Liest die Nutzer-ID aus der Embed-Beschreibung und entbannt.
+  Aktualisiert den Embed-Titel auf „... - Unbanned" und färbt
+  ihn grün.
+
+/purge_messages <nachrichten_id> [kanal] [nur_nutzer] [bot_nachrichten] [filter_aufheben]
+  Wer: Mod-/Hauptrollen
+  Löscht alle Nachrichten nach der angegebenen Nachrichten-ID.
+  Jr-Mods sind auf Nachrichten beschränkt, die weniger als
+  1 Tag alt sind.
+  kanal: beliebigen Kanal auswählen, in dem geleert werden soll
+  nur_nutzer: nur Nachrichten eines bestimmten Nutzers löschen
+  bot_nachrichten: auch eigene Bot-Nachrichten löschen
+  filter_aufheben (nur Admin): löscht auch Nachrichten von
+    normalerweise geschützten Rollen.
+  Protokolliert im Purge-Log-Kanal.
+
+
+----------------------------------------
+  BENUTZERDEFINIERTE ANKÜNDIGUNG  (!send_message)
+----------------------------------------
+Wer: Admins und alle Hauptrollen.
+Präfix-Befehl für formatierte Ankündigungen.
+
+Format (jedes Element in einer neuen Zeile):
+  !send_message Titel
+  #HexFarbe
+  #kanal-erwähnung oder kanal-id        (optional)
+  @Rolle1 @Rolle2                       (optional, oder Leerzeile)
+  Default/Default-text/Bot/Event-Team/Media-Team  (optionales Thumbnail,
+    muss leer gelassen werden, wenn nicht benötigt)
+  Dein Nachrichteninhalt hier
+
+Hinweise:
+  - Deine Befehlsnachricht wird automatisch gelöscht (AUSSER wenn
+    die Kanal-ID oder Erwähnung ein anderer Kanal ist).
+  - Bilder anhängen, um sie im Embed einzubinden
+    (jeder Anhang bekommt sein eigenes Embed).
+  - Optionale Zeilen leer lassen (Leerzeile), um sie zu überspringen.
+
+
+----------------------------------------
+  BILD DES MONATS
+----------------------------------------
+
+Automatisches Verhalten (kein Befehl nötig):
+  Jede Nachricht mit einem Anhang im POTM-Kanal bekommt
+  automatisch 👍 und 👎 Reaktionen vom Bot.
+
+/get_potm  (Admin + Hauptrollen)
+  Durchsucht den POTM-Kanal nach den Bildern des aktuellen Monats.
+  Ranglistung nach meisten 👍 und wenigsten 👎 (bis zu 3 Ränge,
+  max. 15 Bilder).
+  Postet Rang-Embeds mit Links zu den Originalnachrichten.
+  Fügt allen Erstplatzierten eine 👑 Reaktion hinzu.
+
+
+----------------------------------------
+  BOT-VERWALTUNG  (nur Admin)
+----------------------------------------
+
+/reload_config
+  Lädt config.py live ohne Neustart neu.
+  Nach dem Bearbeiten von Texten, Rollen-IDs, Platzanzahlen usw.
+  verwenden.
+
+/restart_bot
+  Startet den gesamten Bot-Prozess ordnungsgemäß neu.
+
+/reset_thumbnails [kanal]
+  Durchsucht alle Bot-Embed-Nachrichten (oder nur einen Kanal)
+  und ersetzt veraltete Thumbnail-URLs durch das aktuelle Standard-
+  Thumbnail. Protokolliert eine vollständige Zusammenfassung im
+  Log-Kanal.
+
+
+----------------------------------------
+  AUTOMATISCHE EREIGNISSE  (kein Auslöser nötig)
+----------------------------------------
+
+Mitglied tritt dem Server bei:
+  Sendet ein Willkommens-Embed im Willkommenskanal.
+  Weist automatisch die Fahrer-Rolle zu.
+
+Neuer Monat beginnt:
+  Der Fahrtenkalender rotiert — der alte oberste Monat wandert
+  nach unten mit zurückgesetztem Zähler auf 0.
+  Das Monats-Dropdown wird auf den neuen aktuellen Monat aktualisiert.
+
+Bot wird neu gestartet:
+  Alle persistenten Buttons und Dropdowns werden neu registriert.
+  Aktive Temp-Bans werden neu geplant, damit sie pünktlich ablaufen.
+
+
+----------------------------------------
+  DISCORD-EREIGNISHANDLER  (intern)
+----------------------------------------
+Diese Discord-Gateway-Ereignisse hört der Bot automatisch ab.
+Sie laufen im Hintergrund und benötigen keine Nutzereingabe.
+
+on_ready
+  Wird einmalig ausgelöst, wenn der Bot sich erfolgreich mit
+  Discord verbunden hat. Der Reihe nach:
+    1. Synchronisiert alle Slash-Befehle mit der Guild.
+    2. Plant ausstehende Temp-Ban-Abläufe (set_temp_unbans_on_startup).
+    3. Hängt frische Views an bestehende Bewerbungs- und
+       Fahrtanfrage-Dropdown-Nachrichten (refresh_application_dropdown,
+       refresh_drive_request_dropdown).
+    4. Registriert alle persistenten Button-Views (Verify, Tickets,
+       Bewerbungen, Fahrtanfragen, Self-Roles, Entbannen usw.)
+       damit sie Bot-Neustarts überleben.
+    5. Startet die Bewerbungsplätze-Aktualisierungsschleife (alle 5 Min).
+    6. Startet die monatliche Kalender- und Dropdown-Aktualisierungsschleife.
+    7. Sendet ein „Bot gestartet"-Embed in den Startup-Log-Kanal.
+    8. Setzt den Bot-Status auf Online, spielt „Ets2 and ATS".
+
+on_member_join  (member)
+  Wird ausgelöst, wenn ein neuer Nutzer dem Server beitritt.
+  - Sendet ein Willkommens-Embed im Willkommenskanal mit der
+    Erwähnung des Mitglieds und einem Hinweis auf Self-Roles und Regeln.
+  - Weist dem neuen Mitglied automatisch die Fahrer-Rolle zu.
+    Bis zu 3 Wiederholungsversuche bei vorübergehenden Discord-
+    API-Fehlern (5xx).
+
+on_message  (message)
+  Wird bei jeder gesendeten Nachricht in jedem sichtbaren Kanal
+  ausgelöst. Zwei Dinge passieren:
+    1. Wenn die Nachricht im POTM-Kanal ist UND mindestens einen
+       Anhang hat, fügt der Bot automatisch 👍 und 👎 hinzu.
+    2. Ruft process_commands() auf, damit Präfix-Befehle wie
+       !send_message und !send_request_message verarbeitet werden.
+  Nachrichten vom Bot selbst werden ignoriert.
+
+on_unban  (guild, user)
+  Wird ausgelöst, wenn ein Nutzer vom Server entbannt wird
+  (auf beliebigem Weg, auch manuell in den Discord-Einstellungen).
+  Sendet ein „Nutzer entbannt"-Embed im Ban-Log-Kanal.
+
+
+----------------------------------------
+  HINTERGRUNDSCHLEIFEN  (intern)
+----------------------------------------
+Diese Schleifen laufen nach on_ready kontinuierlich im Hintergrund.
+
+application_slots_refresh_loop
+  Läuft alle 5 Minuten.
+  Ruft refresh_application_slots() auf, welches:
+    - Die aktuellen Mitglieder jeder Mitarbeiterrolle zählt.
+    - Die „Application Slots"-Embed-Nachricht mit Live-Zahlen bearbeitet.
+  Hält die Platzanzeige ohne manuellen Befehl immer aktuell.
+
+drive_request_calendar_and_selection_refresh_loop
+  Schläft bis genau Mitternacht am ersten Tag des nächsten Monats.
+  Ruft dann auf:
+    - refresh_drive_request_calendar(): rotiert das Kalender-Embed,
+      sodass der neue aktuelle Monat oben steht und der alte Monat
+      mit zurückgesetztem Fahrtenzähler nach unten wandert.
+    - refresh_drive_request_dropdown(): baut das Monats-Dropdown neu,
+      damit die Optionen immer mit dem aktuellen Monat beginnen.
+  Danach schläft die Schleife wieder bis zum folgenden Monat.
+
+
+----------------------------------------
+  STARTDIENSTPROGRAMME  (einmalig bei on_ready)
+----------------------------------------
+
+set_temp_unbans_on_startup
+  Durchsucht die letzten 300 Nachrichten im Ban-Log-Kanal nach
+  „User Temporarily Banned"-Embeds.
+  Für jeden gefundenen Eintrag:
+    - Wenn der Entbann-Zeitstempel bereits vergangen ist →
+      sofort entbannen.
+    - Wenn der Entbann-Zeitstempel in der Zukunft liegt →
+      asynchrone Aufgabe zum richtigen Zeitpunkt planen.
+  Stellt sicher, dass kein Temp-Ban vergessen wird, wenn der Bot
+  offline war, als er ablaufen sollte.
+
+refresh_application_dropdown
+  Nach einem Neustart existiert die Bewerbungs-Dropdown-Nachricht
+  noch im Kanal, aber ihr Python-View-Objekt ist weg.
+  Diese Funktion findet die Nachricht anhand des Embed-Titels
+  („Application") und ruft message.edit(view=ApplicationDropdown())
+  auf, um ein frisches, funktionierendes Dropdown anzuhängen —
+  damit Nutzer sich weiter bewerben können, ohne dass Mitarbeiter
+  /setup_application erneut ausführen müssen.
+
+refresh_drive_request_dropdown
+  Wie oben, aber für die Fahrtanfrage-Dropdown-Nachricht
+  (Embed-Titel „Drive Request").
+  Aktualisiert außerdem die Monatsoptionen, damit sie mit dem
+  aktuellen Monat beginnen.
+
+
+========================================

@@ -1844,7 +1844,7 @@ class UnbanButton(discord.ui.View):
 async def ban_user(interaction: discord.Interaction, user: discord.Member, reason: str = "No reason provided"):
     if interaction.user.guild_permissions.administrator or any(role.id in BAN_PERMISSION for role in interaction.user.roles if role.id is not None):
         try:
-            await user.ban(reason=reason)
+            await user.ban(reason=reason, delete_message_days=0)
             embed = discord.Embed(
                 title="User Banned",
                 description=f"{user.mention} has been banned from the server.\nUser ID: {user.id}\nReason: {reason}",
