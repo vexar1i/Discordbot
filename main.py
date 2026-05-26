@@ -975,23 +975,124 @@ class CloseDriveRequestButton(discord.ui.View):
         await interaction.response.defer(ephemeral=True)
 
         try:
-            channel = interaction.channel
-            await channel.edit(
-                name=f"closed-{channel.name}",
-                reason="Drive request closed",
-                category=discord.utils.get(interaction.guild.categories, id=closed_drive_requests_group_id)
-            )
+            guild = interaction.guild
+            if guild is None:
+                await interaction.followup.send("This action can only be used in a server.", ephemeral=True)
+                return
 
-            overwrites = channel.overwrites
-            for target in overwrites:
+            channel = interaction.channel
+            me = guild.me
+            if me is None:
+                await interaction.followup.send("Bot member context is unavailable. Please try again.", ephemeral=True)
+                return
+
+            bot_permissions = channel.permissions_for(me)
+            if not bot_permissions.manage_channels:
+                await interaction.followup.send("I need the Manage Channels permission to close this channel.", ephemeral=True)
+                return
+
+            # Discord channel names are limited to 100 chars. Some drive-request channels
+            # are already near that limit, so prefixing with "closed-" can fail.
+            if channel.name.startswith("closed-"):
+                closed_name = channel.name[:100]
+            else:
+                closed_name = f"closed-{channel.name}"
+                if len(closed_name) > 100:
+                    closed_name = closed_name[:100]
+
+            closed_drive_category_base_name = "「 ✦ 𝐂𝐥𝐨𝐬𝐞𝐝 𝐃𝐫𝐢𝐯𝐞 𝐫𝐞𝐪𝐮𝐞𝐬𝐭𝐬✦ 」"
+            category_warning = None
+
+            def parse_closed_drive_category_index(category_name: str) -> int | None:
+                if category_name == closed_drive_category_base_name:
+                    return 1
+                prefix = f"{closed_drive_category_base_name} "
+                if category_name.startswith(prefix):
+                    suffix = category_name[len(prefix):].strip()
+                    if suffix.isdigit():
+                        return int(suffix)
+                return None
+
+            matching_closed_categories: list[tuple[int, discord.CategoryChannel]] = []
+            for category in guild.categories:
+                index = parse_closed_drive_category_index(category.name)
+                if index is not None:
+                    matching_closed_categories.append((index, category))
+            matching_closed_categories.sort(key=lambda item: item[0])
+
+            target_category = None
+            for _, category in matching_closed_categories:
+                if len(category.channels) < 50:
+                    target_category = category
+                    break
+
+            if target_category is None:
+                next_index = (max((index for index, _ in matching_closed_categories), default=0) + 1)
+                new_category_name = (
+                    closed_drive_category_base_name
+                    if next_index == 1
+                    else f"{closed_drive_category_base_name} {next_index}"
+                )
+
+                template_category = None
+                configured_category = (
+                    discord.utils.get(guild.categories, id=closed_drive_requests_group_id)
+                    if closed_drive_requests_group_id is not None
+                    else None
+                )
+                if configured_category is not None:
+                    template_category = configured_category
+                elif matching_closed_categories:
+                    template_category = matching_closed_categories[-1][1]
+
+                create_kwargs = {
+                    "name": new_category_name,
+                    "reason": "Auto-create next closed drive request category because existing ones are full",
+                }
+                if template_category is not None:
+                    create_kwargs["overwrites"] = template_category.overwrites
+                    create_kwargs["position"] = template_category.position + 1
+
+                target_category = await guild.create_category(**create_kwargs)
+                category_warning = f"Created new category {target_category.name} because previous closed-drive categories were full."
+
+            overwrites = dict(channel.overwrites)
+            for target in list(overwrites.keys()):
+                if getattr(target, "id", None) == me.id:
+                    continue
                 overwrites[target].view_channel = False
                 overwrites[target].read_messages = False
                 overwrites[target].send_messages = False
 
-            await channel.edit(overwrites=overwrites)
-            await interaction.followup.send("Drive request channel closed.", ephemeral=True)
+            # Keep bot access so it can still moderate/log/manage the closed channel.
+            overwrites[me] = discord.PermissionOverwrite(
+                view_channel=True,
+                read_messages=True,
+                send_messages=True,
+                read_message_history=True,
+                manage_channels=True,
+            )
+
+            await channel.edit(
+                name=closed_name,
+                reason="Drive request closed",
+                category=target_category if target_category is not None else channel.category,
+                overwrites=overwrites,
+            )
+
+            if category_warning:
+                await interaction.followup.send(f"Drive request channel closed. {category_warning}", ephemeral=True)
+            else:
+                await interaction.followup.send("Drive request channel closed.", ephemeral=True)
         except discord.errors.Forbidden:
             await interaction.followup.send("I don't have permission to close this channel.", ephemeral=True)
+        except discord.errors.HTTPException as e:
+            error_text = getattr(e, "text", None) or str(e)
+            print(f"HTTP error closing drive request channel: status={getattr(e, 'status', None)} text={error_text}")
+            await interaction.followup.send(
+                f"Discord rejected the channel update (HTTP {getattr(e, 'status', 'unknown')}): {error_text}",
+                ephemeral=True,
+            )
         except Exception as e:
             print(f"Error closing drive request channel: {e}")
             await interaction.followup.send("An error occurred while closing this drive request channel.", ephemeral=True)
