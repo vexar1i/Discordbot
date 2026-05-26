@@ -968,19 +968,33 @@ class CloseDriveRequestButton(discord.ui.View):
 
     @discord.ui.button(label="Close Drive Request", style=discord.ButtonStyle.gray, custom_id="close_drive_request_button")
     async def close_drive_request_button_callback(self, interaction, button):
-        if interaction.user.guild_permissions.administrator or any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None):
+        if not (interaction.user.guild_permissions.administrator or any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None)):
+            await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+            return
+
+        await interaction.response.defer(ephemeral=True)
+
+        try:
             channel = interaction.channel
-            await channel.edit(name=f"closed-{channel.name}", reason="Drive request closed", category=discord.utils.get(interaction.guild.categories, id=closed_drive_requests_group_id))
+            await channel.edit(
+                name=f"closed-{channel.name}",
+                reason="Drive request closed",
+                category=discord.utils.get(interaction.guild.categories, id=closed_drive_requests_group_id)
+            )
+
             overwrites = channel.overwrites
             for target in overwrites:
                 overwrites[target].view_channel = False
                 overwrites[target].read_messages = False
                 overwrites[target].send_messages = False
+
             await channel.edit(overwrites=overwrites)
-            await interaction.response.send_message("Drive request channel closed.", ephemeral=True)
-        else:
-            await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-            return
+            await interaction.followup.send("Drive request channel closed.", ephemeral=True)
+        except discord.errors.Forbidden:
+            await interaction.followup.send("I don't have permission to close this channel.", ephemeral=True)
+        except Exception as e:
+            print(f"Error closing drive request channel: {e}")
+            await interaction.followup.send("An error occurred while closing this drive request channel.", ephemeral=True)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -2168,6 +2182,187 @@ sixth line message content
 attachments = attachments in embed (optional) (if multiple attachments new embed for each one)
 """
 head_roles_pluss = [role_id for role_id in HEAD_ROLES_PLUSS_IDS if role_id is not None]
+
+
+def format_embed_edit_preview(embed: discord.Embed) -> str:
+    color_value = f"#{embed.color.value:06X}" if embed.color is not None else "#000000"
+    title_text = embed.title or "(empty)"
+    description_text = embed.description or "(empty)"
+    footer_text = embed.footer.text if getattr(embed.footer, "text", None) else "(empty)"
+    thumbnail_url = getattr(embed.thumbnail, "url", None) or "(none)"
+    image_url = getattr(embed.image, "url", None) or "(none)"
+
+    if len(description_text) > 800:
+        description_text = description_text[:800] + "..."
+
+    return (
+        "Current embed values:\n"
+        f"Title: {title_text}\n"
+        f"Description: {description_text}\n"
+        f"Color: {color_value}\n"
+        f"Thumbnail: {thumbnail_url}\n"
+        f"Image: {image_url}\n"
+        f"Footer: {footer_text}"
+    )
+
+
+@client.command(name="edit_embed")
+async def edit_embed(ctx, message_ref: str = None, channel_ref: str = None):
+    # Permissions: administrator or configured head roles.
+    if not ctx.author.guild_permissions.administrator:
+        if not any(role.id in head_roles_pluss for role in ctx.author.roles):
+            await ctx.send("You do not have permission to use this command.")
+            return
+
+    if message_ref is None:
+        await ctx.send(
+            "Usage: `!edit_embed <message-id or message-link> [channel-id or #channel]`\n"
+            "Then reply with edit commands, one per message:\n"
+            "`title <text|none>`\n"
+            "`description <text|none>`\n"
+            "`color <#RRGGBB>`\n"
+            "`thumbnail <url|none>`\n"
+            "`image <url|none>`\n"
+            "`footer <text|none>`\n"
+            "`done` to save, `cancel` to stop.\n\n"
+            "Examples:\n"
+            "`!edit_embed 123456789012345678`\n"
+            "`!edit_embed 123456789012345678 #announcements`\n"
+            "`title Updated Announcement`\n"
+            "`description New details here`\n"
+            "`color #00AEEF`\n"
+            "`done`"
+        )
+        return
+
+    target_channel = ctx.channel
+    target_message_id = None
+    ref_text = message_ref.strip()
+
+    if "/" in ref_text:
+        parts = ref_text.rstrip("/").split("/")
+        if len(parts) < 2 or not parts[-1].isdigit() or not parts[-2].isdigit():
+            await ctx.send("Invalid message link. Please provide a valid Discord message link.")
+            return
+        target_channel_id = int(parts[-2])
+        target_message_id = int(parts[-1])
+        target_channel = ctx.guild.get_channel(target_channel_id) or client.get_channel(target_channel_id)
+    else:
+        if not ref_text.isdigit():
+            await ctx.send("Invalid message ID. Please provide a numeric message ID.")
+            return
+        target_message_id = int(ref_text)
+
+        if channel_ref is not None:
+            channel_text = channel_ref.strip()
+            channel_match = re.match(r"^<#(\d+)>$", channel_text) or re.match(r"^(\d{17,20})$", channel_text)
+            if not channel_match:
+                await ctx.send("Invalid channel. Please provide a channel mention like `#announcements` or a numeric channel ID.")
+                return
+            target_channel_id = int(channel_match.group(1))
+            target_channel = ctx.guild.get_channel(target_channel_id) or client.get_channel(target_channel_id)
+
+    if target_channel is None or not hasattr(target_channel, "fetch_message"):
+        await ctx.send("Could not resolve the channel for that message.")
+        return
+
+    try:
+        target_message = await target_channel.fetch_message(target_message_id)
+    except discord.NotFound:
+        await ctx.send("Message not found. Please check the ID/link and try again.")
+        return
+    except Exception as e:
+        await ctx.send(f"Failed to fetch message. Error: {str(e)}")
+        return
+
+    if client.user is not None and target_message.author.id != client.user.id:
+        await ctx.send("I can only edit embeds on messages sent by this bot.")
+        return
+
+    if not target_message.embeds:
+        await ctx.send("That message has no embeds to edit.")
+        return
+
+    working_embed = discord.Embed.from_dict(target_message.embeds[0].to_dict())
+    await ctx.send(
+        f"Loaded embed from message `{target_message.id}` in {target_channel.mention}.\n"
+        f"{format_embed_edit_preview(working_embed)}\n\n"
+        "Send an edit command now (`done` to save, `cancel` to stop)."
+    )
+
+    def check(message: discord.Message) -> bool:
+        return message.author.id == ctx.author.id and message.channel.id == ctx.channel.id
+
+    while True:
+        try:
+            reply = await client.wait_for("message", timeout=300, check=check)
+        except asyncio.TimeoutError:
+            await ctx.send("Edit session timed out. Run `!edit_embed` again if needed.")
+            return
+
+        content = reply.content.strip()
+        if not content:
+            continue
+
+        if content.lower() == "cancel":
+            await ctx.send("Edit session canceled.")
+            return
+
+        if content.lower() == "done":
+            try:
+                updated_embeds = list(target_message.embeds)
+                updated_embeds[0] = working_embed
+                await target_message.edit(embeds=updated_embeds)
+                await ctx.send("Embed updated successfully.")
+            except Exception as e:
+                await ctx.send(f"Failed to update embed. Error: {str(e)}")
+            return
+
+        command, _, value = content.partition(" ")
+        command = command.lower()
+        value = value.strip()
+
+        if command in {"title", "description", "color", "thumbnail", "image", "footer"} and not value:
+            await ctx.send(f"Please provide a value for `{command}`.")
+            continue
+
+        try:
+            if command == "title":
+                working_embed.title = None if value.lower() == "none" else value[:256]
+            elif command == "description":
+                working_embed.description = None if value.lower() == "none" else value[:4096]
+            elif command == "color":
+                if not re.match(r"^#?[0-9A-Fa-f]{6}$", value):
+                    await ctx.send("Invalid color format. Use `#RRGGBB`.")
+                    continue
+                working_embed.color = discord.Color(int(value.lstrip("#"), 16))
+            elif command == "thumbnail":
+                if value.lower() == "none":
+                    working_embed.set_thumbnail(url=None)
+                else:
+                    working_embed.set_thumbnail(url=value)
+            elif command == "image":
+                if value.lower() == "none":
+                    working_embed.set_image(url=None)
+                else:
+                    working_embed.set_image(url=value)
+            elif command == "footer":
+                if value.lower() == "none":
+                    working_embed.remove_footer()
+                else:
+                    working_embed.set_footer(text=value[:2048])
+            else:
+                await ctx.send(
+                    "Unknown command. Use one of: `title`, `description`, `color`, `thumbnail`, `image`, `footer`, `done`, `cancel`."
+                )
+                continue
+        except Exception as e:
+            await ctx.send(f"Failed to apply edit. Error: {str(e)}")
+            continue
+
+        await ctx.send(format_embed_edit_preview(working_embed))
+
+
 @client.command(name="send_message")
 async def send_custom_message(ctx, *, message_content: str = None):
     # Check permissions: administrator or a head role
@@ -2182,10 +2377,10 @@ async def send_custom_message(ctx, *, message_content: str = None):
             "<#hexcolor>\n"
             "[#channel or channel-id] (optional)\n"
             "[@Role1 @Role2] (optional)\n"
-            "[thumbnail-name] (optional: Default, Default-text, Bot, Event-Team, Media-Team) [IMPORTANT: leave an empty line if not needed]\n"
+            "[thumbnail-name] (optional: default, default-text, bot, event-team, media-team) [IMPORTANT: leave an empty line if not needed]\n"
             "<message content>`\n\n"
             "**Example:**\n"
-            "`!send_message Announcement\n#FF5733\n<#1234567890>\n@Role1 @Role2\nDefault\nThis is an important announcement!`",
+            "`!send_message Announcement\n#FF5733\n<#1234567890>\n@Role1 @Role2\ndefault\nThis is an important announcement!`",
         )
         return
     lines = message_content.split("\n")

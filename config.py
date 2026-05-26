@@ -502,6 +502,8 @@ TICKET_CHANNEL_ROLES_DEFAULT = [
     HEAD_MEDIA_ROLE_ID,
     DISCORD_MOD_ROLE_ID,
     JR_DISCORD_MOD_ROLE_ID,
+    EVENT_TEAM_ROLE_ID,
+    JR_EVENT_TEAM_ROLE_ID,
     ]
 # --------------------------------------------------------------------------------------------
 # endregion
@@ -531,7 +533,7 @@ DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT = [
 ]
 # --------------------------------------------------------------------------------------------
 # Max drives per month
-MAX_DRIVES_PER_MONTH = 4
+MAX_DRIVES_PER_MONTH = 8
 # --------------------------------------------------------------------------------------------
 # endregion
 # region Drive calender message
