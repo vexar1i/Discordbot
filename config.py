@@ -139,7 +139,6 @@ application_text = (
 "⚠⚠ Template ⚠⚠\n"
 "» Name\n"
 "» Age (optional)\n"
-"» Position\n"
 "» Additional Information (optional)"
 )
 # --------------------------------------------------------------------------------------------
