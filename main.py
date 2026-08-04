@@ -918,7 +918,7 @@ async def get_drive_request_slots_text(guild: discord.Guild, month: int | None =
         return 0
 
     description = message.embeds[0].description or ""
-    month_name = month_names[month]
+    month_name = month_names[month - 1]
 
     match = re.search(rf"(?im)^\s*{re.escape(month_name)}\s*:\s*(\d+)\s*/\s*\d+\s*drives?\s*$", description)
     if not match:
@@ -1284,7 +1284,7 @@ class DriveRequestCreateChanel():
             return
 
         month_name = month_names[month_number-1]
-        current_drives = await get_drive_request_slots_text(self.interaction.guild, month_number-1)
+        current_drives = await get_drive_request_slots_text(self.interaction.guild, month_number)
         slot_limit = globals().get("DRIVE_REQUEST_MAX_SLOTS") or globals().get("MAX_DRIVES_PER_MONTH") or 0
         if slot_limit and current_drives >= slot_limit:
             await self._send_ephemeral(f"Sorry, the slots for {month_name} drive requests are currently full. Please try again later.")
