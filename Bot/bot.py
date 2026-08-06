@@ -1,0 +1,204 @@
+# region Imports
+# import the discord library and commands extension
+import os
+import importlib
+import sys
+import asyncio
+import discord
+import re
+import types
+import time
+import random
+from pathlib import Path
+from datetime import timedelta
+from discord.ext import commands
+from discord import app_commands, utils
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import Bot.config as config
+from Bot.config import *
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Bot Token Loading
+# --------------------------------------------------------------------------------------------
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(PROJECT_ROOT / ".env")
+load_dotenv(BASE_DIR / ".env")
+
+TOKEN: str = os.getenv("DISCORD_BOT_TOKEN")
+if not TOKEN:
+    raise RuntimeError(
+        "DISCORD_BOT_TOKEN is not set. Create a .env file next to main.py with DISCORD_BOT_TOKEN=your_token "
+        "or export DISCORD_BOT_TOKEN in the environment."
+    )
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Config Reload Function
+# --------------------------------------------------------------------------------------------
+def reload_config():
+    """
+    Reload config.py and inject all its variables into the global namespace.
+    After calling this, you can use all variables without 'texts.' prefix.
+    """
+    global config
+    config = importlib.reload(config)
+    for name, value in vars(config).items():
+        if not name.startswith("__"):
+            globals()[name] = value
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Intents Setup
+# --------------------------------------------------------------------------------------------
+intents = discord.Intents.default()
+intents.message_content = True
+intents.members = True
+intents.guilds = True
+intents.reactions = True
+intents.bans = True
+intents.messages = True
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Bot Client Class
+# --------------------------------------------------------------------------------------------
+class Client(commands.Bot):
+    def __init__(self):
+        super().__init__(intents=intents, command_prefix='!')
+        self.synced = False
+        self.added = False
+
+    def set_temp_unbans_on_startup(self):
+        set_temp_unbans_on_startup()
+
+    async def on_ready(self):
+        await self.wait_until_ready()
+        global application_slots_refresh_task
+        global drive_request_calendar_refresh_task
+        await self.change_presence(status=discord.Status.idle, activity=discord.Game(name="Starting up... Please wait!"))
+        try:
+            if not self.synced:
+                try:
+                    synced = await self.tree.sync(guild=GUILD_ID)
+                    self.synced = True
+                    print(f'Synced {len(synced)} command(s) to the guild.')
+                except Exception as e:
+                    print(f'Error syncing commands: {e}')
+
+            if not self.added:
+                try:
+                    self.set_temp_unbans_on_startup()
+                    await refresh_application_dropdown()
+                    await refresh_drive_request_dropdown()
+                    self.add_view(RuleButton())
+                    self.add_view(ApplicationDropdown())
+                    self.add_view(TicketButton())
+                    self.add_view(CloseTicketButton())
+                    self.add_view(ConfirmCloseTicketButton())
+                    self.add_view(DenyApplicationButton())
+                    self.add_view(ApproveApplicationButton())
+                    self.add_view(DriveDropdown())
+                    self.add_view(DenyDriveRequestButton())
+                    self.add_view(ApproveDriveRequestButton())
+                    self.add_view(CloseDriveRequestButton())
+                    self.add_view(UnbanButton())
+                    for message_index, role_entries in enumerate(self_role_number_layout):
+                        style = get_self_role_button_style(message_index)
+                        self.add_view(SelfRoleView(role_entries, message_index=message_index, button_style=style))
+                    self.added = True
+                    print('Commands added to the bot.')
+                except Exception as e:
+                    print(f'Error adding commands: {e}')
+
+            if application_slots_refresh_task is None or application_slots_refresh_task.done():
+                application_slots_refresh_task = asyncio.create_task(application_slots_refresh_loop())
+                print('Application slots refresh loop started.')
+            if drive_request_calendar_refresh_task is None or drive_request_calendar_refresh_task.done():
+                drive_request_calendar_refresh_task = asyncio.create_task(drive_request_calendar_and_selection_refresh_loop())
+                print('Drive request calendar refresh loop started.')
+
+            channel = self.get_channel(startup_log_channel_id)
+            if channel:
+                embed = discord.Embed(
+                    title="Bot Started",
+                    description=f"The bot has started and is ready to use. Logged in as {self.user}.",
+                    color=discord.Color.green()
+                )
+                embed.set_thumbnail(url=f"{thumbnail}")
+                embed.set_footer(text=f"Bot started at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} MET Thanks to Cutie Ashien")
+                await channel.send(embed=embed)
+            else:
+                print("Bot log channel not found. Cannot send startup message.")
+
+            await self.change_presence(status=discord.Status.online, activity=discord.Game(name="Ets2 and ATS"))
+            print(f'Bot is ready. Logged in as {self.user}.')
+        except Exception as e:
+            print(f'Error in on_ready: {e}')
+
+
+client = Client()
+application_slots_refresh_task = None
+drive_request_calendar_refresh_task = None
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
+# region Restarting the bot
+# --------------------------------------------------------------------------------------------
+async def restart_bot():
+    """Restarts the bot by terminating the current process."""
+    print("Restarting bot...")
+    await client.close()
+    os.execv(sys.executable, ['python'] + sys.argv)
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+
+
+def _load_feature(relative_path: str) -> None:
+    feature_path = BASE_DIR / relative_path
+    source = feature_path.read_text(encoding="utf-8")
+    code = compile(source, str(feature_path), "exec")
+    exec(code, globals(), globals())
+
+
+# Load migrated feature logic in dependency order.
+_LOAD_ORDER = [
+    "verify/verify.py",
+    "Application/application.py",
+    "Driverequest/Calender/calendar.py",
+    "Driverequest/Requste/request.py",
+    "tickets/tickets.py",
+    "selfrole/selfrole.py",
+    "comands/moderation/timeout/timeout_removetimeout.py",
+    "comands/moderation/warn/warn_removewarn.py",
+    "comands/moderation/kick/kick.py",
+    "comands/moderation/ban/ban_unban_tempban.py",
+    "comands/moderation/purge/purge.py",
+    "comands/Admin/reloads/reloads.py",
+    "comands/Admin/restart/restart.py",
+    "comands/custom_message/custom_message.py",
+    "events/joinmessage/joinmessage.py",
+    "logs/logs.py",
+    "comands/potm/potm.py",
+    "logs/reset_thumbnails.py",
+]
+
+for _feature in _LOAD_ORDER:
+    _load_feature(_feature)
+
+
+def run() -> None:
+    client.run(TOKEN)
+
+run()

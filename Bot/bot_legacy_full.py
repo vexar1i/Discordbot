@@ -3007,4 +3007,5 @@ async def reset_thumbnails(interaction: discord.Interaction, channel: discord.Te
 # endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-client.run(TOKEN)
+def run() -> None:
+    client.run(TOKEN)
