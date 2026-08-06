@@ -1182,28 +1182,32 @@ class ApproveDriveRequestButton(discord.ui.View):
             if guild is None:
                 await interaction.response.send_message("This action can only be used in a server.", ephemeral=True)
                 return
+
+            # Acknowledge quickly to avoid component interaction timeout while processing.
+            await interaction.response.defer(ephemeral=True)
+
             month_name = channel.name.split("-")[2]
             month_number = time.strptime(month_name, "%B").tm_mon
             drive_request_channel = guild.get_channel(drive_request_channel_id) or client.get_channel(drive_request_channel_id)
             if drive_request_channel is None or not hasattr(drive_request_channel, "history"):
-                await interaction.response.send_message("Drive request channel not found. Please contact an administrator.", ephemeral=True)
+                await interaction.followup.send("Drive request channel not found. Please contact an administrator.", ephemeral=True)
                 return
 
             calendar_title = globals().get("drive_request_calender_title") or globals().get("drive_calender_title")
             if not calendar_title:
-                await interaction.response.send_message("Calendar title not found in config. Please contact an administrator.", ephemeral=True)
+                await interaction.followup.send("Calendar title not found in config. Please contact an administrator.", ephemeral=True)
                 return
 
             message = await find_message_by_embed_title(drive_request_channel, calendar_title)
             if message is None or not message.embeds:
-                await interaction.response.send_message("Calendar message not found. Please contact an administrator.", ephemeral=True)
+                await interaction.followup.send("Calendar message not found. Please contact an administrator.", ephemeral=True)
                 return
 
             description = message.embeds[0].description or ""
             updated_description = update_drive_request_calendar(description, month_number)
 
             if description == updated_description:
-                await interaction.response.send_message("Sorry, the slots for this month drive requests are currently full. Prefer to deny it", ephemeral=True)
+                await interaction.followup.send("Sorry, the slots for this month drive requests are currently full. Prefer to deny it", ephemeral=True)
                 return
             
             # searching for the drive request message in the channel and if found sending it in event chanel and if not spiting out an error that the need to send the drive request message via !send_request_message command
@@ -1215,13 +1219,13 @@ class ApproveDriveRequestButton(discord.ui.View):
                     break
 
             if drive_request_message is None:
-                await interaction.response.send_message("Drive request message not found in the channel. Please make sure to send the drive request message using the `!send_request_message` command.")
+                await interaction.followup.send("Drive request message not found in the channel. Please make sure to send the drive request message using the `!send_request_message` command.", ephemeral=True)
                 return
             else:
                 event_notifications_role = guild.get_role(event_notifications_role_id)
                 event_channel = guild.get_channel(event_channel_id)
                 if event_channel is None:
-                    await interaction.response.send_message("Event channel not found. Please check the event channel ID in the config.")
+                    await interaction.followup.send("Event channel not found. Please check the event channel ID in the config.", ephemeral=True)
                     return
                 sent_message = await event_channel.send(content=event_notifications_role.mention if event_notifications_role else "@Event Notifications", embed=drive_request_message.embeds[0])
                 await sent_message.add_reaction("📢")
@@ -1235,7 +1239,8 @@ class ApproveDriveRequestButton(discord.ui.View):
             combined_view = discord.ui.View()
             for item in CloseDriveRequestButton().children:
                 combined_view.add_item(item)
-            await interaction.response.send_message(embed=embed, view=combined_view)
+            await channel.send(embed=embed, view=combined_view)
+            await interaction.followup.send("Drive request approved and posted in this request channel.", ephemeral=True)
             updated_embed = discord.Embed(
                 title=message.embeds[0].title,
                 description=updated_description,
@@ -1472,15 +1477,28 @@ async def edit_drive_count(interaction: discord.Interaction, month: str, count: 
 
     description = message.embeds[0].description or ""
 
-    updated_description = re.sub(
-        rf"(?im)^\s*({re.escape(month)})\s*:\s*\d+\s*/\s*(\d+)\s*drives?\s*$",
-        lambda m: f"{m.group(1)}: {count}/{m.group(2)} drives",
-        description
+    month_pattern = re.compile(
+        rf"(?im)^\s*({re.escape(month)})\s*:\s*(\d+)\s*/\s*(\d+)\s*drives?\s*$"
     )
-
-    if updated_description == description:
+    month_match = month_pattern.search(description)
+    if not month_match:
         await interaction.followup.send(f"Could not find **{month}** in the calendar.", ephemeral=True)
         return
+
+    current_count = int(month_match.group(2))
+    month_limit = month_match.group(3)
+    if current_count == count:
+        await interaction.followup.send(
+            f"**{month}** is already set to **{count}/{month_limit}** drives.",
+            ephemeral=True,
+        )
+        return
+
+    updated_description = month_pattern.sub(
+        lambda m: f"{m.group(1)}: {count}/{m.group(3)} drives",
+        description,
+        count=1,
+    )
 
     embed = discord.Embed(
         title=calendar_title,
