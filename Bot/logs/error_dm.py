@@ -76,3 +76,17 @@ async def on_app_command_error(interaction: discord.Interaction, error):
         await interaction.response.send_message("An unexpected error occurred. The error was reported.", ephemeral=True)
     except Exception:
         pass
+
+
+@client.tree.command(name="test_error_log", description="Send a test DM to the configured error-log recipient.", guild=GUILD_ID)
+@app_commands.checks.has_permissions(administrator=True)
+async def test_error_log(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
+    try:
+        await dm_error_report(
+            RuntimeError("This is a test error log DM from /test_error_log"),
+            "manual: /test_error_log",
+        )
+        await interaction.followup.send("Test error-log DM sent successfully.", ephemeral=True)
+    except Exception as e:
+        await interaction.followup.send(f"Failed to send test error-log DM: {e}", ephemeral=True)
