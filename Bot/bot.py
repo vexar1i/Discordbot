@@ -53,6 +53,53 @@ def reload_config():
     for name, value in vars(config).items():
         if not name.startswith("__"):
             globals()[name] = value
+
+
+async def get_or_create_overflow_category(
+    guild: discord.Guild,
+    category_group_id: int | None,
+    fallback_base_name: str,
+    reason: str,
+) -> discord.CategoryChannel | None:
+    """Return a category that has room for the next active channel, creating a new overflow category if needed."""
+    configured_category = discord.utils.get(guild.categories, id=category_group_id) if category_group_id is not None else None
+    base_name = configured_category.name if configured_category is not None else fallback_base_name
+
+    matching_categories: list[tuple[int, discord.CategoryChannel]] = []
+    for category in guild.categories:
+        if category.name == base_name:
+            matching_categories.append((1, category))
+        elif category.name.startswith(f"{base_name} "):
+            suffix = category.name[len(f"{base_name} "):].strip()
+            if suffix.isdigit():
+                matching_categories.append((int(suffix), category))
+
+    matching_categories.sort(key=lambda item: item[0])
+
+    if configured_category is not None and len(configured_category.channels) < 50:
+        return configured_category
+
+    for _, category in matching_categories:
+        if len(category.channels) < 50:
+            return category
+
+    template_category = configured_category if configured_category is not None else (matching_categories[-1][1] if matching_categories else None)
+    newest_matching_category = matching_categories[-1][1] if matching_categories else template_category
+    next_index = max((index for index, _ in matching_categories), default=1) + 1
+    new_category_name = base_name if next_index == 1 else f"{base_name} {next_index}"
+
+    create_kwargs = {
+        "name": new_category_name,
+        "reason": reason,
+    }
+    if newest_matching_category is not None:
+        create_kwargs["overwrites"] = newest_matching_category.overwrites
+        create_kwargs["position"] = newest_matching_category.position + 1
+    elif template_category is not None:
+        create_kwargs["overwrites"] = template_category.overwrites
+        create_kwargs["position"] = template_category.position + 1
+
+    return await guild.create_category(**create_kwargs)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -175,6 +222,7 @@ def _load_feature(relative_path: str) -> None:
 # Load migrated feature logic in dependency order.
 _LOAD_ORDER = [
     "verify/verify.py",
+    "comands/ping/ping.py",
     "Application/application.py",
     "Driverequest/Calender/calendar.py",
     "Driverequest/Requste/request.py",
@@ -189,9 +237,11 @@ _LOAD_ORDER = [
     "comands/Admin/restart/restart.py",
     "comands/custom_message/custom_message.py",
     "events/joinmessage/joinmessage.py",
+    "logs/error_dm.py",
     "logs/logs.py",
     "comands/potm/potm.py",
     "logs/reset_thumbnails.py",
+    "comands/tempcommands/update_current_closed_channels.py",
 ]
 
 for _feature in _LOAD_ORDER:

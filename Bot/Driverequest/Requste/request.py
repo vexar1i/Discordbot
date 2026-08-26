@@ -71,22 +71,22 @@ class CloseDriveRequestButton(discord.ui.View):
                     else f"{closed_drive_category_base_name} {next_index}"
                 )
 
-                template_category = None
                 configured_category = (
                     discord.utils.get(guild.categories, id=closed_drive_requests_group_id)
                     if closed_drive_requests_group_id is not None
                     else None
                 )
-                if configured_category is not None:
-                    template_category = configured_category
-                elif matching_closed_categories:
-                    template_category = matching_closed_categories[-1][1]
+                newest_matching_category = matching_closed_categories[-1][1] if matching_closed_categories else configured_category
+                template_category = configured_category if configured_category is not None else newest_matching_category
 
                 create_kwargs = {
                     "name": new_category_name,
                     "reason": "Auto-create next closed drive request category because existing ones are full",
                 }
-                if template_category is not None:
+                if newest_matching_category is not None:
+                    create_kwargs["overwrites"] = newest_matching_category.overwrites
+                    create_kwargs["position"] = newest_matching_category.position + 1
+                elif template_category is not None:
                     create_kwargs["overwrites"] = template_category.overwrites
                     create_kwargs["position"] = template_category.position + 1
 
@@ -100,6 +100,23 @@ class CloseDriveRequestButton(discord.ui.View):
                 overwrites[target].view_channel = False
                 overwrites[target].read_messages = False
                 overwrites[target].send_messages = False
+
+            drive_request_visible_role_ids = [
+                HEAD_EVENT_TEAM_ROLE_ID,
+                EVENT_TEAM_ROLE_ID,
+                JR_EVENT_TEAM_ROLE_ID,
+            ]
+            for role_id in dict.fromkeys(drive_request_visible_role_ids):
+                if role_id is None:
+                    continue
+                role = guild.get_role(role_id)
+                if role is not None:
+                    overwrites[role] = discord.PermissionOverwrite(
+                        view_channel=True,
+                        read_messages=True,
+                        send_messages=False,
+                        read_message_history=True,
+                    )
 
             # Keep bot access so it can still moderate/log/manage the closed channel.
             overwrites[me] = discord.PermissionOverwrite(
@@ -360,11 +377,21 @@ class DriveRequestCreateChanel():
                     read_message_history=True,
                 )
 
+        category = await get_or_create_overflow_category(
+            self.interaction.guild,
+            drive_request_group_id,
+            "Drive Requests",
+            "Auto-create next drive request category because existing ones are full",
+        )
+        if category is None:
+            await self._send_ephemeral("I couldn't create a drive request category because the server category config is invalid.")
+            return
+
         channel = await self.interaction.guild.create_text_channel(
             name=channel_name,
             overwrites=overwrites,
             reason=f"New drive request channel for {self.month} created by {self.interaction.user.name}",
-            category=discord.utils.get(self.interaction.guild.categories, id=drive_request_group_id)
+            category=category
         )
         embed = discord.Embed(
             title=f"{month_name} Drive Request",

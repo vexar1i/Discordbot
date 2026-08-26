@@ -203,7 +203,21 @@ async def close_application(interaction: discord.Interaction):
     channel = interaction.channel # get current channel
     if channel.name.startswith("application-"):
         if interaction.user.guild_permissions.administrator or any(role.id in APPLICATION_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None) or any(role.id in APPLICATION_CHANNEL_ROLES_HEAD for role in interaction.user.roles if role.id is not None):
-            await channel.edit(name=f"closed-{channel.name}", reason="Application closed", category=discord.utils.get(interaction.guild.categories, id=closed_applications_group_id))
+            target_category = await get_or_create_overflow_category(
+                interaction.guild,
+                closed_applications_group_id,
+                "Closed Applications",
+                "Auto-create next closed application category because existing ones are full",
+            )
+            if target_category is None:
+                target_category = channel.category
+            for role_id in dict.fromkeys(HEAD_ROLES_PLUSS_IDS):
+                if role_id is None:
+                    continue
+                role = interaction.guild.get_role(role_id)
+                if role:
+                    await channel.set_permissions(role, view_channel=True, read_messages=True, send_messages=False, read_message_history=True)
+            await channel.edit(name=f"closed-{channel.name}", reason="Application closed", category=target_category)
             await channel.set_permissions(interaction.guild.default_role, view_channel=False, read_messages=False)
             applicant = None
             for target, overwrite in interaction.channel.overwrites.items():
@@ -352,11 +366,21 @@ class AplicationCreateChanel():
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+        category = await get_or_create_overflow_category(
+            self.interaction.guild,
+            application_group_id,
+            "Applications",
+            "Auto-create next application category because existing ones are full",
+        )
+        if category is None:
+            await self._send_ephemeral("I couldn't create an application category because the server category config is invalid.")
+            return
+
         channel = await self.interaction.guild.create_text_channel(
             name=channel_name,
             overwrites=overwrites,
             reason=f"New application channel for {self.application_name} created by {self.interaction.user.name}",
-            category=discord.utils.get(self.interaction.guild.categories, id=application_group_id)
+            category=category
         )
         embed = discord.Embed(
             title=f"{self.application_name} Application", 

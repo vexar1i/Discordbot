@@ -37,11 +37,21 @@ class TicketButton(discord.ui.View):
             if role:
                 overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
 
+        category = await get_or_create_overflow_category(
+            interaction.guild,
+            ticket_group_id,
+            "Tickets",
+            "Auto-create next ticket category because existing ones are full",
+        )
+        if category is None:
+            await interaction.response.send_message("I couldn't create a ticket category because the server category config is invalid.", ephemeral=True)
+            return
+
         channel = await interaction.guild.create_text_channel(
             name=channel_name,
             overwrites=overwrites,
             reason=f"New ticket channel for {interaction.user.name}",
-            category=discord.utils.get(interaction.guild.categories, id=ticket_group_id)
+            category=category
         )
         embed = discord.Embed(
             title="Ticket", 
@@ -81,15 +91,39 @@ class ConfirmCloseTicketButton(discord.ui.View):
     async def confirm_close_ticket_button_callback(self, interaction, button):
         # Respond to the interaction first
         await interaction.response.send_message("Ticket closed.")
-        overwrites={
-                interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False)
-            }
+        overwrites = {
+            interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False)
+        }
+        ticket_visible_role_ids = [
+            *HEAD_ROLES_PLUSS_IDS,
+            DISCORD_MOD_ROLE_ID,
+            JR_DISCORD_MOD_ROLE_ID,
+        ]
+        for role_id in dict.fromkeys(ticket_visible_role_ids):
+            if role_id is None:
+                continue
+            role = interaction.guild.get_role(role_id)
+            if role:
+                overwrites[role] = discord.PermissionOverwrite(
+                    view_channel=True,
+                    read_messages=True,
+                    send_messages=False,
+                    read_message_history=True,
+                )
+        target_category = await get_or_create_overflow_category(
+            interaction.guild,
+            closed_tickets_group_id,
+            "Closed Tickets",
+            "Auto-create next closed ticket category because existing ones are full",
+        )
+        if target_category is None:
+            target_category = interaction.channel.category
         await interaction.channel.edit(
             name=f"closed-{interaction.channel.name}",
             reason="Ticket closed",
             overwrites=overwrites,
-            category=discord.utils.get(interaction.guild.categories, id=closed_tickets_group_id)
-            )
+            category=target_category,
+        )
         
         # Delete the confirmation message safely
         try:
