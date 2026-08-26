@@ -15,8 +15,8 @@ from discord.ext import commands
 from discord import app_commands, utils
 from dotenv import load_dotenv
 
-import config
-from config import *
+import Bot.config as config
+from Bot.config import *
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

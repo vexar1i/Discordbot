@@ -514,7 +514,7 @@ async def setup_drive_request(interaction: discord.Interaction):
     app_commands.Choice(name="December", value="December"),
 ])
 async def edit_drive_count(interaction: discord.Interaction, month: str, count: int):
-    if not interaction.user.guild_permissions.administrator or not any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None):
+    if not (interaction.user.guild_permissions.administrator or any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None)):
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
 
