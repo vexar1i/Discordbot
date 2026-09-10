@@ -195,8 +195,8 @@ DRIVE_MOD_ROLE_ID = 1486771381168242818
 JR_DRIVE_MOD_ROLE_ID = 1486771381940256868
 TRACKERS_MANAGER_ROLE_ID = 1445561875843645440
 JR_TRACKERS_MANAGER_ROLE_ID = 1488170414927777863
-RECRUTER_ROLE_ID = 1486773065412120589
-JR_RECRUTER_ROLE_ID = 1486773074153181274
+RECRUITER_ROLE_ID = 1486773065412120589
+JR_RECRUITER_ROLE_ID = 1486773074153181274
 WEBSITE_ROLE_ID = 1486771386369441903
 JR_WEBSITE_ROLE_ID = 1486771383559262218
 MEDIA_ROLE_ID = 1486772294561960028
@@ -321,8 +321,8 @@ ROLE_HIERARCHY = [
     JR_DRIVE_MOD_ROLE_ID,
     TRACKERS_MANAGER_ROLE_ID,
     JR_TRACKERS_MANAGER_ROLE_ID,
-    RECRUTER_ROLE_ID,
-    JR_RECRUTER_ROLE_ID,
+    RECRUITER_ROLE_ID,
+    JR_RECRUITER_ROLE_ID,
     WEBSITE_ROLE_ID,
     JR_WEBSITE_ROLE_ID,
     MEDIA_ROLE_ID,
@@ -342,6 +342,69 @@ HEAD_ROLES_PLUSS_IDS = [
     HEAD_WEBSITE_ROLE_ID,
     HEAD_MEDIA_ROLE_ID
 ]
+# --------------------------------------------------------------------------------------------
+# region Discrod Mods
+DISCORD_MODS = [
+    HEAD_DISCORD_MOD_ROLE_ID,
+    DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Event Team
+EVENT_TEAM = [
+    HEAD_EVENT_TEAM_ROLE_ID,
+    EVENT_TEAM_ROLE_ID,
+    JR_EVENT_TEAM_ROLE_ID
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Drive Mod
+DRIVE_MOD = [
+    HEAD_DRIVE_MOD_ROLE_ID,
+    DRIVE_MOD_ROLE_ID,
+    JR_DRIVE_MOD_ROLE_ID
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Trackers Manager
+TRACKERS_MANAGER = [
+    HEAD_TRACKERS_MANAGER_ROLE_ID,
+    TRACKERS_MANAGER_ROLE_ID,
+    JR_TRACKERS_MANAGER_ROLE_ID
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Recruiter Team
+RECRUITER = [
+    HEAD_RECRUITER_ROLE_ID,
+    RECRUITER_ROLE_ID,
+    JR_RECRUITER_ROLE_ID
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Website Team
+WEBSITE_TEAM = [
+    HEAD_WEBSITE_ROLE_ID,
+    WEBSITE_ROLE_ID,
+    JR_WEBSITE_ROLE_ID
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Media Team
+MEDIA_TEAM = [
+    HEAD_MEDIA_ROLE_ID,
+    MEDIA_ROLE_ID,
+    JR_MEDIA_ROLE_ID
+]
+# --------------------------------------------------------------------------------------------
+# endregion
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -368,8 +431,8 @@ ROLE_MAX_SLOTS = [
     JR_DRIVE_MOD_MAX_SLOTS := 8,
     TRACKERS_MANAGER_MAX_SLOTS := 1,
     JR_TRACKERS_MANAGER_MAX_SLOTS := 2,
-    RECRUTER_MAX_SLOTS := 3,
-    JR_RECRUTER_MAX_SLOTS := 1,
+    RECRUITER_MAX_SLOTS := 3,
+    JR_RECRUITER_MAX_SLOTS := 1,
     WEBSITE_MAX_SLOTS := 2,
     JR_WEBSITE_MAX_SLOTS := 2,
     MEDIA_MAX_SLOTS := 2,
@@ -409,8 +472,8 @@ application_slots_text = (
     f"    Normal: {curent_trackers_manager}/{TRACKERS_MANAGER_MAX_SLOTS}\n"
     f"    Junior: {curent_jr_trackers_manager}/{JR_TRACKERS_MANAGER_MAX_SLOTS}\n\n"
     f"Recruiter Team:\n"
-    f"    Normal: {curent_recruiters}/{RECRUTER_MAX_SLOTS}\n"
-    f"    Junior: {curent_jr_recruiters}/{JR_RECRUTER_MAX_SLOTS}\n\n"
+    f"    Normal: {curent_recruiters}/{RECRUITER_MAX_SLOTS}\n"
+    f"    Junior: {curent_jr_recruiters}/{JR_RECRUITER_MAX_SLOTS}\n\n"
     f"Website Team:\n"
     f"    Normal: {curent_website_team}/{WEBSITE_MAX_SLOTS}\n"
     f"    Junior: {curent_jr_website_team}/{JR_WEBSITE_MAX_SLOTS}\n\n"
@@ -453,8 +516,8 @@ APPLICATION_CHANNEL_ROLES_SLOTS = [
     JR_DRIVE_MOD_ROLE_ID,
     TRACKERS_MANAGER_ROLE_ID,
     JR_TRACKERS_MANAGER_ROLE_ID,
-    RECRUTER_ROLE_ID,
-    JR_RECRUTER_ROLE_ID,
+    RECRUITER_ROLE_ID,
+    JR_RECRUITER_ROLE_ID,
     WEBSITE_ROLE_ID,
     JR_WEBSITE_ROLE_ID,
     MEDIA_ROLE_ID,
@@ -473,8 +536,8 @@ APPLICATION_CHANNEL_ROLES_SLOTS = [
     jr_drive_mod := 0,
     trackers_manager := 0,
     jr_trackers_manager := 0,
-    recruter := 0,
-    jr_recruter := 0,
+    recruiter := 0,
+    jr_recruiter := 0,
     website := 0,
     jr_website := 0,
     media := 0,
@@ -721,9 +784,10 @@ MESSAGE_PURGE_ROLES_TO_IGNORE_WHEN_PURGING = [
 # region channel IDs
 welcome_channel_id = 1486797070055641319
 application_channel_id = 1234503366172872777
-drive_request_channel_id = 1486801196080566402
+drive_request_channel_id = 1486801196080566402 # will be in importand.json once the calender is created
 event_channel_id = 1466787857351049401
-pic_of_the_month_channel_id = 1234503366172872782
+fom_event_channel_id = 1547551560962408448 # will be changed in importand via /set_fom_event channel
+pic_of_the_month_channel_id = 1234503366172872782 # will be changed in importand via /set_potm channel
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -776,7 +840,7 @@ applications_notifications_role_id = 1499870666348826714
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Random other config variables
-max_pic_of_the_month = 15
+max_pic_of_the_month = 15 # changable via /set_max_potm command (changes in important.json)
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
