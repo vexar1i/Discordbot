@@ -788,6 +788,7 @@ drive_request_channel_id = 1486801196080566402 # will be in importand.json once 
 event_channel_id = 1466787857351049401
 fom_event_channel_id = 1547551560962408448 # will be changed in importand via /set_fom_event channel
 pic_of_the_month_channel_id = 1234503366172872782 # will be changed in importand via /set_potm channel
+staff_tracking_forum_id = 1488256031673810964
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

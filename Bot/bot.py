@@ -211,7 +211,6 @@ async def restart_bot():
 # endregion
 # --------------------------------------------------------------------------------------------
 
-
 def _load_feature(relative_path: str) -> None:
     feature_path = BASE_DIR / relative_path
     source = feature_path.read_text(encoding="utf-8")
@@ -241,7 +240,7 @@ _LOAD_ORDER = [
     "logs/logs.py",
     "comands/potm/potm.py",
     "logs/reset_thumbnails.py",
-    "comands/tempcommands/update_current_closed_channels.py",
+    "Staff/forum_handeling.py",
 ]
 
 for _feature in _LOAD_ORDER:
