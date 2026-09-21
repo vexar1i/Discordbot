@@ -1,8 +1,11 @@
+from xmlrpc import client
+
 import discord
+from discord import datetime, team
+from discord import client
 
 import Bot.config as config
-from Bot.config import staff_tracking_forum_id
-
+from Bot.config import *
 
 # region Forum Handling
 # --------------------------------------------------------------------------------------------
@@ -152,9 +155,113 @@ def remove_tag(user_str, tag):
         print(f"Removing tag '{tag}' from user '{user_str}'.")
     except Exception as e:
         print(f"Error removing tag '{tag}' from user '{user_str}': {e}")
+
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# region send recruit
+
+def send_recruit(interaction_user, user_str, team_jr):
+    try:
+        user_str = change_user_str(user_str)
+        guild = client.get_guild(GUILD_ID.id if hasattr(GUILD_ID, "id") else GUILD_ID)
+        if guild is None:
+            print("Guild not cached yet; cannot send recruit message.")
+            return
+
+        forum_channel = guild.get_channel(staff_tracking_forum_id)
+        if forum_channel is None:
+            print(f"Forum channel {staff_tracking_forum_id} not found in guild {guild.id}.")
+            return
+
+        if not team_jr:
+            print("No team specified for recruitment.")
+            return  
+
+        post = await get_post(user_str, "recruit")
+        embed = discord.Embed(
+            title=f"**Recruitment**\n",
+            description=f"Recruited by: {interaction_user}\n"
+                        f"Recruited to team: {team_jr}\n"
+                        f"Date: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+            color=discord.Color.green()
+        )
+        await post.send(embed=embed)
+        
+        print(f"Sending recruit message to user '{user_str}'")
+    except Exception as e:
+        print(f"Error sending recruit message to user '{user_str}': {e}")
+
+# --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
-# region 
+# region send promotion
+
+def send_promotion(interaction_user, user_str, user_roles, promote_team):
+    try:
+        user_str = change_user_str(user_str)
+        guild = client.get_guild(GUILD_ID.id if hasattr(GUILD_ID, "id") else GUILD_ID)
+        if guild is None:
+            print("Guild not cached yet; cannot send promotion message.")
+            return
+
+        forum_channel = guild.get_channel(staff_tracking_forum_id)
+        if forum_channel is None:
+            print(f"Forum channel {staff_tracking_forum_id} not found in guild {guild.id}.")
+            return
+
+        if not promote_team:
+            print("No team specified for promotion.")
+            return  
+
+        promote_team_id = promote_team.id
+        if promote_team_id is None:
+            print(f"Role '{promote_team}' not found in guild {guild.id}.")
+            return
+
+        if promote_team_id == JR_MEDIA_ROLE_ID:
+            if JR_MEDIA_ROLE_ID not in [role.id for role in user_roles]:
+                print(f"User '{user_str}' does not have the junior media role in guild {guild.id}.")
+                return
+            promote_team_id = MEDIA_ROLE_ID
+        elif promote_team_id == JR_WEBSITE_ROLE_ID:
+            if JR_WEBSITE_ROLE_ID not in [role.id for role in user_roles]:
+                print(f"User '{user_str}' does not have the junior website role in guild {guild.id}.")
+                return
+            promote_team_id = WEBSITE_ROLE_ID
+        elif promote_team_id == JR_RECRUITER_ROLE_ID:
+            if JR_RECRUITER_ROLE_ID not in [role.id for role in user_roles]:
+                print(f"User '{user_str}' does not have the junior recruiter role in guild {guild.id}.")
+                return
+            promote_team_id = RECRUITER_ROLE_ID
+        elif promote_team_id == JR_TRACKERS_MANAGER_ROLE_ID:
+            if JR_TRACKERS_MANAGER_ROLE_ID not in [role.id for role in user_roles]:
+                print(f"User '{user_str}' does not have the junior trackers manager role in guild {guild.id}.")
+                return
+            promote_team_id = TRACKERS_MANAGER_ROLE_ID
+        elif promote_team_id == JR_DRIVE_MOD_ROLE_ID:
+            if JR_DRIVE_MOD_ROLE_ID not in [role.id for role in user_roles]:
+                print(f"User '{user_str}' does not have the junior drive mod role in guild {guild.id}.")
+                return
+            promote_team_id = DRIVE_MOD_ROLE_ID
+        elif promote_team_id == JR_EVENT_TEAM_ROLE_ID:
+            if JR_EVENT_TEAM_ROLE_ID not in [role.id for role in user_roles]:
+                print(f"User '{user_str}' does not have the junior event team role in guild {guild.id}.")
+                return
+            promote_team_id = EVENT_TEAM_ROLE_ID
+        elif promote_team_id == JR_DISCORD_MOD_ROLE_ID:
+            if JR_DISCORD_MOD_ROLE_ID not in [role.id for role in user_roles]:
+                print(f"User '{user_str}' does not have the junior discord mod role in guild {guild.id}.")
+                return
+            promote_team_id = DISCORD_MOD_ROLE_ID
+        else:
+            print(f"User '{user_str}' does not have a recognized junior role in guild {guild.id}.")
+            return
+
+        
+        print(f"Sending promotion message to user '{user_str}'")
+    except Exception as e:
+        print(f"Error sending promotion message to user '{user_str}': {e}")
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
