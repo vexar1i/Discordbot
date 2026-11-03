@@ -1,267 +1,311 @@
-from xmlrpc import client
+import re
 
 import discord
-from discord import datetime, team
-from discord import client
-
-import Bot.config as config
-from Bot.config import *
-
-# region Forum Handling
-# --------------------------------------------------------------------------------------------
-# region change user str
-
-def change_user_str(user_str):
-    import re
-    user_str_slug = re.sub(r"[^a-z0-9-]", "", user_str.lower().replace(" ", "-"))
-    return user_str_slug
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Creat Post
-async def create_post(user_str):
-    try:
-        forum_channel = client.get_channel(staff_tracking_forum_id)
-        if forum_channel is None:
-            print(f"Forum channel {staff_tracking_forum_id} not found.")
-            return None
+from discord import app_commands
 
 
-        await forum_channel.create_thread(name=user_str, applied_tags="Current", archived=False, reason="Initial post creation")
+async def _resolve_forum(
+    interaction: discord.Interaction,
+    server_id: int | None,
+    forum_id: int | None,
+) -> discord.ForumChannel:
+    target_server_id = server_id if server_id is not None else interaction.guild_id
+    target_forum_id = forum_id if forum_id is not None else staff_tracking_forum_id
 
-    except Exception as e:
-        print(f"Error creating thread: {e}")
-        return None
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region get post
-async def get_post(user_str, type):
-    """
-    Cheks if posts exists and if not creates a new if its an recruit
-    If non recrut and does not exist = error and returns None.
-    """
-    try:
-        forum_channel = client.get_channel(staff_tracking_forum_id)
-        if forum_channel is None:
-            print(f"Forum channel {staff_tracking_forum_id} not found.")
-            return None
+    if target_server_id is None:
+        raise ValueError("Provide a server ID when using this command outside a server.")
 
-        threads = forum_channel.threads
-        for thread in threads:
-            if thread.name == user_str:
-                return thread
-        if type == "recruit":
-            return await create_post(user_str)
-        else:
-            print(f"Error: Thread for {user_str} does not exist and type is not recruit.")
-            return None
-    except Exception as e:
-        print(f"Error fetching threads: {e}")
-        return None
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Manuel Create Post
-
-async def manuel_create_post(user_str):
-    return await create_post(user_str)
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Command for mauel creat post
-
-@client.tree.command(name="creat_staff_member_maual", description="Creat a staff member manualy", guild=GUILD_ID)
-async def creat_staff_member_maual_command(interaction: discord.Interaction, user_str: str):
-    try:
-        if interaction.user.guild_permissions.administrator:
-            await interaction.response.send_message("Creating", ephemeral=True)
-            user_str = change_user_str(user_str)
-            await manuel_create_post(user_str)
-        else:
-            await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-            return
-    except Exception as e:
-        await interaction.response.send_message(f"Error: {e}", ephemeral=True)
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Tag editing
-
-def list_forum_tags():
-    guild = client.get_guild(GUILD_ID.id if hasattr(GUILD_ID, "id") else GUILD_ID)
-    if guild is None:
-        print("Guild not cached yet; cannot list forum tags.")
-        return []
-
-    forum_channel = guild.get_channel(staff_tracking_forum_id)
-    if forum_channel is None:
-        print(f"Forum channel {staff_tracking_forum_id} not found in guild {guild.id}.")
-        return []
-
-    return [tag.name for tag in forum_channel.available_tags]
-# --------------------------------------------------------------------------------------------
-# region add Tag
-
-async def add_tag(user_str, tag):
-    try:
-        user_str = change_user_str(user_str)
-        guild = client.get_guild(GUILD_ID.id if hasattr(GUILD_ID, "id") else GUILD_ID)
-        if guild is None:
-            print("Guild not cached yet; cannot add forum tag.")
-            return
-
-        forum_channel = guild.get_channel(staff_tracking_forum_id)
-        if forum_channel is None:
-            print(f"Forum channel {staff_tracking_forum_id} not found in guild {guild.id}.")
-            return
-
-        if tag not in [t.name for t in forum_channel.available_tags]:
-            print(f"Tag '{tag}' not found in forum channel {forum_channel.id}.")
-            return
-
-        post = await get_post(user_str, "tag edit")
-        await post.add_tags(tag)
-        
-        print(f"Adding tag '{tag}' to user '{user_str}'.")
-    except Exception as e:
-        print(f"Error adding tag '{tag}' to user '{user_str}': {e}")
-
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region remove Tag
-
-def remove_tag(user_str, tag):
-    try:
-        user_str = change_user_str(user_str)
-        guild = client.get_guild(GUILD_ID.id if hasattr(GUILD_ID, "id") else GUILD_ID)
-        if guild is None:
-            print("Guild not cached yet; cannot remove forum tag.")
-            return
-
-        forum_channel = guild.get_channel(staff_tracking_forum_id)
-        if forum_channel is None:
-            print(f"Forum channel {staff_tracking_forum_id} not found in guild {guild.id}.")
-            return
-
-        if tag not in [t.name for t in forum_channel.available_tags]:
-            print(f"Tag '{tag}' not found in forum channel {forum_channel.id}.")
-            return
-
-        post = await get_post(user_str, "tag edit")
-        await post.remove_tags(tag)
-        
-        print(f"Removing tag '{tag}' from user '{user_str}'.")
-    except Exception as e:
-        print(f"Error removing tag '{tag}' from user '{user_str}': {e}")
-
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region send recruit
-
-def send_recruit(interaction_user, user_str, team_jr):
-    try:
-        user_str = change_user_str(user_str)
-        guild = client.get_guild(GUILD_ID.id if hasattr(GUILD_ID, "id") else GUILD_ID)
-        if guild is None:
-            print("Guild not cached yet; cannot send recruit message.")
-            return
-
-        forum_channel = guild.get_channel(staff_tracking_forum_id)
-        if forum_channel is None:
-            print(f"Forum channel {staff_tracking_forum_id} not found in guild {guild.id}.")
-            return
-
-        if not team_jr:
-            print("No team specified for recruitment.")
-            return  
-
-        post = await get_post(user_str, "recruit")
-        embed = discord.Embed(
-            title=f"**Recruitment**\n",
-            description=f"Recruited by: {interaction_user}\n"
-                        f"Recruited to team: {team_jr}\n"
-                        f"Date: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
-            color=discord.Color.green()
+    channel = await client.fetch_channel(target_forum_id)
+    if not isinstance(channel, discord.ForumChannel):
+        raise ValueError(f"Channel {target_forum_id} is not a forum channel.")
+    if channel.guild.id != target_server_id:
+        raise ValueError(
+            f"Forum {target_forum_id} belongs to server {channel.guild.id}, "
+            f"not the selected server {target_server_id}."
         )
-        await post.send(embed=embed)
-        
-        print(f"Sending recruit message to user '{user_str}'")
-    except Exception as e:
-        print(f"Error sending recruit message to user '{user_str}': {e}")
 
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region send promotion
+    # The local test app has no Discord user (id is None), so there is nobody to check.
+    if getattr(interaction.user, "id", None) is not None:
+        try:
+            member = await channel.guild.fetch_member(interaction.user.id)
+        except (discord.NotFound, discord.Forbidden) as error:
+            raise ValueError("You must be a member of the selected server to use its forum.") from error
+        if not member.guild_permissions.administrator:
+            raise ValueError("You must be an administrator in the selected server.")
 
-def send_promotion(interaction_user, user_str, user_roles, promote_team):
+    return channel
+
+
+async def _resolve_post(
+    forum: discord.ForumChannel,
+    post_id: int,
+) -> discord.Thread:
+    post = await client.fetch_channel(post_id)
+    if not isinstance(post, discord.Thread) or post.parent_id != forum.id:
+        raise ValueError(f"Post {post_id} is not a post in forum {forum.id}.")
+    return post
+
+
+def _find_tag(forum: discord.ForumChannel, tag_name: str) -> discord.ForumTag:
+    tag = discord.utils.find(
+        lambda available_tag: available_tag.name.casefold() == tag_name.casefold(),
+        forum.available_tags,
+    )
+    if tag is None:
+        names = ", ".join(tag.name for tag in forum.available_tags) or "none"
+        raise ValueError(f"Tag '{tag_name}' was not found. Available tags: {names}.")
+    return tag
+
+
+async def _report_error(interaction: discord.Interaction, error: Exception) -> None:
+    await interaction.followup.send(str(error), ephemeral=True)
+
+
+@client.tree.command(
+    name="forum_create_post",
+    description="Create a post in a forum for testing.",
+    guild=GUILD_ID,
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(
+    title="Title of the new forum post",
+    message="Text for the first message in the post",
+    tag_name="Optional existing forum tag to apply",
+    forum_id="Forum channel ID (defaults to the configured staff forum)",
+    server_id="Server ID (defaults to the server where you ran this command)",
+)
+async def forum_create_post(
+    interaction: discord.Interaction,
+    title: str,
+    message: str,
+    tag_name: str | None = None,
+    forum_id: int | None = None,
+    server_id: int | None = None,
+) -> None:
+    await interaction.response.defer(ephemeral=True)
     try:
-        user_str = change_user_str(user_str)
-        guild = client.get_guild(GUILD_ID.id if hasattr(GUILD_ID, "id") else GUILD_ID)
-        if guild is None:
-            print("Guild not cached yet; cannot send promotion message.")
-            return
+        forum = await _resolve_forum(interaction, server_id, forum_id)
+        tags = [_find_tag(forum, tag_name)] if tag_name else []
+        created = await forum.create_thread(
+            name=title,
+            content=message,
+            applied_tags=tags,
+            reason=f"Forum test post requested by {interaction.user}",
+        )
+        await interaction.followup.send(
+            f"Created post **{title}** (`{created.thread.id}`) in forum `{forum.id}` "
+            f"on server `{forum.guild.id}`.",
+            ephemeral=True,
+        )
+    except (ValueError, discord.HTTPException) as error:
+        await _report_error(interaction, error)
 
-        forum_channel = guild.get_channel(staff_tracking_forum_id)
-        if forum_channel is None:
-            print(f"Forum channel {staff_tracking_forum_id} not found in guild {guild.id}.")
-            return
 
-        if not promote_team:
-            print("No team specified for promotion.")
-            return  
+@client.tree.command(
+    name="forum_add_tag",
+    description="Add an existing tag to a forum post.",
+    guild=GUILD_ID,
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(
+    post_id="ID of the forum post (thread)",
+    tag_name="Name of an existing tag in the forum",
+    forum_id="Forum channel ID (defaults to the configured staff forum)",
+    server_id="Server ID (defaults to the server where you ran this command)",
+)
+async def forum_add_tag(
+    interaction: discord.Interaction,
+    post_id: int,
+    tag_name: str,
+    forum_id: int | None = None,
+    server_id: int | None = None,
+) -> None:
+    await interaction.response.defer(ephemeral=True)
+    try:
+        forum = await _resolve_forum(interaction, server_id, forum_id)
+        post = await _resolve_post(forum, post_id)
+        tag = _find_tag(forum, tag_name)
+        applied_tags = list(post.applied_tags)
+        if any(applied_tag.id == tag.id for applied_tag in applied_tags):
+            raise ValueError(f"Tag '{tag.name}' is already applied to post {post.id}.")
+        await post.edit(applied_tags=[*applied_tags, tag])
+        await interaction.followup.send(
+            f"Added tag **{tag.name}** to post `{post.id}`.",
+            ephemeral=True,
+        )
+    except (ValueError, discord.HTTPException) as error:
+        await _report_error(interaction, error)
 
-        promote_team_id = promote_team.id
-        if promote_team_id is None:
-            print(f"Role '{promote_team}' not found in guild {guild.id}.")
-            return
 
-        if promote_team_id == JR_MEDIA_ROLE_ID:
-            if JR_MEDIA_ROLE_ID not in [role.id for role in user_roles]:
-                print(f"User '{user_str}' does not have the junior media role in guild {guild.id}.")
-                return
-            promote_team_id = MEDIA_ROLE_ID
-        elif promote_team_id == JR_WEBSITE_ROLE_ID:
-            if JR_WEBSITE_ROLE_ID not in [role.id for role in user_roles]:
-                print(f"User '{user_str}' does not have the junior website role in guild {guild.id}.")
-                return
-            promote_team_id = WEBSITE_ROLE_ID
-        elif promote_team_id == JR_RECRUITER_ROLE_ID:
-            if JR_RECRUITER_ROLE_ID not in [role.id for role in user_roles]:
-                print(f"User '{user_str}' does not have the junior recruiter role in guild {guild.id}.")
-                return
-            promote_team_id = RECRUITER_ROLE_ID
-        elif promote_team_id == JR_TRACKERS_MANAGER_ROLE_ID:
-            if JR_TRACKERS_MANAGER_ROLE_ID not in [role.id for role in user_roles]:
-                print(f"User '{user_str}' does not have the junior trackers manager role in guild {guild.id}.")
-                return
-            promote_team_id = TRACKERS_MANAGER_ROLE_ID
-        elif promote_team_id == JR_DRIVE_MOD_ROLE_ID:
-            if JR_DRIVE_MOD_ROLE_ID not in [role.id for role in user_roles]:
-                print(f"User '{user_str}' does not have the junior drive mod role in guild {guild.id}.")
-                return
-            promote_team_id = DRIVE_MOD_ROLE_ID
-        elif promote_team_id == JR_EVENT_TEAM_ROLE_ID:
-            if JR_EVENT_TEAM_ROLE_ID not in [role.id for role in user_roles]:
-                print(f"User '{user_str}' does not have the junior event team role in guild {guild.id}.")
-                return
-            promote_team_id = EVENT_TEAM_ROLE_ID
-        elif promote_team_id == JR_DISCORD_MOD_ROLE_ID:
-            if JR_DISCORD_MOD_ROLE_ID not in [role.id for role in user_roles]:
-                print(f"User '{user_str}' does not have the junior discord mod role in guild {guild.id}.")
-                return
-            promote_team_id = DISCORD_MOD_ROLE_ID
-        else:
-            print(f"User '{user_str}' does not have a recognized junior role in guild {guild.id}.")
-            return
+@client.tree.command(
+    name="forum_remove_tag",
+    description="Remove a tag from a forum post.",
+    guild=GUILD_ID,
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(
+    post_id="ID of the forum post (thread)",
+    tag_name="Name of the tag to remove",
+    forum_id="Forum channel ID (defaults to the configured staff forum)",
+    server_id="Server ID (defaults to the server where you ran this command)",
+)
+async def forum_remove_tag(
+    interaction: discord.Interaction,
+    post_id: int,
+    tag_name: str,
+    forum_id: int | None = None,
+    server_id: int | None = None,
+) -> None:
+    await interaction.response.defer(ephemeral=True)
+    try:
+        forum = await _resolve_forum(interaction, server_id, forum_id)
+        post = await _resolve_post(forum, post_id)
+        tag = _find_tag(forum, tag_name)
+        applied_tags = [applied_tag for applied_tag in post.applied_tags if applied_tag.id != tag.id]
+        if len(applied_tags) == len(post.applied_tags):
+            raise ValueError(f"Tag '{tag.name}' is not applied to post {post.id}.")
+        await post.edit(applied_tags=applied_tags)
+        await interaction.followup.send(
+            f"Removed tag **{tag.name}** from post `{post.id}`.",
+            ephemeral=True,
+        )
+    except (ValueError, discord.HTTPException) as error:
+        await _report_error(interaction, error)
 
-        
-        print(f"Sending promotion message to user '{user_str}'")
-    except Exception as e:
-        print(f"Error sending promotion message to user '{user_str}': {e}")
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
+
+@client.tree.command(
+    name="forum_send_message",
+    description="Send a message in an existing forum post.",
+    guild=GUILD_ID,
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(
+    post_id="ID of the forum post (thread)",
+    message="Message to send in the post",
+    forum_id="Forum channel ID (defaults to the configured staff forum)",
+    server_id="Server ID (defaults to the server where you ran this command)",
+)
+async def forum_send_message(
+    interaction: discord.Interaction,
+    post_id: int,
+    message: str,
+    forum_id: int | None = None,
+    server_id: int | None = None,
+) -> None:
+    await interaction.response.defer(ephemeral=True)
+    try:
+        forum = await _resolve_forum(interaction, server_id, forum_id)
+        post = await _resolve_post(forum, post_id)
+        await post.send(message)
+        await interaction.followup.send(
+            f"Sent your message in post `{post.id}`.",
+            ephemeral=True,
+        )
+    except (ValueError, discord.HTTPException) as error:
+        await _report_error(interaction, error)
+
+
+# Staff actions: each one is called by a single test command in test_staff.py.
+def change_user_str(user_str: str) -> str:
+    return re.sub(r"[^a-z0-9-]", "", user_str.lower().replace(" ", "-"))
+
+
+async def _get_staff_post(
+    forum: discord.ForumChannel,
+    member: discord.Member,
+    create: bool,
+) -> discord.Thread:
+    post_name = change_user_str(member.name)
+    threads = [thread for thread in await forum.guild.active_threads() if thread.parent_id == forum.id]
+    threads += [thread async for thread in forum.archived_threads(limit=None)]
+    post = discord.utils.find(lambda thread: thread.name == post_name, threads)
+    if post is not None:
+        if post.archived:
+            await post.edit(archived=False)
+        return post
+    if not create:
+        raise ValueError(f"No forum post named '{post_name}' exists for {member.mention}.")
+    created = await forum.create_thread(
+        name=post_name,
+        content=f"Staff tracking post for {member.mention}",
+        reason="Staff post created",
+    )
+    return created.thread
+
+
+async def _send_staff_embed(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    title: str,
+    fields: dict[str, str],
+    color: discord.Color,
+    server_id: int | None,
+    forum_id: int | None,
+    create: bool = False,
+) -> str:
+    forum = await _resolve_forum(interaction, server_id, forum_id)
+    post = await _get_staff_post(forum, member, create)
+    embed = discord.Embed(title=title, color=color, timestamp=discord.utils.utcnow())
+    embed.add_field(name="User", value=member.mention, inline=False)
+    for name, value in fields.items():
+        embed.add_field(name=name, value=value, inline=False)
+    embed.add_field(name="By", value=interaction.user.mention, inline=False)
+    await post.send(embed=embed)
+    return f"{title} logged in {post.mention}."
+
+
+async def staff_recruit(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    team: discord.Role,
+    server_id: int | None = None,
+    forum_id: int | None = None,
+) -> str:
+    return await _send_staff_embed(
+        interaction, member, "Recruitment", {"Team": team.mention},
+        discord.Color.green(), server_id, forum_id, create=True,
+    )
+
+
+async def staff_promote(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    old_role: discord.Role,
+    new_role: discord.Role,
+    server_id: int | None = None,
+    forum_id: int | None = None,
+) -> str:
+    return await _send_staff_embed(
+        interaction, member, "Promotion",
+        {"From": old_role.mention, "To": new_role.mention},
+        discord.Color.blue(), server_id, forum_id,
+    )
+
+
+async def staff_demote(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    old_role: discord.Role,
+    new_role: discord.Role,
+    server_id: int | None = None,
+    forum_id: int | None = None,
+) -> str:
+    return await _send_staff_embed(
+        interaction, member, "Demotion",
+        {"From": old_role.mention, "To": new_role.mention},
+        discord.Color.red(), server_id, forum_id,
+    )
+
+
+async def staff_set_veteran(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    veteran_role: discord.Role,
+    server_id: int | None = None,
+    forum_id: int | None = None,
+) -> str:
+    return await _send_staff_embed(
+        interaction, member, "Veteran",
+        {"Role": veteran_role.mention},
+        discord.Color.gold(), server_id, forum_id,
+    )
