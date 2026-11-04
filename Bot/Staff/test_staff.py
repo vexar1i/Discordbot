@@ -173,21 +173,7 @@ POSSIBLE_CHANGE_INTERACTION_USER = {
     HEAD_TRACKERS_MANAGER_ROLE_ID: [TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID],
     HEAD_RECRUITER_ROLE_ID: [RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID],
     HEAD_WEBSITE_ROLE_ID: [WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID],
-    HEAD_MEDIA_ROLE_ID: [MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
-    DISCORD_MOD_ROLE_ID: [None],
-    JR_DISCORD_MOD_ROLE_ID: [None],
-    EVENT_TEAM_ROLE_ID: [None],
-    JR_EVENT_TEAM_ROLE_ID: [None],
-    DRIVE_MOD_ROLE_ID: [None],
-    JR_DRIVE_MOD_ROLE_ID: [None],
-    TRACKERS_MANAGER_ROLE_ID: [None],
-    JR_TRACKERS_MANAGER_ROLE_ID: [None],
-    RECRUITER_ROLE_ID: [None],
-    JR_RECRUITER_ROLE_ID: [None],
-    WEBSITE_ROLE_ID: [None],
-    JR_WEBSITE_ROLE_ID: [None],
-    MEDIA_ROLE_ID: [None],
-    JR_MEDIA_ROLE_ID: [None]
+    HEAD_MEDIA_ROLE_ID: [MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID]
 }
 # Team mapping for role IDs to their corresponding role teams
 TEAM_MAPPING = [DISCORD_MODS, EVENT_TEAM, DRIVE_MOD, TRACKERS_MANAGER, RECRUITER, WEBSITE_TEAM, MEDIA_TEAM]
@@ -339,7 +325,7 @@ class LocalInteraction:
         self.guild_id = server_id
         self.guild = client.get_guild(server_id)
         self.forum_id = forum_id
-        self.user = SimpleNamespace(id=None, mention="Local test app")
+        self.user = SimpleNamespace(id=None, mention="Local test app", roles=())
 
 
 class StaffTestApp(tk.Tk):
@@ -463,11 +449,27 @@ class StaffTestApp(tk.Tk):
         try:
             values = {}
             guild = None
+
+            def resolve_role(value):
+                role = value if isinstance(value, discord.Role) else self.roles.get(str(value))
+                if role is None:
+                    raise ValueError(f"Could not resolve role: {value}")
+                if role.guild.id != server_id:
+                    raise ValueError(f"Role {role} does not belong to server {server_id}.")
+                return role
+
             for name, kind in params:
                 value = raw[name]
                 if kind == "user":
-                    guild = guild or await client.fetch_guild(server_id)
-                    value = await guild.fetch_member(int(value))
+                    if not isinstance(value, discord.Member):
+                        guild = guild or await client.fetch_guild(server_id)
+                        value = await guild.fetch_member(int(value))
+                    elif value.guild.id != server_id:
+                        raise ValueError(f"Member {value} does not belong to server {server_id}.")
+                elif kind == "role":
+                    value = resolve_role(value)
+                elif kind == "roles":
+                    value = [resolve_role(role) for role in value]
                 elif kind == "post":
                     value = await client.fetch_channel(int(value))
                 elif kind == "thread_id":
@@ -486,10 +488,9 @@ class StaffTestApp(tk.Tk):
 
 
 # code
-async def create_chanel(chanel_name, message):
+async def create_chanel(chanel_name, embed):
     forum = await client.fetch_channel(staff_tracking_forum_id)  # Fetch the forum channel where the new channel will be created
-    print(f"Creating channel {chanel_name} with message: {message}")
-    embed = discord.Embed(title=chanel_name, description=message)
+    print(f"Creating channel {chanel_name} with embed: {embed}")
     await forum.create_thread(name=chanel_name, embed=embed)
 
 async def change_tags(thread_id, new_tags):
@@ -510,7 +511,11 @@ async def change_tags(thread_id, new_tags):
     await thread.edit(applied_tags=applied_tags)
 
 async def recruit(interaction, member, team):
+    forum = await client.fetch_channel(staff_tracking_forum_id)
+    if not isinstance(forum, discord.ForumChannel):
+        raise ValueError(f"Channel {staff_tracking_forum_id} is not a forum channel.")
     team_role_id = getattr(team, "id", team)
+
     team_group = next(
         (group for group in TEAM_MAPPING if team_role_id in group),
         None,
@@ -519,6 +524,16 @@ async def recruit(interaction, member, team):
         raise ValueError(f"Invalid team: {team}")
 
     junior_role_id = team_group[0]
+    if getattr(interaction.user, "id", None) is not None:
+        allowed_target_role_ids = {
+            target_role_id
+            for role in interaction.user.roles
+            for target_role_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role.id, ())
+            if target_role_id is not None
+        }
+        if junior_role_id not in allowed_target_role_ids:
+            raise ValueError(f"You do not have permission to recruit members to {team_group[1]}.")
+
     blocked_role_ids = RECRUIT_REQUIREMENTS_MEMBER.get(junior_role_id)
     if blocked_role_ids is None:
         raise ValueError(f"No recruitment requirements are configured for team: {team}")
@@ -532,6 +547,23 @@ async def recruit(interaction, member, team):
     if junior_role is None:
         raise ValueError(f"Junior role {junior_role_id} was not found in this server.")
 
+    # Getting the role the promoter promotes as
+    promoter_roles = getattr(interaction.user, "roles", ())
+    promoter_role = None
+    for role in promoter_roles:
+        if any(role.id in group for group in TEAM_MAPPING):
+            promoter_role = role
+            break
+    leadership_role_ids = [CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID]
+    if any(role.id in leadership_role_ids for role in promoter_roles):
+        promoter_role = next((role for role in promoter_roles if role.id in leadership_role_ids), None)
+
+    if promoter_role is None:
+        if getattr(interaction.user, "id", None) is None:
+            promoter_role = "Local test app"
+        else:
+            raise ValueError("Promoter role could not be determined.")
+
     roles_to_add = [junior_role]
     if STAFF_ROLE_ID not in member_role_ids:
         staff_role = guild_roles.get(STAFF_ROLE_ID)
@@ -540,6 +572,24 @@ async def recruit(interaction, member, team):
         roles_to_add.append(staff_role)
 
     await member.add_roles(*roles_to_add, reason="Staff recruitment")
+
+    # Create an embed for the recruitment message
+    embed = discord.Embed(
+        title=f"**Recruitment**",
+        description=f"Recruited by: {promoter_role} {interaction.user.mention}\n"
+                    f"Recruited to team: {junior_role.mention}\n"
+                    f"Date: {discord.utils.format_dt(discord.utils.utcnow())}",
+        color=discord.Color.yellow()
+    )
+    # check if there is already an existing thread for this member in the forum
+    existing_threads = [thread for thread in forum.threads if thread.name == str(member)]
+    
+    if existing_threads:
+        # send the embed as a message to the thread
+        await existing_threads[0].send(embed=embed)
+    else:
+        # create a new thread for this member in the forum
+        await create_chanel(str(member), embed)
     print(f"Recruited {member} to team {team_group[1]}.")
 
 def promote(interaction, member, team, reason):
@@ -583,7 +633,6 @@ def retire(interaction, member, reason):
 # Button title -> (method, [(parameter name, input kind)]). Kinds: text, user (ID), post (ID),
 # role (one), roles (many), tags (many tag names from FORUM_TAGS), thread_id (numeric ID as int).
 ACTION_FORMS = {
-    "Create post": (create_chanel, [("chanel_name", "text"), ("message", "text")]),
     "Change tags": (change_tags, [("thread_id", "thread_id"), ("new_tags", "tags")]),
     "Recruit": (recruit, [("member", "user"), ("team", "role")]),
     "Promote": (promote, [("member", "user"), ("team", "role"), ("reason", "text")]),
