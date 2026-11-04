@@ -17,6 +17,7 @@ from discord import app_commands
 TEST_TOKEN = "MTU2NzE0Njg5MzQzODM1MzQ4OQ.Gn6TGm.kgdiKHJdUfTMrKAIHI3jnPs4urwZJnyqMCWFro"
 GUILD_ID = discord.Object(1464698794175234375)
 staff_tracking_forum_id = 1567152477797613629
+staff_changing_thread_id = 1567521502029680712
 
 # Role IDs
 # --------------------------------------------------------------------------------------------
@@ -94,65 +95,201 @@ HEAD_ROLES_PLUSS_IDS = [
 # --------------------------------------------------------------------------------------------
 # region Discrod Mods
 DISCORD_MODS = [
-    HEAD_DISCORD_MOD_ROLE_ID,
+    JR_DISCORD_MOD_ROLE_ID,
     DISCORD_MOD_ROLE_ID,
-    JR_DISCORD_MOD_ROLE_ID
+    HEAD_DISCORD_MOD_ROLE_ID
 ]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Event Team
 EVENT_TEAM = [
-    HEAD_EVENT_TEAM_ROLE_ID,
+    JR_EVENT_TEAM_ROLE_ID,
     EVENT_TEAM_ROLE_ID,
-    JR_EVENT_TEAM_ROLE_ID
+    HEAD_EVENT_TEAM_ROLE_ID
 ]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Drive Mod
 DRIVE_MOD = [
-    HEAD_DRIVE_MOD_ROLE_ID,
+    JR_DRIVE_MOD_ROLE_ID,
     DRIVE_MOD_ROLE_ID,
-    JR_DRIVE_MOD_ROLE_ID
+    HEAD_DRIVE_MOD_ROLE_ID
 ]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Trackers Manager
 TRACKERS_MANAGER = [
-    HEAD_TRACKERS_MANAGER_ROLE_ID,
+    JR_TRACKERS_MANAGER_ROLE_ID,
     TRACKERS_MANAGER_ROLE_ID,
-    JR_TRACKERS_MANAGER_ROLE_ID
+    HEAD_TRACKERS_MANAGER_ROLE_ID
 ]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Recruiter Team
 RECRUITER = [
-    HEAD_RECRUITER_ROLE_ID,
+    JR_RECRUITER_ROLE_ID,
     RECRUITER_ROLE_ID,
-    JR_RECRUITER_ROLE_ID
+    HEAD_RECRUITER_ROLE_ID
 ]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Website Team
 WEBSITE_TEAM = [
-    HEAD_WEBSITE_ROLE_ID,
+    JR_WEBSITE_ROLE_ID,
     WEBSITE_ROLE_ID,
-    JR_WEBSITE_ROLE_ID
+    HEAD_WEBSITE_ROLE_ID
 ]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Media Team
 MEDIA_TEAM = [
-    HEAD_MEDIA_ROLE_ID,
+    JR_MEDIA_ROLE_ID,
     MEDIA_ROLE_ID,
-    JR_MEDIA_ROLE_ID
+    HEAD_MEDIA_ROLE_ID
 ]
 # --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Requirements
+# --------------------------------------------------------------------------------------------
+# region General Requirements
+# Possible roles each role can interact with for changes (promotion/demotion)
+POSSIBLE_CHANGE_INTERACTION_USER = {
+    CEO_ROLE_ID: [COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID, HEAD_RECRUITER_ROLE_ID, HEAD_WEBSITE_ROLE_ID, HEAD_MEDIA_ROLE_ID, DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID, EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID, DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID, RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID, WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID, MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
+    COO_ROLE_ID: [MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID, HEAD_RECRUITER_ROLE_ID, HEAD_WEBSITE_ROLE_ID, HEAD_MEDIA_ROLE_ID, DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID, EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID, DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID, RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID, WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID, MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
+    MANAGER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID, HEAD_RECRUITER_ROLE_ID, HEAD_WEBSITE_ROLE_ID, HEAD_MEDIA_ROLE_ID, DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID, EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID, DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID, RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID, WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID, MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
+    JUNIOR_MANAGER_ROLE_ID: [HEAD_DISCORD_MOD_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID, HEAD_RECRUITER_ROLE_ID, HEAD_WEBSITE_ROLE_ID, HEAD_MEDIA_ROLE_ID, DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID, EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID, DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID, RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID, WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID, MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
+    HEAD_DISCORD_MOD_ROLE_ID: [DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID],
+    HEAD_EVENT_TEAM_ROLE_ID: [EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID],
+    HEAD_DRIVE_MOD_ROLE_ID: [DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID],
+    HEAD_TRACKERS_MANAGER_ROLE_ID: [TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID],
+    HEAD_RECRUITER_ROLE_ID: [RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID],
+    HEAD_WEBSITE_ROLE_ID: [WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID],
+    HEAD_MEDIA_ROLE_ID: [MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
+    DISCORD_MOD_ROLE_ID: [None],
+    JR_DISCORD_MOD_ROLE_ID: [None],
+    EVENT_TEAM_ROLE_ID: [None],
+    JR_EVENT_TEAM_ROLE_ID: [None],
+    DRIVE_MOD_ROLE_ID: [None],
+    JR_DRIVE_MOD_ROLE_ID: [None],
+    TRACKERS_MANAGER_ROLE_ID: [None],
+    JR_TRACKERS_MANAGER_ROLE_ID: [None],
+    RECRUITER_ROLE_ID: [None],
+    JR_RECRUITER_ROLE_ID: [None],
+    WEBSITE_ROLE_ID: [None],
+    JR_WEBSITE_ROLE_ID: [None],
+    MEDIA_ROLE_ID: [None],
+    JR_MEDIA_ROLE_ID: [None]
+}
+# Team mapping for role IDs to their corresponding role teams
+TEAM_MAPPING = [DISCORD_MODS, EVENT_TEAM, DRIVE_MOD, TRACKERS_MANAGER, RECRUITER, WEBSITE_TEAM, MEDIA_TEAM]
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Recruit requirements
+# requirements for member (what he cant have to get recruited)
+RECRUIT_REQUIREMENTS_MEMBER = {
+    JR_DISCORD_MOD_ROLE_ID: [HEAD_DISCORD_MOD_ROLE_ID, DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID], # Cannot be recruited if already in Discord Mod or Head Discord Mod
+    JR_EVENT_TEAM_ROLE_ID: [HEAD_EVENT_TEAM_ROLE_ID, EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID], # Cannot be recruited if already in Event Team or Head Event Team
+    JR_DRIVE_MOD_ROLE_ID: [HEAD_DRIVE_MOD_ROLE_ID, DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID], # Cannot be recruited if already in Drive Mod or Head Drive Mod
+    JR_TRACKERS_MANAGER_ROLE_ID: [HEAD_TRACKERS_MANAGER_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID], # Cannot be recruited if already in Trackers Manager or Head Trackers Manager
+    JR_RECRUITER_ROLE_ID: [HEAD_RECRUITER_ROLE_ID, RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID], # Cannot be recruited if already in Recruiter or Head Recruiter
+    JR_WEBSITE_ROLE_ID: [HEAD_WEBSITE_ROLE_ID, WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID], # Cannot be recruited if already in Website or Head Website
+    JR_MEDIA_ROLE_ID: [HEAD_MEDIA_ROLE_ID, MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID] # Cannot be recruited if already in Media or Head Media
+}
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Promotion requirements
+# requirements for member (what he needs have to get promoted) (if role needs itself to be eligible for promotion means he can be promoted)
+PROMOTION_REQUIREMENTS_MEMBER = {
+    CEO_ROLE_ID: [CEO_ROLE_ID],
+    COO_ROLE_ID: [CEO_ROLE_ID],
+    MANAGER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID],
+    JUNIOR_MANAGER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID],
+    HEAD_DISCORD_MOD_ROLE_ID: [HEAD_DISCORD_MOD_ROLE_ID],
+    HEAD_EVENT_TEAM_ROLE_ID: [HEAD_EVENT_TEAM_ROLE_ID],
+    HEAD_DRIVE_MOD_ROLE_ID: [HEAD_DRIVE_MOD_ROLE_ID],
+    HEAD_TRACKERS_MANAGER_ROLE_ID: [HEAD_TRACKERS_MANAGER_ROLE_ID],
+    HEAD_RECRUITER_ROLE_ID: [HEAD_RECRUITER_ROLE_ID],
+    HEAD_WEBSITE_ROLE_ID: [HEAD_WEBSITE_ROLE_ID],
+    HEAD_MEDIA_ROLE_ID: [HEAD_MEDIA_ROLE_ID],
+    DISCORD_MOD_ROLE_ID: [JR_DISCORD_MOD_ROLE_ID],
+    JR_DISCORD_MOD_ROLE_ID: [JR_DISCORD_MOD_ROLE_ID],
+    EVENT_TEAM_ROLE_ID: [JR_EVENT_TEAM_ROLE_ID],
+    JR_EVENT_TEAM_ROLE_ID: [JR_EVENT_TEAM_ROLE_ID],
+    DRIVE_MOD_ROLE_ID: [JR_DRIVE_MOD_ROLE_ID],
+    JR_DRIVE_MOD_ROLE_ID: [JR_DRIVE_MOD_ROLE_ID],
+    TRACKERS_MANAGER_ROLE_ID: [JR_TRACKERS_MANAGER_ROLE_ID],
+    JR_TRACKERS_MANAGER_ROLE_ID: [JR_TRACKERS_MANAGER_ROLE_ID],
+    RECRUITER_ROLE_ID: [JR_RECRUITER_ROLE_ID],
+    JR_RECRUITER_ROLE_ID: [JR_RECRUITER_ROLE_ID],
+    WEBSITE_ROLE_ID: [JR_WEBSITE_ROLE_ID],
+    JR_WEBSITE_ROLE_ID: [JR_WEBSITE_ROLE_ID],
+    MEDIA_ROLE_ID: [JR_MEDIA_ROLE_ID],
+    JR_MEDIA_ROLE_ID: [JR_MEDIA_ROLE_ID]
+}
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Demotion requirements
+# What roles can be demoted to what (demotion out of the team is always possible if not last team)
+DEMOTION_REQUIREMENTS = {
+    CEO_ROLE_ID: [CEO_ROLE_ID],
+    COO_ROLE_ID: [MANAGER_ROLE_ID,JUNIOR_MANAGER_ROLE_ID,HEAD_DISCORD_MOD_ROLE_ID,HEAD_EVENT_TEAM_ROLE_ID,HEAD_DRIVE_MOD_ROLE_ID,HEAD_TRACKERS_MANAGER_ROLE_ID,HEAD_RECRUITER_ROLE_ID,HEAD_WEBSITE_ROLE_ID,HEAD_MEDIA_ROLE_ID,DISCORD_MOD_ROLE_ID,JR_DISCORD_MOD_ROLE_ID,EVENT_TEAM_ROLE_ID,JR_EVENT_TEAM_ROLE_ID,DRIVE_MOD_ROLE_ID,JR_DRIVE_MOD_ROLE_ID,TRACKERS_MANAGER_ROLE_ID,JR_TRACKERS_MANAGER_ROLE_ID,RECRUITER_ROLE_ID,JR_RECRUITER_ROLE_ID,WEBSITE_ROLE_ID,JR_WEBSITE_ROLE_ID,MEDIA_ROLE_ID,JR_MEDIA_ROLE_ID],
+    MANAGER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID, HEAD_RECRUITER_ROLE_ID, HEAD_WEBSITE_ROLE_ID, HEAD_MEDIA_ROLE_ID, DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID, EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID, DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID, RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID, WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID, MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
+    JUNIOR_MANAGER_ROLE_ID: [HEAD_DISCORD_MOD_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID, HEAD_RECRUITER_ROLE_ID, HEAD_WEBSITE_ROLE_ID, HEAD_MEDIA_ROLE_ID, DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID, EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID, DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID, RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID, WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID, MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
+    HEAD_DISCORD_MOD_ROLE_ID: [DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID],
+    HEAD_EVENT_TEAM_ROLE_ID: [EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID],
+    HEAD_DRIVE_MOD_ROLE_ID: [DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID],
+    HEAD_TRACKERS_MANAGER_ROLE_ID: [TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID],
+    HEAD_RECRUITER_ROLE_ID: [RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID],
+    HEAD_WEBSITE_ROLE_ID: [WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID],
+    HEAD_MEDIA_ROLE_ID: [MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
+    DISCORD_MOD_ROLE_ID: [JR_DISCORD_MOD_ROLE_ID],
+    JR_DISCORD_MOD_ROLE_ID: [],
+    EVENT_TEAM_ROLE_ID: [JR_EVENT_TEAM_ROLE_ID],
+    JR_EVENT_TEAM_ROLE_ID: [],
+    DRIVE_MOD_ROLE_ID: [JR_DRIVE_MOD_ROLE_ID],
+    JR_DRIVE_MOD_ROLE_ID: [],
+    TRACKERS_MANAGER_ROLE_ID: [JR_TRACKERS_MANAGER_ROLE_ID],
+    JR_TRACKERS_MANAGER_ROLE_ID: [],
+    RECRUITER_ROLE_ID: [JR_RECRUITER_ROLE_ID],
+    JR_RECRUITER_ROLE_ID: [],
+    WEBSITE_ROLE_ID: [JR_WEBSITE_ROLE_ID],
+    JR_WEBSITE_ROLE_ID: [],
+    MEDIA_ROLE_ID: [JR_MEDIA_ROLE_ID],
+    JR_MEDIA_ROLE_ID: []
+}
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Special Recruitment requirements
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Special Promotion requirements
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Special Demotion requirements
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Kick requirements
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Blacklist requirements
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Blacklist requirements
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Set Veteran requirements
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Retire requirements
 # endregion
 # --------------------------------------------------------------------------------------------
 # endregion
@@ -326,7 +463,6 @@ class StaffTestApp(tk.Tk):
         try:
             values = {}
             guild = None
-            forum = None
             for name, kind in params:
                 value = raw[name]
                 if kind == "user":
@@ -334,9 +470,8 @@ class StaffTestApp(tk.Tk):
                     value = await guild.fetch_member(int(value))
                 elif kind == "post":
                     value = await client.fetch_channel(int(value))
-                elif kind == "tags":
-                    forum = forum or await client.fetch_channel(forum_id)
-                    value = [forum.get_tag(FORUM_TAGS[tag]) or tag for tag in value]
+                elif kind == "thread_id":
+                    value = int(value)
                 values[name] = value
             if "interaction" in inspect.signature(func).parameters:
                 values["interaction"] = LocalInteraction(server_id, forum_id)
@@ -351,21 +486,61 @@ class StaffTestApp(tk.Tk):
 
 
 # code
-def create_chanel(chanel_name, message):
-    # Implement the channel creation logic here
+async def create_chanel(chanel_name, message):
+    forum = await client.fetch_channel(staff_tracking_forum_id)  # Fetch the forum channel where the new channel will be created
     print(f"Creating channel {chanel_name} with message: {message}")
-    
-def add_tags(chanel, tags_to_add):
-    # Implement the add tags logic here
-    print(f"Adding tags {tags_to_add} to channel {chanel}")
+    embed = discord.Embed(title=chanel_name, description=message)
+    await forum.create_thread(name=chanel_name, embed=embed)
 
-def remove_tags(chanel, tags_to_remove):
-    # Implement the remove tags logic here
-    print(f"Removing tags {tags_to_remove} from channel {chanel}")
+async def change_tags(thread_id, new_tags):
+    forum = await client.fetch_channel(staff_tracking_forum_id)
+    if not isinstance(forum, discord.ForumChannel):
+        raise ValueError(f"Channel {staff_tracking_forum_id} is not a forum channel.")
+    print(f"Changing tags to {new_tags} for channel {thread_id}")
+    thread = await client.fetch_channel(thread_id)
+    if not isinstance(thread, discord.Thread) or thread.parent_id != forum.id:
+        raise ValueError(f"Post {thread_id} is not a post in forum {forum.id}.")
+    available_tags = {tag.id: tag for tag in forum.available_tags}
+    applied_tags = []
+    for tag_name in new_tags:
+        tag = available_tags.get(FORUM_TAGS[tag_name])
+        if tag is None:
+            raise ValueError(f"Tag '{tag_name}' is not available in forum {forum.id}.")
+        applied_tags.append(tag)
+    await thread.edit(applied_tags=applied_tags)
 
-def recruit(interaction, member, team):
-    # Implement the recruitment logic here
-    print(f"Recruiting {member} to team {team}")
+async def recruit(interaction, member, team):
+    team_role_id = getattr(team, "id", team)
+    team_group = next(
+        (group for group in TEAM_MAPPING if team_role_id in group),
+        None,
+    )
+    if team_group is None:
+        raise ValueError(f"Invalid team: {team}")
+
+    junior_role_id = team_group[0]
+    blocked_role_ids = RECRUIT_REQUIREMENTS_MEMBER.get(junior_role_id)
+    if blocked_role_ids is None:
+        raise ValueError(f"No recruitment requirements are configured for team: {team}")
+
+    member_role_ids = {role.id for role in member.roles}
+    if member_role_ids.intersection(blocked_role_ids):
+        raise ValueError("This member already has a role in that team.")
+
+    guild_roles = {role.id: role for role in await member.guild.fetch_roles()}
+    junior_role = guild_roles.get(junior_role_id)
+    if junior_role is None:
+        raise ValueError(f"Junior role {junior_role_id} was not found in this server.")
+
+    roles_to_add = [junior_role]
+    if STAFF_ROLE_ID not in member_role_ids:
+        staff_role = guild_roles.get(STAFF_ROLE_ID)
+        if staff_role is None:
+            raise ValueError(f"Staff role {STAFF_ROLE_ID} was not found in this server.")
+        roles_to_add.append(staff_role)
+
+    await member.add_roles(*roles_to_add, reason="Staff recruitment")
+    print(f"Recruited {member} to team {team_group[1]}.")
 
 def promote(interaction, member, team, reason):
     # Implement the promotion logic here
@@ -399,14 +574,17 @@ def set_veteran(interaction, member, reason):
     # Implement the set veteran logic here
     print(f"Setting {member} as veteran for reason: {reason}")
 
+def retire(interaction, member, reason):
+    # Implement the retire logic here
+    print(f"Retiring {member} from staff for reason: {reason}")
+
 
 # ---- Test app forms (design only; edit the methods above freely) ----
 # Button title -> (method, [(parameter name, input kind)]). Kinds: text, user (ID), post (ID),
-# role (one), roles (many), tags (many from FORUM_TAGS).
+# role (one), roles (many), tags (many tag names from FORUM_TAGS), thread_id (numeric ID as int).
 ACTION_FORMS = {
     "Create post": (create_chanel, [("chanel_name", "text"), ("message", "text")]),
-    "Add tags": (add_tags, [("chanel", "post"), ("tags_to_add", "tags")]),
-    "Remove tags": (remove_tags, [("chanel", "post"), ("tags_to_remove", "tags")]),
+    "Change tags": (change_tags, [("thread_id", "thread_id"), ("new_tags", "tags")]),
     "Recruit": (recruit, [("member", "user"), ("team", "role")]),
     "Promote": (promote, [("member", "user"), ("team", "role"), ("reason", "text")]),
     "Demote": (demote, [("member", "user"), ("team", "role"), ("reason", "text")]),
@@ -443,7 +621,7 @@ class ActionDialog(tk.Toplevel):
         for row, (name, kind) in enumerate(params):
             ttk.Label(form, text=name).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=3)
             if kind in ("roles", "tags"):
-                values = list(app.roles) if kind == "roles" else list(FORUM_TAGS)
+                values = list(app.roles) if kind == "roles" else [f"{tag} ({tag_id})" for tag, tag_id in FORUM_TAGS.items()]
                 widget = tk.Listbox(form, selectmode="multiple", exportselection=False, width=50,
                                     height=min(8, max(len(values), 1)))
                 for value in values:
@@ -465,7 +643,7 @@ class ActionDialog(tk.Toplevel):
                 if not picked:
                     messagebox.showerror("Missing value", f"Select at least one entry for '{name}'.", parent=self)
                     return
-                raw[name] = [self.app.roles[item] for item in picked] if kind == "roles" else picked
+                raw[name] = [self.app.roles[item] for item in picked] if kind == "roles" else [item.rsplit(" (", 1)[0] for item in picked]
             elif kind == "role":
                 role = self.app.roles.get(widget.get())
                 if role is None:
@@ -474,8 +652,8 @@ class ActionDialog(tk.Toplevel):
                 raw[name] = role
             else:
                 text = widget.get().strip()
-                if not text or (kind in ("user", "post") and not text.isdigit()):
-                    expected = "a numeric ID" if kind in ("user", "post") else "a value"
+                if not text or (kind in ("user", "post", "thread_id") and not text.isdigit()):
+                    expected = "a numeric ID" if kind in ("user", "post", "thread_id") else "a value"
                     messagebox.showerror("Invalid value", f"'{name}' needs {expected}.", parent=self)
                     return
                 raw[name] = text
