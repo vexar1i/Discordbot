@@ -48,6 +48,34 @@ JR_WEBSITE_ROLE_ID = 1567153945275662416
 MEDIA_ROLE_ID = 1567153950149320816
 JR_MEDIA_ROLE_ID = 1567153952217243759
 STAFF_ROLE_ID = 1567171658626900011
+# limits
+ROLE_MAX_SLOTS = [
+    CEO_MAX_SLOTS := 1,
+    COO_MAX_SLOTS := 1,
+    MANAGER_MAX_SLOTS := 1,
+    JUNIOR_MANAGER_MAX_SLOTS := 1,
+    HEAD_DISCORD_MOD_MAX_SLOTS := 1,
+    HEAD_EVENT_TEAM_MAX_SLOTS := 1,
+    HEAD_DRIVE_MOD_MAX_SLOTS := 1,
+    HEAD_TRACKERS_MANAGER_MAX_SLOTS := 1,
+    HEAD_RECRUITER_MAX_SLOTS := 1,
+    HEAD_WEBSITE_MAX_SLOTS := 1,
+    HEAD_MEDIA_MAX_SLOTS := 1,
+    DISCORD_MOD_MAX_SLOTS := 3,
+    JR_DISCORD_MOD_MAX_SLOTS := 2,
+    EVENT_TEAM_MAX_SLOTS := 4,
+    JR_EVENT_TEAM_MAX_SLOTS := 2,
+    DRIVE_MOD_MAX_SLOTS := 15,
+    JR_DRIVE_MOD_MAX_SLOTS := 8,
+    TRACKERS_MANAGER_MAX_SLOTS := 1,
+    JR_TRACKERS_MANAGER_MAX_SLOTS := 2,
+    RECRUITER_MAX_SLOTS := 3,
+    JR_RECRUITER_MAX_SLOTS := 1,
+    WEBSITE_MAX_SLOTS := 2,
+    JR_WEBSITE_MAX_SLOTS := 2,
+    MEDIA_MAX_SLOTS := 2,
+    JR_MEDIA_MAX_SLOTS := 2
+]
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Role hierarchy list
@@ -199,13 +227,13 @@ PROMOTION_REQUIREMENTS_MEMBER = {
     COO_ROLE_ID: [CEO_ROLE_ID],
     MANAGER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID],
     JUNIOR_MANAGER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID],
-    HEAD_DISCORD_MOD_ROLE_ID: [HEAD_DISCORD_MOD_ROLE_ID],
-    HEAD_EVENT_TEAM_ROLE_ID: [HEAD_EVENT_TEAM_ROLE_ID],
-    HEAD_DRIVE_MOD_ROLE_ID: [HEAD_DRIVE_MOD_ROLE_ID],
-    HEAD_TRACKERS_MANAGER_ROLE_ID: [HEAD_TRACKERS_MANAGER_ROLE_ID],
-    HEAD_RECRUITER_ROLE_ID: [HEAD_RECRUITER_ROLE_ID],
-    HEAD_WEBSITE_ROLE_ID: [HEAD_WEBSITE_ROLE_ID],
-    HEAD_MEDIA_ROLE_ID: [HEAD_MEDIA_ROLE_ID],
+    HEAD_DISCORD_MOD_ROLE_ID: [DISCORD_MOD_ROLE_ID],
+    HEAD_EVENT_TEAM_ROLE_ID: [EVENT_TEAM_ROLE_ID],
+    HEAD_DRIVE_MOD_ROLE_ID: [DRIVE_MOD_ROLE_ID],
+    HEAD_TRACKERS_MANAGER_ROLE_ID: [TRACKERS_MANAGER_ROLE_ID],
+    HEAD_RECRUITER_ROLE_ID: [RECRUITER_ROLE_ID],
+    HEAD_WEBSITE_ROLE_ID: [WEBSITE_ROLE_ID],
+    HEAD_MEDIA_ROLE_ID: [MEDIA_ROLE_ID],
     DISCORD_MOD_ROLE_ID: [JR_DISCORD_MOD_ROLE_ID],
     JR_DISCORD_MOD_ROLE_ID: [JR_DISCORD_MOD_ROLE_ID],
     EVENT_TEAM_ROLE_ID: [JR_EVENT_TEAM_ROLE_ID],
@@ -260,9 +288,6 @@ DEMOTION_REQUIREMENTS = {
 # region Special Promotion requirements
 # endregion
 # --------------------------------------------------------------------------------------------
-# region Special Demotion requirements
-# endregion
-# --------------------------------------------------------------------------------------------
 # region Kick requirements
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -299,7 +324,9 @@ if not TEST_TOKEN or not GUILD_ID.id or not staff_tracking_forum_id:
 
 class TestClient(discord.Client):
     def __init__(self):
-        super().__init__(intents=discord.Intents.default())
+        intents = discord.Intents.default()
+        intents.members = True
+        super().__init__(intents=intents)
         # forum_handeling.py registers slash commands on client.tree; they are never synced here.
         self.tree = app_commands.CommandTree(self)
 
@@ -335,12 +362,16 @@ class StaffTestApp(tk.Tk):
         self.geometry("720x520")
         self.roles: dict[str, discord.Role] = {}
         self.bot_loop = asyncio.new_event_loop()
+        self._closing = False
+        self._bot_task = None
 
         self.server_var = tk.StringVar(value=str(GUILD_ID.id))
         self.forum_var = tk.StringVar(value=str(staff_tracking_forum_id))
         self._build()
 
-        threading.Thread(target=self._run_bot, daemon=True).start()
+        self._bot_thread = threading.Thread(target=self._run_bot, daemon=True)
+        self.protocol("WM_DELETE_WINDOW", self._close_window)
+        self._bot_thread.start()
         self.after(100, self._poll_queue)
 
     def _build(self) -> None:
@@ -377,10 +408,45 @@ class StaffTestApp(tk.Tk):
 
     def _run_bot(self) -> None:
         asyncio.set_event_loop(self.bot_loop)
+
+        async def run_client():
+            async with client:
+                if not self._closing:
+                    await client.start(TEST_TOKEN)
+
+        self._bot_task = self.bot_loop.create_task(run_client())
         try:
-            self.bot_loop.run_until_complete(client.start(TEST_TOKEN))
+            self.bot_loop.run_until_complete(self._bot_task)
+        except asyncio.CancelledError:
+            pass
         except Exception as error:
             post_to_gui("log", f"Bot stopped: {error!r}")
+        finally:
+            pending = asyncio.all_tasks(self.bot_loop)
+            for task in pending:
+                task.cancel()
+            if pending:
+                self.bot_loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+            self.bot_loop.run_until_complete(self.bot_loop.shutdown_asyncgens())
+            self.bot_loop.run_until_complete(self.bot_loop.shutdown_default_executor())
+            self.bot_loop.close()
+
+    def _request_shutdown(self) -> None:
+        if self._closing:
+            return
+        self._closing = True
+        if self._bot_task is not None and not self._bot_task.done():
+            try:
+                self.bot_loop.call_soon_threadsafe(self._bot_task.cancel)
+            except RuntimeError:
+                pass
+
+    def _close_window(self) -> None:
+        self._request_shutdown()
+        if self._bot_thread.is_alive():
+            self.after(100, self._close_window)
+        else:
+            self.destroy()
 
     def _poll_queue(self) -> None:
         while True:
@@ -402,7 +468,7 @@ class StaffTestApp(tk.Tk):
         self.log(f"Loaded {len(self.roles)} roles.")
 
     def _submit(self, coroutine) -> None:
-        if not client.is_ready():
+        if self._closing or not client.is_ready():
             coroutine.close()
             self.log("Bot is not ready yet.")
             return
@@ -468,7 +534,7 @@ class StaffTestApp(tk.Tk):
                         raise ValueError(f"Member {value} does not belong to server {server_id}.")
                 elif kind == "role":
                     value = resolve_role(value)
-                elif kind == "roles":
+                elif kind in ("roles", "optional_roles"):
                     value = [resolve_role(role) for role in value]
                 elif kind == "post":
                     value = await client.fetch_channel(int(value))
@@ -509,6 +575,20 @@ async def change_tags(thread_id, new_tags):
             raise ValueError(f"Tag '{tag_name}' is not available in forum {forum.id}.")
         applied_tags.append(tag)
     await thread.edit(applied_tags=applied_tags)
+
+async def _check_role_capacity(guild, role):
+    if len(ROLE_MAX_SLOTS) != len(ROLE_HIERARCHY):
+        raise ValueError("ROLE_MAX_SLOTS must have one limit for every role in ROLE_HIERARCHY.")
+    if role.id not in ROLE_HIERARCHY:
+        raise ValueError(f"No slot limit is configured for {role}.")
+    max_slots = ROLE_MAX_SLOTS[ROLE_HIERARCHY.index(role.id)]
+    occupied_slots = 0
+    async for guild_member in guild.fetch_members(limit=None):
+        if any(member_role.id == role.id for member_role in guild_member.roles):
+            occupied_slots += 1
+    if occupied_slots >= max_slots:
+        raise ValueError(f"Role {role} is full ({occupied_slots}/{max_slots} slots occupied).")
+
 
 async def recruit(interaction, member, team):
     forum = await client.fetch_channel(staff_tracking_forum_id)
@@ -571,12 +651,13 @@ async def recruit(interaction, member, team):
             raise ValueError(f"Staff role {STAFF_ROLE_ID} was not found in this server.")
         roles_to_add.append(staff_role)
 
+    await _check_role_capacity(member.guild, junior_role)
     await member.add_roles(*roles_to_add, reason="Staff recruitment")
 
     # Create an embed for the recruitment message
     embed = discord.Embed(
         title=f"**Recruitment**",
-        description=f"Recruited by: {promoter_role} {interaction.user.mention}\n"
+        description=f"Recruited by: [{promoter_role}] {interaction.user.mention}\n"
                     f"Recruited to team: {junior_role.mention}\n"
                     f"Date: {discord.utils.format_dt(discord.utils.utcnow())}",
         color=discord.Color.yellow()
@@ -592,21 +673,231 @@ async def recruit(interaction, member, team):
         await create_chanel(str(member), embed)
     print(f"Recruited {member} to team {team_group[1]}.")
 
-def promote(interaction, member, team, reason):
-    # Implement the promotion logic here
-    print(f"Promoting {member} in team {team} for reason: {reason}")
+async def promote(interaction, member, team, reason):
+    target_role_id = getattr(team, "id", team)
+    required_role_ids = PROMOTION_REQUIREMENTS_MEMBER.get(target_role_id)
+    if not required_role_ids:
+        raise ValueError(f"No promotion requirements are configured for {team}.")
 
-def demote(interaction, member, team, reason):
-    # Implement the demotion logic here
-    print(f"Demoting {member} in team {team} for reason: {reason}")
+    actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
+    is_local = isinstance(interaction, LocalInteraction)
+    if not is_local and not any(
+        target_role_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role_id, ())
+        for role_id in actor_roles
+    ):
+        raise ValueError("You do not have permission to promote members to this rank.")
+
+    member_role_ids = {role.id for role in member.roles}
+    if target_role_id in member_role_ids:
+        raise ValueError("This member already has the destination rank.")
+    if not set(required_role_ids).issubset(member_role_ids):
+        raise ValueError("This member does not have the required rank for this promotion.")
+    if STAFF_ROLE_ID in required_role_ids:
+        raise ValueError("A promotion cannot replace the staff role.")
+    if not reason.strip():
+        raise ValueError("A promotion reason is required.")
+
+    guild_roles = {role.id: role for role in await member.guild.fetch_roles()}
+    target_role = guild_roles.get(target_role_id)
+    if target_role is None:
+        raise ValueError("The destination role was not found in this server.")
+    await _check_role_capacity(member.guild, target_role)
+    previous_roles = [role for role in member.roles if role.id in required_role_ids]
+    promoter_role = next(
+        (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles),
+        None,
+    )
+    promoter_label = promoter_role.mention if promoter_role is not None else "Local test app"
+
+    forum = await client.fetch_channel(staff_tracking_forum_id)
+    if not isinstance(forum, discord.ForumChannel):
+        raise ValueError(f"Channel {staff_tracking_forum_id} is not a forum channel.")
+    if forum.guild.id != member.guild.id:
+        raise ValueError("The staff forum and member must belong to the same server.")
+    post = next((thread for thread in forum.threads if thread.name == str(member)), None)
+    if post is None:
+        async for thread in forum.archived_threads(limit=None):
+            if thread.name == str(member):
+                post = thread
+                break
+    if post is not None and post.archived:
+        post = await post.edit(archived=False)
+
+    updated_roles = [
+        role for role in member.roles
+        if role.id not in required_role_ids and not role.is_default()
+    ]
+    updated_roles.append(target_role)
+    await member.edit(roles=updated_roles, reason=reason)
+
+    previous_mentions = ", ".join(role.mention for role in previous_roles)
+    embed = discord.Embed(
+        title="**Promotion**",
+        description=f"Promoted by: {promoter_label} {interaction.user.mention}\n"
+                    f"Previous and new rank: {previous_mentions} \N{RIGHTWARDS ARROW} {target_role.mention}\n"
+                    f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\n"
+                    f"Reason: {reason}",
+        color=discord.Color.green(),
+    )
+    if post is not None:
+        await post.send(embed=embed)
+    else:
+        await forum.create_thread(name=str(member), embed=embed)
+    print(f"Promoted {member} to {target_role}.")
+
+async def demote(interaction, member, from_role, to_roles, reason):
+    source_id = getattr(from_role, "id", from_role)
+    target_ids = {getattr(role, "id", role) for role in (to_roles or [])}
+    member_roles = {role.id: role for role in member.roles}
+    if source_id not in member_roles or source_id not in DEMOTION_REQUIREMENTS:
+        raise ValueError("Select a configured rank that this member currently holds.")
+    if source_id in target_ids or not target_ids.issubset(DEMOTION_REQUIREMENTS[source_id]):
+        raise ValueError("The selected replacement ranks are not allowed for this demotion.")
+    if target_ids.intersection(member_roles):
+        raise ValueError("This member already holds a selected replacement rank.")
+    if not reason.strip():
+        raise ValueError("A demotion reason is required.")
+
+    actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
+    allowed_ids = {
+        target_id for role_id in actor_roles
+        for target_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role_id, ())
+    }
+    if not isinstance(interaction, LocalInteraction) and not ({source_id} | target_ids).issubset(allowed_ids):
+        raise ValueError("You do not have permission to manage the selected ranks.")
+
+    remaining_ids = (set(member_roles) - {source_id}) | target_ids
+    management_ids = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+    if len(remaining_ids.intersection(management_ids)) > 1:
+        raise ValueError("A member can hold only one management rank at a time.")
+
+    guild_roles = {role.id: role for role in await member.guild.fetch_roles()}
+    if not target_ids.issubset(guild_roles):
+        raise ValueError("A selected replacement rank was not found in this server.")
+    replacements = [guild_roles[role_id] for role_id in sorted(target_ids, key=ROLE_HIERARCHY.index)]
+    for role in replacements:
+        await _check_role_capacity(member.guild, role)
+
+    forum = await client.fetch_channel(staff_tracking_forum_id)
+    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != member.guild.id:
+        raise ValueError("The staff forum must belong to the member's server.")
+    post = next((thread for thread in forum.threads if thread.name == str(member)), None)
+    if post is None:
+        async for thread in forum.archived_threads(limit=None):
+            if thread.name == str(member):
+                post = thread
+                break
+    if post is not None and post.archived:
+        post = await post.edit(archived=False)
+
+    updated_roles = [role for role in member.roles if role.id != source_id and not role.is_default()]
+    await member.edit(roles=[*updated_roles, *replacements], reason=reason)
+    promoter_role = next(
+        (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
+    )
+    promoter_label = promoter_role.mention if promoter_role is not None else "Local test app"
+    new_mentions = ", ".join(role.mention for role in replacements) or "None"
+    embed = discord.Embed(
+        title="**Demotion**",
+        description=f"Demoted by: {promoter_label} {interaction.user.mention}\n"
+                    f"Previous and new rank: {member_roles[source_id].mention} \N{RIGHTWARDS ARROW} {new_mentions}\n"
+                    f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\n"
+                    f"Reason: {reason}",
+        color=discord.Color.red(),
+    )
+    if post is not None:
+        await post.send(embed=embed)
+    else:
+        await forum.create_thread(name=str(member), embed=embed)
+    print(f"Demoted {member} from {member_roles[source_id]} to {new_mentions}.")
 
 def special_recruit(interaction, member, reason, to_role):
     # Implement the special recruit logic here
     print(f"Special recruiting {member} for reason: {reason} to role: {to_role}")
 
-def special_promote(interaction, member, reason, from_roles, to_roles):
-    # Implement the special promote logic here
-    print(f"Special promoting {member} for reason: {reason} from roles: {from_roles} to roles: {to_roles}")
+def _special_promotion_level(role_id):
+    management = [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID, CEO_ROLE_ID]
+    if role_id in management:
+        return 3 + management.index(role_id)
+    return next((group.index(role_id) for group in TEAM_MAPPING if role_id in group), -1)
+
+
+def _special_promotion_targets(member, source_ids):
+    held_ids = {role.id for role in member.roles}
+    if not source_ids or not source_ids.issubset(held_ids):
+        return set()
+    if any(_special_promotion_level(role_id) < 0 for role_id in source_ids):
+        return set()
+    highest_source = max(_special_promotion_level(role_id) for role_id in source_ids)
+    management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+    remaining_management = (held_ids - source_ids).intersection(management)
+    return {
+        role_id for role_id in ROLE_HIERARCHY
+        if role_id not in held_ids
+        and _special_promotion_level(role_id) > highest_source
+        and not (remaining_management and role_id in management)
+    }
+
+
+async def special_promote(interaction, member, reason, from_roles, to_roles):
+    source_ids = {getattr(role, "id", role) for role in from_roles}
+    target_ids = {getattr(role, "id", role) for role in to_roles}
+    if not target_ids or not target_ids.issubset(_special_promotion_targets(member, source_ids)):
+        raise ValueError("Select held previous ranks and strictly higher new ranks for special promotion.")
+    if not reason.strip():
+        raise ValueError("A special promotion reason is required.")
+    actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
+    allowed_ids = {
+        target_id for role_id in actor_roles
+        for target_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role_id, ())
+    }
+    if not isinstance(interaction, LocalInteraction) and not (source_ids | target_ids).issubset(allowed_ids):
+        raise ValueError("You do not have permission to manage the selected ranks.")
+    held_ids = {role.id for role in member.roles}
+    management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+    if len(((held_ids - source_ids) | target_ids).intersection(management)) > 1:
+        raise ValueError("A member can hold only one management rank at a time.")
+    guild_roles = {role.id: role for role in await member.guild.fetch_roles()}
+    if not target_ids.issubset(guild_roles):
+        raise ValueError("A selected destination rank was not found in this server.")
+    replacements = [guild_roles[role_id] for role_id in sorted(target_ids, key=ROLE_HIERARCHY.index)]
+    for role in replacements:
+        await _check_role_capacity(member.guild, role)
+
+    forum = await client.fetch_channel(staff_tracking_forum_id)
+    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != member.guild.id:
+        raise ValueError("The staff forum must belong to the member's server.")
+    post = next((thread for thread in forum.threads if thread.name == str(member)), None)
+    if post is None:
+        async for thread in forum.archived_threads(limit=None):
+            if thread.name == str(member):
+                post = thread
+                break
+    if post is not None and post.archived:
+        post = await post.edit(archived=False)
+
+    previous_roles = [role for role in member.roles if role.id in source_ids]
+    preserved_roles = [role for role in member.roles if role.id not in source_ids and not role.is_default()]
+    await member.edit(roles=[*preserved_roles, *replacements], reason=reason)
+    promoter_role = next(
+        (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
+    )
+    promoter_label = promoter_role.mention if promoter_role is not None else "Local test app"
+    previous_mentions = ", ".join(role.mention for role in previous_roles)
+    new_mentions = ", ".join(role.mention for role in replacements)
+    embed = discord.Embed(
+        title="**Special Promotion**",
+        description=f"Promoted by: {promoter_label} {interaction.user.mention}\n"
+                    f"Previous and new rank: {previous_mentions} \N{RIGHTWARDS ARROW} {new_mentions}\n"
+                    f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\n"
+                    f"Reason: {reason}",
+        color=discord.Color.green(),
+    )
+    if post is not None:
+        await post.send(embed=embed)
+    else:
+        await forum.create_thread(name=str(member), embed=embed)
+    print(f"Special promoted {member} to {new_mentions}.")
 
 def special_demote(interaction, member, reason, from_roles, to_roles):
     # Implement the special demote logic here
@@ -636,7 +927,7 @@ ACTION_FORMS = {
     "Change tags": (change_tags, [("thread_id", "thread_id"), ("new_tags", "tags")]),
     "Recruit": (recruit, [("member", "user"), ("team", "role")]),
     "Promote": (promote, [("member", "user"), ("team", "role"), ("reason", "text")]),
-    "Demote": (demote, [("member", "user"), ("team", "role"), ("reason", "text")]),
+    "Demote": (demote, [("member", "user"), ("from_role", "role"), ("to_roles", "optional_roles"), ("reason", "text")]),
     "Special recruit": (special_recruit, [("member", "user"), ("reason", "text"), ("to_role", "role")]),
     "Special promote": (
         special_promote,
@@ -663,14 +954,19 @@ class ActionDialog(tk.Toplevel):
         self.transient(app)
         _, params = ACTION_FORMS[title]
         self.widgets: dict[str, tuple[str, tk.Widget]] = {}
+        self._member_refresh = None
+        self._member_future = None
+        self._eligible_teams = set()
+        self._loaded_member = None
+        self._role_counts = {}
 
         form = ttk.Frame(self, padding=10)
         form.pack(fill="both", expand=True)
         form.columnconfigure(1, weight=1)
         for row, (name, kind) in enumerate(params):
             ttk.Label(form, text=name).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=3)
-            if kind in ("roles", "tags"):
-                values = list(app.roles) if kind == "roles" else [f"{tag} ({tag_id})" for tag, tag_id in FORUM_TAGS.items()]
+            if kind in ("roles", "optional_roles", "tags"):
+                values = list(app.roles) if kind in ("roles", "optional_roles") else [f"{tag} ({tag_id})" for tag, tag_id in FORUM_TAGS.items()]
                 widget = tk.Listbox(form, selectmode="multiple", exportselection=False, width=50,
                                     height=min(8, max(len(values), 1)))
                 for value in values:
@@ -681,18 +977,179 @@ class ActionDialog(tk.Toplevel):
                 widget = ttk.Entry(form, width=50)
             widget.grid(row=row, column=1, sticky="ew", pady=3)
             self.widgets[name] = (kind, widget)
-        ttk.Button(form, text="Run", command=self.submit).grid(row=len(params), column=1, sticky="e", pady=8)
+        self.run_button = ttk.Button(form, text="Run", command=self.submit)
+        self.run_button.grid(row=len(params), column=1, sticky="e", pady=8)
+        if self.action in ("Recruit", "Promote", "Demote"):
+            self._member_var = tk.StringVar()
+            self.widgets["member"][1].configure(textvariable=self._member_var)
+            self._member_var.trace_add("write", self._member_changed)
+            if self.action == "Demote":
+                self.widgets["from_role"][1].bind("<<ComboboxSelected>>", self._update_demotion_targets)
+                self.widgets["to_roles"][1].bind("<<ListboxSelect>>", self._update_demotion_targets)
+            else:
+                self.widgets["team"][1].bind("<<ComboboxSelected>>", self._team_selected)
+            self._member_changed()
         self.grab_set()
 
+    def _member_changed(self, *args) -> None:
+        if self._member_refresh is not None:
+            self.after_cancel(self._member_refresh)
+        self._member_future = None
+        self._eligible_teams.clear()
+        self._loaded_member = None
+        self._role_counts = {}
+        field = "from_role" if self.action == "Demote" else "team"
+        team_widget = self.widgets[field][1]
+        team_widget.set("")
+        team_widget.configure(values=(), state="disabled")
+        if self.action == "Demote":
+            targets = self.widgets["to_roles"][1]
+            targets.configure(state="normal")
+            targets.delete(0, "end")
+            targets.configure(state="disabled")
+        self.run_button.configure(state="disabled")
+        self._member_refresh = self.after(350, self._load_member_teams)
+
+    def _load_member_teams(self) -> None:
+        self._member_refresh = None
+        member_id = self.widgets["member"][1].get().strip()
+        ids = self.app._ids()
+        if not member_id.isdigit() or ids is None or not client.is_ready():
+            return
+
+        async def fetch_member():
+            guild = await client.fetch_guild(ids[0])
+            member = await guild.fetch_member(int(member_id))
+            counts = {}
+            async for guild_member in guild.fetch_members(limit=None):
+                for role in guild_member.roles:
+                    counts[role.id] = counts.get(role.id, 0) + 1
+            return member, counts
+
+        self._member_future = asyncio.run_coroutine_threadsafe(fetch_member(), self.app.bot_loop)
+        self._poll_member_teams(self._member_future, ids[0])
+
+    def _poll_member_teams(self, future, server_id) -> None:
+        if not self.winfo_exists() or future is not self._member_future:
+            return
+        if not future.done():
+            self.app.after(100, lambda: self._poll_member_teams(future, server_id))
+            return
+        try:
+            member, counts = future.result()
+        except Exception as error:
+            self.app.log(f"Could not load member teams: {error}")
+            self._member_changed()
+            if self._member_refresh is not None:
+                self.after_cancel(self._member_refresh)
+            self._member_refresh = self.after(10000, self._load_member_teams)
+            return
+        if self.app._ids() is None or self.app._ids()[0] != server_id:
+            self._member_changed()
+            return
+        self._loaded_member = member
+        self._role_counts = counts
+        self._eligible_teams = set(self._available_teams(member))
+        field = "from_role" if self.action == "Demote" else "team"
+        picker = self.widgets[field][1]
+        if picker.get() not in self._eligible_teams:
+            picker.set("")
+        picker.configure(
+            values=[label for label in self.app.roles if label in self._eligible_teams],
+            state="readonly" if self._eligible_teams else "disabled",
+        )
+        if self.action == "Demote":
+            self._update_demotion_targets()
+        else:
+            self._team_selected()
+        if not self._eligible_teams:
+            self.app.log(f"No available teams for this member for {self.action.lower()}.")
+        self._member_refresh = self.after(10000, self._load_member_teams)
+
+    def _role_has_space(self, role_id):
+        if len(ROLE_MAX_SLOTS) != len(ROLE_HIERARCHY) or role_id not in ROLE_HIERARCHY:
+            return False
+        return self._role_counts.get(role_id, 0) < ROLE_MAX_SLOTS[ROLE_HIERARCHY.index(role_id)]
+
+    def _available_teams(self, member):
+        member_role_ids = {role.id for role in member.roles}
+        available = []
+        for label, role in self.app.roles.items():
+            if role.guild.id != member.guild.id:
+                continue
+            if self.action == "Recruit":
+                blocked = RECRUIT_REQUIREMENTS_MEMBER.get(role.id)
+                eligible = blocked is not None and not member_role_ids.intersection(blocked)
+                eligible = eligible and self._role_has_space(role.id)
+            elif self.action == "Demote":
+                eligible = role.id in member_role_ids and role.id in DEMOTION_REQUIREMENTS
+            else:
+                required = PROMOTION_REQUIREMENTS_MEMBER.get(role.id)
+                eligible = (
+                    bool(required)
+                    and role.id not in member_role_ids
+                    and STAFF_ROLE_ID not in required
+                    and set(required).issubset(member_role_ids)
+                    and self._role_has_space(role.id)
+                )
+            if eligible:
+                available.append(label)
+        return available
+
+    def _update_demotion_targets(self, event=None) -> None:
+        picker = self.widgets["from_role"][1]
+        targets = self.widgets["to_roles"][1]
+        selected = {targets.get(index) for index in targets.curselection()}
+        source = self.app.roles.get(picker.get())
+        targets.configure(state="normal")
+        targets.delete(0, "end")
+        valid_source = self._loaded_member is not None and picker.get() in self._eligible_teams
+        if not valid_source:
+            targets.configure(state="disabled")
+            self.run_button.configure(state="disabled")
+            return
+        held_ids = {role.id for role in self._loaded_member.roles}
+        management_ids = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+        remaining_management = (held_ids - {source.id}).intersection(management_ids)
+        candidates = [
+            label for label, role in self.app.roles.items()
+            if role.guild.id == self._loaded_member.guild.id
+            and role.id in DEMOTION_REQUIREMENTS[source.id]
+            and role.id not in held_ids
+            and self._role_has_space(role.id)
+            and not (remaining_management and role.id in management_ids)
+        ]
+        selected_management = next(
+            (label for label in candidates if label in selected and self.app.roles[label].id in management_ids), None,
+        )
+        for label in candidates:
+            if selected_management is not None and self.app.roles[label].id in management_ids and label != selected_management:
+                continue
+            targets.insert("end", label)
+            if label in selected:
+                targets.selection_set(targets.size() - 1)
+        targets.configure(state="normal" if targets.size() else "disabled")
+        self.run_button.configure(state="disabled" if len(remaining_management) > 1 else "normal")
+
+    def _team_selected(self, event=None) -> None:
+        selected = self.widgets["team"][1].get()
+        self.run_button.configure(state="normal" if selected in self._eligible_teams else "disabled")
+
     def submit(self) -> None:
+        if self.action == "Demote":
+            if self.widgets["from_role"][1].get() not in self._eligible_teams:
+                return
+        if self.action in ("Recruit", "Promote"):
+            if self.widgets["team"][1].get() not in self._eligible_teams:
+                return
         raw: dict = {}
         for name, (kind, widget) in self.widgets.items():
-            if kind in ("roles", "tags"):
+            if kind in ("roles", "optional_roles", "tags"):
                 picked = [widget.get(index) for index in widget.curselection()]
-                if not picked:
+                if not picked and kind != "optional_roles":
                     messagebox.showerror("Missing value", f"Select at least one entry for '{name}'.", parent=self)
                     return
-                raw[name] = [self.app.roles[item] for item in picked] if kind == "roles" else [item.rsplit(" (", 1)[0] for item in picked]
+                raw[name] = [self.app.roles[item] for item in picked] if kind in ("roles", "optional_roles") else [item.rsplit(" (", 1)[0] for item in picked]
             elif kind == "role":
                 role = self.app.roles.get(widget.get())
                 if role is None:
@@ -709,5 +1166,18 @@ class ActionDialog(tk.Toplevel):
         if self.app.run_form(self.action, raw):
             self.destroy()
 
+    def destroy(self) -> None:
+        if self._member_refresh is not None:
+            self.after_cancel(self._member_refresh)
+            self._member_refresh = None
+        if self._member_future is not None:
+            self._member_future.cancel()
+        super().destroy()
+
 if __name__ == "__main__":
-    StaffTestApp().mainloop()
+    app = StaffTestApp()
+    try:
+        app.mainloop()
+    finally:
+        app._request_shutdown()
+        app._bot_thread.join()
