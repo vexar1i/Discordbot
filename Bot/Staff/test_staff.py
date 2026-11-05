@@ -283,9 +283,68 @@ DEMOTION_REQUIREMENTS = {
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Special Recruitment requirements
+# Destination rank -> member roles that block recruitment into that rank.
+SPECIAL_RECRUIT_REQUIREMENTS_MEMBER = {
+    CEO_ROLE_ID: [CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID],
+    COO_ROLE_ID: [CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID],
+    MANAGER_ROLE_ID: [CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID],
+    JUNIOR_MANAGER_ROLE_ID: [CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID],
+    HEAD_DISCORD_MOD_ROLE_ID: [JR_DISCORD_MOD_ROLE_ID, DISCORD_MOD_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID],
+    DISCORD_MOD_ROLE_ID: [JR_DISCORD_MOD_ROLE_ID, DISCORD_MOD_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID],
+    JR_DISCORD_MOD_ROLE_ID: [JR_DISCORD_MOD_ROLE_ID, DISCORD_MOD_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID],
+    HEAD_EVENT_TEAM_ROLE_ID: [JR_EVENT_TEAM_ROLE_ID, EVENT_TEAM_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID],
+    EVENT_TEAM_ROLE_ID: [JR_EVENT_TEAM_ROLE_ID, EVENT_TEAM_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID],
+    JR_EVENT_TEAM_ROLE_ID: [JR_EVENT_TEAM_ROLE_ID, EVENT_TEAM_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID],
+    HEAD_DRIVE_MOD_ROLE_ID: [JR_DRIVE_MOD_ROLE_ID, DRIVE_MOD_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID],
+    DRIVE_MOD_ROLE_ID: [JR_DRIVE_MOD_ROLE_ID, DRIVE_MOD_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID],
+    JR_DRIVE_MOD_ROLE_ID: [JR_DRIVE_MOD_ROLE_ID, DRIVE_MOD_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID],
+    HEAD_TRACKERS_MANAGER_ROLE_ID: [JR_TRACKERS_MANAGER_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID],
+    TRACKERS_MANAGER_ROLE_ID: [JR_TRACKERS_MANAGER_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID],
+    JR_TRACKERS_MANAGER_ROLE_ID: [JR_TRACKERS_MANAGER_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID],
+    HEAD_RECRUITER_ROLE_ID: [JR_RECRUITER_ROLE_ID, RECRUITER_ROLE_ID, HEAD_RECRUITER_ROLE_ID],
+    RECRUITER_ROLE_ID: [JR_RECRUITER_ROLE_ID, RECRUITER_ROLE_ID, HEAD_RECRUITER_ROLE_ID],
+    JR_RECRUITER_ROLE_ID: [JR_RECRUITER_ROLE_ID, RECRUITER_ROLE_ID, HEAD_RECRUITER_ROLE_ID],
+    HEAD_WEBSITE_ROLE_ID: [JR_WEBSITE_ROLE_ID, WEBSITE_ROLE_ID, HEAD_WEBSITE_ROLE_ID],
+    WEBSITE_ROLE_ID: [JR_WEBSITE_ROLE_ID, WEBSITE_ROLE_ID, HEAD_WEBSITE_ROLE_ID],
+    JR_WEBSITE_ROLE_ID: [JR_WEBSITE_ROLE_ID, WEBSITE_ROLE_ID, HEAD_WEBSITE_ROLE_ID],
+    HEAD_MEDIA_ROLE_ID: [JR_MEDIA_ROLE_ID, MEDIA_ROLE_ID, HEAD_MEDIA_ROLE_ID],
+    MEDIA_ROLE_ID: [JR_MEDIA_ROLE_ID, MEDIA_ROLE_ID, HEAD_MEDIA_ROLE_ID],
+    JR_MEDIA_ROLE_ID: [JR_MEDIA_ROLE_ID, MEDIA_ROLE_ID, HEAD_MEDIA_ROLE_ID],
+}
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Special Promotion requirements
+# Previous rank -> permitted destination ranks. An empty list disables promotion from that rank.
+SPECIAL_PROMOTION_REQUIREMENTS_MEMBER = {
+    CEO_ROLE_ID: [],
+    COO_ROLE_ID: [],
+    MANAGER_ROLE_ID: [COO_ROLE_ID],
+    JUNIOR_MANAGER_ROLE_ID: [MANAGER_ROLE_ID, COO_ROLE_ID],
+    HEAD_DISCORD_MOD_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    HEAD_EVENT_TEAM_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    HEAD_DRIVE_MOD_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    HEAD_TRACKERS_MANAGER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    HEAD_RECRUITER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    HEAD_WEBSITE_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    HEAD_MEDIA_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    DISCORD_MOD_ROLE_ID: [HEAD_DISCORD_MOD_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    JR_DISCORD_MOD_ROLE_ID: [DISCORD_MOD_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    EVENT_TEAM_ROLE_ID: [HEAD_EVENT_TEAM_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    JR_EVENT_TEAM_ROLE_ID: [EVENT_TEAM_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    DRIVE_MOD_ROLE_ID: [HEAD_DRIVE_MOD_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    JR_DRIVE_MOD_ROLE_ID: [DRIVE_MOD_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    TRACKERS_MANAGER_ROLE_ID: [HEAD_TRACKERS_MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    JR_TRACKERS_MANAGER_ROLE_ID: [TRACKERS_MANAGER_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    RECRUITER_ROLE_ID: [HEAD_RECRUITER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    JR_RECRUITER_ROLE_ID: [RECRUITER_ROLE_ID, HEAD_RECRUITER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    WEBSITE_ROLE_ID: [HEAD_WEBSITE_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    JR_WEBSITE_ROLE_ID: [WEBSITE_ROLE_ID, HEAD_WEBSITE_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    MEDIA_ROLE_ID: [HEAD_MEDIA_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+    JR_MEDIA_ROLE_ID: [MEDIA_ROLE_ID, HEAD_MEDIA_ROLE_ID, JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID],
+}
+SPECIAL_PROMOTION_INTERACTION_USER_ROLES = [
+    CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID,
+]
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Kick requirements
@@ -534,6 +593,8 @@ class StaffTestApp(tk.Tk):
                         raise ValueError(f"Member {value} does not belong to server {server_id}.")
                 elif kind == "role":
                     value = resolve_role(value)
+                elif kind == "staff_scope":
+                    value = None if value == "Whole staff" else resolve_role(value)
                 elif kind in ("roles", "optional_roles"):
                     value = [resolve_role(role) for role in value]
                 elif kind == "post":
@@ -811,42 +872,118 @@ async def demote(interaction, member, from_role, to_roles, reason):
         await forum.create_thread(name=str(member), embed=embed)
     print(f"Demoted {member} from {member_roles[source_id]} to {new_mentions}.")
 
-def special_recruit(interaction, member, reason, to_role):
-    # Implement the special recruit logic here
-    print(f"Special recruiting {member} for reason: {reason} to role: {to_role}")
+def _special_recruit_targets(member):
+    held_ids = {role.id for role in member.roles}
+    management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+    return {
+        role_id for role_id, blocked_ids in SPECIAL_RECRUIT_REQUIREMENTS_MEMBER.items()
+        if role_id in ROLE_HIERARCHY
+        and role_id not in held_ids
+        and not held_ids.intersection(blocked_ids)
+        and not (role_id in management and held_ids.intersection(management))
+        and not any(role_id in group and held_ids.intersection(group) for group in TEAM_MAPPING)
+    }
 
-def _special_promotion_level(role_id):
-    management = [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID, CEO_ROLE_ID]
-    if role_id in management:
-        return 3 + management.index(role_id)
-    return next((group.index(role_id) for group in TEAM_MAPPING if role_id in group), -1)
 
+async def special_recruit(interaction, member, reason, to_role):
+    target_id = getattr(to_role, "id", to_role)
+    if target_id not in _special_recruit_targets(member):
+        raise ValueError("Select a configured rank in a team the member has not already joined, or an available management rank.")
+    if not reason.strip():
+        raise ValueError("A special recruitment reason is required.")
+    actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
+    if not isinstance(interaction, LocalInteraction) and not any(
+        target_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role_id, ()) for role_id in actor_roles
+    ):
+        raise ValueError("You do not have permission to recruit members to this rank.")
+    guild_roles = {role.id: role for role in await member.guild.fetch_roles()}
+    target_role = guild_roles.get(target_id)
+    if target_role is None:
+        raise ValueError("The destination rank was not found in this server.")
+    roles_to_add = [target_role]
+    if STAFF_ROLE_ID not in {role.id for role in member.roles}:
+        staff_role = guild_roles.get(STAFF_ROLE_ID)
+        if staff_role is None:
+            raise ValueError("The staff role was not found in this server.")
+        roles_to_add.append(staff_role)
+    await _check_role_capacity(member.guild, target_role)
+
+    forum = await client.fetch_channel(staff_tracking_forum_id)
+    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != member.guild.id:
+        raise ValueError("The staff forum must belong to the member's server.")
+    post = next((thread for thread in forum.threads if thread.name == str(member)), None)
+    if post is None:
+        async for thread in forum.archived_threads(limit=None):
+            if thread.name == str(member):
+                post = thread
+                break
+    if post is not None and post.archived:
+        post = await post.edit(archived=False)
+
+    await member.add_roles(*roles_to_add, reason=reason)
+    promoter_role = next(
+        (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
+    )
+    promoter_label = promoter_role.mention if promoter_role is not None else "Local test app"
+    embed = discord.Embed(
+        title="**Special Recruitment**",
+        description=f"Recruited by: {promoter_label} {interaction.user.mention}\n"
+                    f"Recruited to team: {target_role.mention}\n"
+                    f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\n"
+                    f"Reason: {reason}",
+        color=discord.Color.yellow(),
+    )
+    if post is not None:
+        await post.send(embed=embed)
+    else:
+        await forum.create_thread(name=str(member), embed=embed)
+    print(f"Special recruited {member} to {target_role}.")
 
 def _special_promotion_targets(member, source_ids):
     held_ids = {role.id for role in member.roles}
     if not source_ids or not source_ids.issubset(held_ids):
         return set()
-    if any(_special_promotion_level(role_id) < 0 for role_id in source_ids):
+    if not source_ids.issubset(SPECIAL_PROMOTION_REQUIREMENTS_MEMBER):
         return set()
-    highest_source = max(_special_promotion_level(role_id) for role_id in source_ids)
     management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
     remaining_management = (held_ids - source_ids).intersection(management)
+    possible = set().union(*(_special_promotion_options(role_id) for role_id in source_ids))
+    assignable_ids = {
+        role_id for permitted_roles in POSSIBLE_CHANGE_INTERACTION_USER.values()
+        for role_id in permitted_roles
+    }
     return {
-        role_id for role_id in ROLE_HIERARCHY
+        role_id for role_id in possible
         if role_id not in held_ids
-        and _special_promotion_level(role_id) > highest_source
+        and role_id in assignable_ids
         and not (remaining_management and role_id in management)
     }
 
+def _special_promotion_options(source_id):
+    return set(SPECIAL_PROMOTION_REQUIREMENTS_MEMBER.get(source_id, ())).intersection(ROLE_HIERARCHY)
+
+def _special_promotion_selection_valid(member, source_ids, target_ids):
+    if not target_ids or not target_ids.issubset(_special_promotion_targets(member, source_ids)):
+        return False
+    if not all(target_ids.intersection(_special_promotion_options(role_id)) for role_id in source_ids):
+        return False
+    management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+    held_ids = {role.id for role in member.roles}
+    if len(((held_ids - source_ids) | target_ids).intersection(management)) > 1:
+        return False
+    return not any(len(target_ids.intersection(group)) > 1 for group in TEAM_MAPPING)
 
 async def special_promote(interaction, member, reason, from_roles, to_roles):
     source_ids = {getattr(role, "id", role) for role in from_roles}
     target_ids = {getattr(role, "id", role) for role in to_roles}
-    if not target_ids or not target_ids.issubset(_special_promotion_targets(member, source_ids)):
-        raise ValueError("Select held previous ranks and strictly higher new ranks for special promotion.")
+    if not _special_promotion_selection_valid(member, source_ids, target_ids):
+        raise ValueError("Each previous rank needs a destination allowed by SPECIAL_PROMOTION_REQUIREMENTS_MEMBER; select at most one new rank per team and one management rank.")
     if not reason.strip():
         raise ValueError("A special promotion reason is required.")
     actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
+    management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+    if not isinstance(interaction, LocalInteraction) and not set(SPECIAL_PROMOTION_INTERACTION_USER_ROLES).intersection(actor_roles):
+        raise ValueError("Your roles do not permit special promotion.")
     allowed_ids = {
         target_id for role_id in actor_roles
         for target_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role_id, ())
@@ -899,13 +1036,65 @@ async def special_promote(interaction, member, reason, from_roles, to_roles):
         await forum.create_thread(name=str(member), embed=embed)
     print(f"Special promoted {member} to {new_mentions}.")
 
-def special_demote(interaction, member, reason, from_roles, to_roles):
-    # Implement the special demote logic here
-    print(f"Special demoting {member} for reason: {reason} from roles: {from_roles} to roles: {to_roles}")
+async def kick(interaction, member, reason, team=None):
+    if not reason.strip():
+        raise ValueError("A staff kick reason is required.")
+    held_roles = {role.id: role for role in member.roles}
+    staff_rank_ids = set(ROLE_HIERARCHY).intersection(held_roles)
+    if team is None:
+        removed_ids = staff_rank_ids | ({STAFF_ROLE_ID} & set(held_roles))
+    else:
+        role_id = getattr(team, "id", team)
+        if role_id not in staff_rank_ids:
+            raise ValueError("Select a staff rank this member currently holds.")
+        removed_ids = {role_id}
+        if not (staff_rank_ids - removed_ids) and STAFF_ROLE_ID in held_roles:
+            removed_ids.add(STAFF_ROLE_ID)
+    if not removed_ids:
+        raise ValueError("This member has no staff roles to remove.")
 
-def kick(interaction, member, reason):
-    # Implement the kick logic here
-    print(f"Kicking {member} from staff for reason: {reason}")
+    actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
+    allowed_ids = {
+        target_id for role_id in actor_roles
+        for target_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role_id, ())
+    }
+    if not isinstance(interaction, LocalInteraction):
+        if not allowed_ids or not (removed_ids - {STAFF_ROLE_ID}).issubset(allowed_ids):
+            raise ValueError("You do not have permission to remove all selected staff ranks.")
+
+    forum = await client.fetch_channel(staff_tracking_forum_id)
+    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != member.guild.id:
+        raise ValueError("The staff forum must belong to the member's server.")
+    post = next((thread for thread in forum.threads if thread.name == str(member)), None)
+    if post is None:
+        async for thread in forum.archived_threads(limit=None):
+            if thread.name == str(member):
+                post = thread
+                break
+    if post is not None and post.archived:
+        post = await post.edit(archived=False)
+
+    removed_roles = [role for role in member.roles if role.id in removed_ids]
+    await member.remove_roles(*removed_roles, reason=reason)
+    actor_role = next(
+        (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
+    )
+    actor_label = actor_role.mention if actor_role is not None else "Local test app"
+    removed_mentions = ", ".join(role.mention for role in removed_roles if role.id != STAFF_ROLE_ID) or "None"
+    scope = "Whole staff" if team is None else "Single rank"
+    embed = discord.Embed(
+        title="**Staff Kick**",
+        description=f"Kicked by: {actor_label} {interaction.user.mention}\n"
+                    f"Removed ranks: {removed_mentions}\n"
+                    f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\n"
+                    f"Reason: {reason}",
+        color=discord.Color.red(),
+    )
+    if post is not None:
+        await post.send(embed=embed)
+    else:
+        await forum.create_thread(name=str(member), embed=embed)
+    print(f"Removed {member} from {scope.lower()}: {removed_mentions}.")
 
 def blacklist(interaction, member, reason):
     # Implement the blacklist logic here
@@ -933,14 +1122,47 @@ ACTION_FORMS = {
         special_promote,
         [("member", "user"), ("reason", "text"), ("from_roles", "roles"), ("to_roles", "roles")],
     ),
-    "Special demote": (
-        special_demote,
-        [("member", "user"), ("reason", "text"), ("from_roles", "roles"), ("to_roles", "roles")],
-    ),
-    "Kick": (kick, [("member", "user"), ("reason", "text")]),
+    "Kick": (kick, [("member", "user"), ("team", "staff_scope"), ("reason", "text")]),
     "Blacklist": (blacklist, [("member", "user"), ("reason", "text")]),
     "Set veteran": (set_veteran, [("member", "user"), ("reason", "text")]),
 }
+
+
+class MultiRoleDropdown(ttk.Menubutton):
+    def __init__(self, parent):
+        self._summary = tk.StringVar(value="Select roles")
+        super().__init__(parent, textvariable=self._summary, width=47, direction="below")
+        self._menu = tk.Menu(self, tearoff=False)
+        self.configure(menu=self._menu)
+        self._choices = {}
+
+    def selected_values(self):
+        return [label for label, variable in self._choices.items() if variable.get()]
+
+    def set_values(self, values):
+        selected = set(self.selected_values())
+        self._menu.delete(0, "end")
+        self._choices = {}
+        for label in values:
+            variable = tk.BooleanVar(value=label in selected)
+            self._choices[label] = variable
+            self._menu.add_checkbutton(
+                label=label, variable=variable, command=self._selection_changed,
+            )
+        self.configure(state="normal" if self._choices else "disabled")
+        self._update_summary()
+
+    def _update_summary(self):
+        selected = self.selected_values()
+        if len(selected) == 1:
+            label = selected[0]
+            self._summary.set(label if len(label) <= 47 else label[:44] + "...")
+        else:
+            self._summary.set(f"{len(selected)} roles selected" if selected else "Select roles")
+
+    def _selection_changed(self):
+        self._update_summary()
+        self.event_generate("<<RoleSelectionChanged>>")
 
 
 class ActionDialog(tk.Toplevel):
@@ -965,13 +1187,15 @@ class ActionDialog(tk.Toplevel):
         form.columnconfigure(1, weight=1)
         for row, (name, kind) in enumerate(params):
             ttk.Label(form, text=name).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=3)
-            if kind in ("roles", "optional_roles", "tags"):
+            if self.action == "Special promote" and kind == "roles":
+                widget = MultiRoleDropdown(form)
+            elif kind in ("roles", "optional_roles", "tags"):
                 values = list(app.roles) if kind in ("roles", "optional_roles") else [f"{tag} ({tag_id})" for tag, tag_id in FORUM_TAGS.items()]
                 widget = tk.Listbox(form, selectmode="multiple", exportselection=False, width=50,
                                     height=min(8, max(len(values), 1)))
                 for value in values:
                     widget.insert("end", value)
-            elif kind == "role":
+            elif kind in ("role", "staff_scope"):
                 widget = ttk.Combobox(form, state="readonly", values=list(app.roles), width=47)
             else:
                 widget = ttk.Entry(form, width=50)
@@ -979,11 +1203,19 @@ class ActionDialog(tk.Toplevel):
             self.widgets[name] = (kind, widget)
         self.run_button = ttk.Button(form, text="Run", command=self.submit)
         self.run_button.grid(row=len(params), column=1, sticky="e", pady=8)
-        if self.action in ("Recruit", "Promote", "Demote"):
+        if self.action == "Special promote":
+            self._special_status = tk.StringVar()
+            ttk.Label(form, textvariable=self._special_status, wraplength=390).grid(
+                row=len(params) + 1, column=0, columnspan=2, sticky="w", pady=3,
+            )
+        if self.action in ("Recruit", "Promote", "Demote", "Special promote", "Kick"):
             self._member_var = tk.StringVar()
             self.widgets["member"][1].configure(textvariable=self._member_var)
             self._member_var.trace_add("write", self._member_changed)
-            if self.action == "Demote":
+            if self.action == "Special promote":
+                self.widgets["from_roles"][1].bind("<<RoleSelectionChanged>>", self._update_special_promotion_targets)
+                self.widgets["to_roles"][1].bind("<<RoleSelectionChanged>>", self._update_special_promotion_targets)
+            elif self.action == "Demote":
                 self.widgets["from_role"][1].bind("<<ComboboxSelected>>", self._update_demotion_targets)
                 self.widgets["to_roles"][1].bind("<<ListboxSelect>>", self._update_demotion_targets)
             else:
@@ -998,6 +1230,14 @@ class ActionDialog(tk.Toplevel):
         self._eligible_teams.clear()
         self._loaded_member = None
         self._role_counts = {}
+        if self.action == "Special promote":
+            self._special_status.set("")
+            for name in ("from_roles", "to_roles"):
+                widget = self.widgets[name][1]
+                widget.set_values([])
+            self.run_button.configure(state="disabled")
+            self._member_refresh = self.after(350, self._load_member_teams)
+            return
         field = "from_role" if self.action == "Demote" else "team"
         team_widget = self.widgets[field][1]
         team_widget.set("")
@@ -1021,9 +1261,10 @@ class ActionDialog(tk.Toplevel):
             guild = await client.fetch_guild(ids[0])
             member = await guild.fetch_member(int(member_id))
             counts = {}
-            async for guild_member in guild.fetch_members(limit=None):
-                for role in guild_member.roles:
-                    counts[role.id] = counts.get(role.id, 0) + 1
+            if self.action != "Kick":
+                async for guild_member in guild.fetch_members(limit=None):
+                    for role in guild_member.roles:
+                        counts[role.id] = counts.get(role.id, 0) + 1
             return member, counts
 
         self._member_future = asyncio.run_coroutine_threadsafe(fetch_member(), self.app.bot_loop)
@@ -1049,13 +1290,28 @@ class ActionDialog(tk.Toplevel):
             return
         self._loaded_member = member
         self._role_counts = counts
+        if self.action == "Special promote":
+            sources = self.widgets["from_roles"][1]
+            held_ids = {role.id for role in member.roles}
+            available_sources = []
+            for label, role in self.app.roles.items():
+                if role.guild.id != member.guild.id or role.id not in held_ids:
+                    continue
+                if role.id not in SPECIAL_PROMOTION_REQUIREMENTS_MEMBER:
+                    continue
+                available_sources.append(label)
+            sources.set_values(available_sources)
+            self._update_special_promotion_targets()
+            self._member_refresh = self.after(10000, self._load_member_teams)
+            return
         self._eligible_teams = set(self._available_teams(member))
         field = "from_role" if self.action == "Demote" else "team"
         picker = self.widgets[field][1]
         if picker.get() not in self._eligible_teams:
             picker.set("")
         picker.configure(
-            values=[label for label in self.app.roles if label in self._eligible_teams],
+            values=[label for label in self.app.roles if label in self._eligible_teams]
+                   + (["Whole staff"] if "Whole staff" in self._eligible_teams else []),
             state="readonly" if self._eligible_teams else "disabled",
         )
         if self.action == "Demote":
@@ -1083,6 +1339,8 @@ class ActionDialog(tk.Toplevel):
                 eligible = eligible and self._role_has_space(role.id)
             elif self.action == "Demote":
                 eligible = role.id in member_role_ids and role.id in DEMOTION_REQUIREMENTS
+            elif self.action == "Kick":
+                eligible = role.id in member_role_ids and role.id in ROLE_HIERARCHY
             else:
                 required = PROMOTION_REQUIREMENTS_MEMBER.get(role.id)
                 eligible = (
@@ -1094,6 +1352,8 @@ class ActionDialog(tk.Toplevel):
                 )
             if eligible:
                 available.append(label)
+        if self.action == "Kick" and member_role_ids.intersection([*ROLE_HIERARCHY, STAFF_ROLE_ID]):
+            available.append("Whole staff")
         return available
 
     def _update_demotion_targets(self, event=None) -> None:
@@ -1131,25 +1391,83 @@ class ActionDialog(tk.Toplevel):
         targets.configure(state="normal" if targets.size() else "disabled")
         self.run_button.configure(state="disabled" if len(remaining_management) > 1 else "normal")
 
+    def _update_special_promotion_targets(self, event=None) -> None:
+        sources = self.widgets["from_roles"][1]
+        targets = self.widgets["to_roles"][1]
+        source_ids = {self.app.roles[label].id for label in sources.selected_values()}
+        selected = set(targets.selected_values())
+        possible = (
+            _special_promotion_targets(self._loaded_member, source_ids)
+            if self._loaded_member is not None else set()
+        )
+        candidates = [
+            label for label, role in self.app.roles.items()
+            if role.id in possible and self._role_has_space(role.id)
+            and role.guild.id == self._loaded_member.guild.id
+        ]
+        management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+        selected_management = next(
+            (label for label in candidates if label in selected and self.app.roles[label].id in management), None,
+        )
+        available_targets = []
+        for label in candidates:
+            if selected_management is not None and self.app.roles[label].id in management and label != selected_management:
+                continue
+            if any(
+                self.app.roles[label].id in group
+                and any(other in selected and other != label and self.app.roles[other].id in group for other in candidates)
+                for group in TEAM_MAPPING
+            ):
+                continue
+            available_targets.append(label)
+        targets.set_values(available_targets)
+        target_ids = {self.app.roles[label].id for label in targets.selected_values()}
+        valid = self._loaded_member is not None and _special_promotion_selection_valid(self._loaded_member, source_ids, target_ids)
+        self.run_button.configure(state="normal" if valid else "disabled")
+        status = ""
+        if source_ids and self._loaded_member is not None:
+            remaining_management = [
+                role for role in self._loaded_member.roles
+                if role.id in management and role.id not in source_ids
+            ]
+            if remaining_management:
+                names = ", ".join(str(role) for role in remaining_management)
+                status = f"Management destinations unavailable: member already holds {names}."
+            elif possible and not candidates:
+                status = "No free slots in eligible destination ranks."
+            elif not possible:
+                status = "No higher assignable rank for the selected previous ranks."
+        self._special_status.set(status)
+
     def _team_selected(self, event=None) -> None:
         selected = self.widgets["team"][1].get()
         self.run_button.configure(state="normal" if selected in self._eligible_teams else "disabled")
 
     def submit(self) -> None:
+        if self.action == "Special promote":
+            source_ids = {self.app.roles[label].id for label in self.widgets["from_roles"][1].selected_values()}
+            target_ids = {self.app.roles[label].id for label in self.widgets["to_roles"][1].selected_values()}
+            if self._loaded_member is None or not _special_promotion_selection_valid(self._loaded_member, source_ids, target_ids):
+                return
         if self.action == "Demote":
             if self.widgets["from_role"][1].get() not in self._eligible_teams:
                 return
-        if self.action in ("Recruit", "Promote"):
+        if self.action in ("Recruit", "Promote", "Kick"):
             if self.widgets["team"][1].get() not in self._eligible_teams:
                 return
         raw: dict = {}
         for name, (kind, widget) in self.widgets.items():
             if kind in ("roles", "optional_roles", "tags"):
-                picked = [widget.get(index) for index in widget.curselection()]
+                picked = widget.selected_values() if isinstance(widget, MultiRoleDropdown) else [widget.get(index) for index in widget.curselection()]
                 if not picked and kind != "optional_roles":
                     messagebox.showerror("Missing value", f"Select at least one entry for '{name}'.", parent=self)
                     return
                 raw[name] = [self.app.roles[item] for item in picked] if kind in ("roles", "optional_roles") else [item.rsplit(" (", 1)[0] for item in picked]
+            elif kind == "staff_scope":
+                selection = widget.get()
+                if selection not in self._eligible_teams:
+                    return
+                raw[name] = selection
             elif kind == "role":
                 role = self.app.roles.get(widget.get())
                 if role is None:
@@ -1163,6 +1481,13 @@ class ActionDialog(tk.Toplevel):
                     messagebox.showerror("Invalid value", f"'{name}' needs {expected}.", parent=self)
                     return
                 raw[name] = text
+        if self.action == "Kick" and raw["team"] == "Whole staff":
+            if not messagebox.askyesno(
+                "Remove from whole staff?",
+                "Remove all configured staff ranks and the staff role from this member?",
+                parent=self,
+            ):
+                return
         if self.app.run_form(self.action, raw):
             self.destroy()
 
