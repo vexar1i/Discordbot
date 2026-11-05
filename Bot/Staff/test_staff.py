@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import contextlib
 import inspect
@@ -376,8 +377,11 @@ class TestClient(discord.Client):
         intents = discord.Intents.default()
         intents.members = True
         super().__init__(intents=intents)
-        # forum_handeling.py registers slash commands on client.tree; they are never synced here.
         self.tree = app_commands.CommandTree(self)
+
+    async def setup_hook(self):
+        await self.tree.sync(guild=GUILD_ID)
+        post_to_gui("log", "Synced /staff for the configured server.")
 
     async def on_ready(self):
         post_to_gui("log", f"Bot ready as {self.user}.")
@@ -695,6 +699,12 @@ def _staff_ban_record(member):
     return _load_staff_records().get("staff_bans", {}).get(str(member.guild.id), {}).get(str(member.id))
 
 
+def _ensure_not_self_managed(interaction, member):
+    actor_id = getattr(interaction.user, "id", None)
+    if actor_id is not None and actor_id == member.id:
+        raise ValueError("You cannot manage yourself. Ask another authorized staff manager.")
+
+
 def _ensure_not_staff_banned(member):
     if _staff_ban_record(member) is not None:
         raise ValueError("This member is banned from staff and cannot receive staff ranks.")
@@ -727,6 +737,7 @@ def _remove_staff_ban(member):
 
 
 async def recruit(interaction, member, team):
+    _ensure_not_self_managed(interaction, member)
     _ensure_not_staff_banned(member)
     forum, post = await _resolve_staff_post(member)
     if post is not None:
@@ -803,6 +814,7 @@ async def recruit(interaction, member, team):
     print(f"Recruited {member} to team {team_group[1]}.")
 
 async def promote(interaction, member, team, reason):
+    _ensure_not_self_managed(interaction, member)
     _ensure_not_staff_banned(member)
     target_role_id = getattr(team, "id", team)
     required_role_ids = PROMOTION_REQUIREMENTS_MEMBER.get(target_role_id)
@@ -876,6 +888,7 @@ async def promote(interaction, member, team, reason):
     print(f"Promoted {member} to {target_role}.")
 
 async def demote(interaction, member, from_role, to_roles, reason):
+    _ensure_not_self_managed(interaction, member)
     source_id = getattr(from_role, "id", from_role)
     target_ids = {getattr(role, "id", role) for role in (to_roles or [])}
     member_roles = {role.id: role for role in member.roles}
@@ -957,6 +970,7 @@ def _special_recruit_targets(member):
 
 
 async def special_recruit(interaction, member, reason, to_role):
+    _ensure_not_self_managed(interaction, member)
     _ensure_not_staff_banned(member)
     target_id = getattr(to_role, "id", to_role)
     if target_id not in _special_recruit_targets(member):
@@ -1037,6 +1051,7 @@ def _special_promotion_selection_valid(member, source_ids, target_ids):
     return not any(len(target_ids.intersection(group)) > 1 for group in TEAM_MAPPING)
 
 async def special_promote(interaction, member, reason, from_roles, to_roles):
+    _ensure_not_self_managed(interaction, member)
     _ensure_not_staff_banned(member)
     source_ids = {getattr(role, "id", role) for role in from_roles}
     target_ids = {getattr(role, "id", role) for role in to_roles}
@@ -1101,6 +1116,7 @@ async def special_promote(interaction, member, reason, from_roles, to_roles):
     print(f"Special promoted {member} to {new_mentions}.")
 
 async def kick(interaction, member, reason, team=None):
+    _ensure_not_self_managed(interaction, member)
     if not reason.strip():
         raise ValueError("A staff kick reason is required.")
     held_roles = {role.id: role for role in member.roles}
@@ -1156,6 +1172,7 @@ async def kick(interaction, member, reason, team=None):
     print(f"Removed {member} from {scope.lower()}: {removed_mentions}.")
 
 async def blacklist(interaction, member, reason):
+    _ensure_not_self_managed(interaction, member)
     if not reason.strip():
         raise ValueError("A staff ban reason is required.")
     removed_roles = [role for role in member.roles if role.id in {*ROLE_HIERARCHY, STAFF_ROLE_ID}]
@@ -1195,6 +1212,7 @@ async def blacklist(interaction, member, reason):
     print(f"Banned {member} from staff.")
 
 async def remove_blacklist(interaction, member, reason):
+    _ensure_not_self_managed(interaction, member)
     if not reason.strip():
         raise ValueError("A reason for removing the staff blacklist is required.")
     if _staff_ban_record(member) is None:
@@ -1227,6 +1245,7 @@ async def remove_blacklist(interaction, member, reason):
 
 
 async def _change_staff_status(interaction, member, reason, status):
+    _ensure_not_self_managed(interaction, member)
     if not reason.strip():
         raise ValueError("A staff status change reason is required.")
     if _staff_ban_record(member) is not None:
@@ -1244,7 +1263,7 @@ async def _change_staff_status(interaction, member, reason, status):
         raise ValueError("You do not have permission to change this member's staff status.")
     forum, post = await _resolve_staff_post(member)
     _staff_status_tags(forum, status, post)
-    if status == "Retired":
+    if staff_roles:
         await member.remove_roles(*staff_roles, reason=reason)
     actor_role = next(
         (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
@@ -1257,6 +1276,9 @@ async def _change_staff_status(interaction, member, reason, status):
     else:
         title = "**Veteran**"
         description = f"Set by: {actor_label}\n"
+        if staff_roles:
+            removed_mentions = ", ".join(role.mention for role in staff_roles if role.id != STAFF_ROLE_ID) or "None"
+            description += f"Removed ranks: {removed_mentions}\n"
     embed = discord.Embed(
         title=title,
         description=description + f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\nReason: {reason}",
@@ -1293,6 +1315,368 @@ ACTION_FORMS = {
     "Retire": (retire, [("member", "user"), ("reason", "text")]),
     "Set veteran": (set_veteran, [("member", "user"), ("reason", "text")]),
 }
+
+
+class StaffPanelSelect(discord.ui.Select):
+    def __init__(self, panel, field, options, row, multiple=False, optional=False):
+        super().__init__(
+            placeholder={"action": "Action", "sources": "Previous ranks", "targets": "Destination ranks", "tags": "Forum tags"}[field],
+            options=options,
+            min_values=0 if optional else 1,
+            max_values=len(options) if multiple else 1,
+            row=row,
+        )
+        self.panel = panel
+        self.field = field
+
+    async def callback(self, interaction):
+        if self.panel.lock.locked():
+            await interaction.response.send_message("An operation is already in progress.", ephemeral=True)
+            return
+        await interaction.response.defer()
+        async with self.panel.lock:
+            if self.field == "action":
+                self.panel.action = self.values[0]
+                self.panel.sources.clear()
+                self.panel.targets.clear()
+                self.panel.tags.clear()
+                self.panel.reason = ""
+            else:
+                setattr(self.panel, self.field, set(self.values))
+            await self.panel.refresh(interaction)
+
+
+class StaffReasonModal(discord.ui.Modal, title="Staff action reason"):
+    reason = discord.ui.TextInput(label="Reason", style=discord.TextStyle.paragraph, max_length=1000)
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+        self.reason.default = panel.reason
+
+    async def on_submit(self, interaction):
+        if interaction.user.id != self.panel.owner_id or self.panel.is_finished():
+            await interaction.response.send_message("This staff panel is no longer available.", ephemeral=True)
+            return
+        if self.panel.lock.locked():
+            await interaction.response.send_message("An operation is already in progress.", ephemeral=True)
+            return
+        await interaction.response.defer()
+        async with self.panel.lock:
+            self.panel.reason = self.reason.value.strip()
+            await self.panel.refresh(interaction)
+
+
+class StaffPanel(discord.ui.View):
+    def __init__(self, guild, owner_id, member_id):
+        super().__init__(timeout=600)
+        self.guild = guild
+        self.owner_id = owner_id
+        self.member_id = member_id
+        self.action = None
+        self.sources = set()
+        self.targets = set()
+        self.tags = set()
+        self.reason = ""
+        self.message = None
+        self.lock = asyncio.Lock()
+        self.roles = {}
+        self.counts = {}
+        self.allowed = set()
+        self.member = None
+        self.actor = None
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.owner_id or interaction.guild_id != self.guild.id:
+            await interaction.response.send_message("This staff panel belongs to its command sender.", ephemeral=True)
+            return False
+        return True
+
+    async def load(self):
+        if self.owner_id == self.member_id:
+            raise ValueError("You cannot manage yourself. Ask another authorized staff manager.")
+        self.actor = await self.guild.fetch_member(self.owner_id)
+        self.member = await self.guild.fetch_member(self.member_id)
+        self.roles = {str(role.id): role for role in await self.guild.fetch_roles()}
+        self.allowed = {
+            target_id for role in self.actor.roles
+            for target_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role.id, ())
+        }
+        self.banned = _staff_ban_record(self.member) is not None
+        self.held = {role.id for role in self.member.roles}
+        self.counts = {}
+        async for member in self.guild.fetch_members(limit=None):
+            for role in member.roles:
+                self.counts[role.id] = self.counts.get(role.id, 0) + 1
+        self.build()
+
+    def has_space(self, role_id):
+        return (
+            len(ROLE_MAX_SLOTS) == len(ROLE_HIERARCHY)
+            and role_id in ROLE_HIERARCHY
+            and self.counts.get(role_id, 0) < ROLE_MAX_SLOTS[ROLE_HIERARCHY.index(role_id)]
+        )
+
+    def source_choices(self, action):
+        if action == "Demote":
+            return self.held.intersection(DEMOTION_REQUIREMENTS, self.allowed)
+        if action == "Special promote" and not self.banned:
+            if any(role.id in SPECIAL_PROMOTION_INTERACTION_USER_ROLES for role in self.actor.roles):
+                return self.held.intersection(SPECIAL_PROMOTION_REQUIREMENTS_MEMBER, self.allowed)
+        return set()
+
+    def target_choices(self, action, enforce_permissions=True):
+        candidates = set()
+        if action == "Kick":
+            candidates = {str(role_id) for role_id in self.held.intersection(ROLE_HIERARCHY, self.allowed)}
+            if self.allowed and self.held.intersection([*ROLE_HIERARCHY, STAFF_ROLE_ID]) and self.held.intersection(ROLE_HIERARCHY).issubset(self.allowed):
+                candidates.add("all")
+            return candidates
+        if action == "Recruit" and not self.banned:
+            candidates = {role_id for role_id, blocked in RECRUIT_REQUIREMENTS_MEMBER.items() if not self.held.intersection(blocked)}
+        elif action == "Promote" and not self.banned:
+            candidates = {
+                role_id for role_id, required in PROMOTION_REQUIREMENTS_MEMBER.items()
+                if required and role_id not in self.held and STAFF_ROLE_ID not in required and set(required).issubset(self.held)
+            }
+        elif action == "Special recruit" and not self.banned:
+            candidates = _special_recruit_targets(self.member)
+        elif action == "Demote" and len(self.sources) == 1:
+            source_id = int(next(iter(self.sources)))
+            candidates = set(DEMOTION_REQUIREMENTS.get(source_id, ())) - self.held
+            management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+            if (self.held - {source_id}).intersection(management):
+                candidates -= management
+        elif action == "Special promote" and self.sources:
+            candidates = _special_promotion_targets(self.member, {int(value) for value in self.sources})
+        if enforce_permissions:
+            candidates.intersection_update(self.allowed)
+        return {str(role_id) for role_id in candidates if self.has_space(role_id) and str(role_id) in self.roles}
+
+    def status_allowed(self, action):
+        actor_ids = {role.id for role in self.actor.roles}
+        if action == "Remove blacklist":
+            return self.banned and bool(actor_ids.intersection(REMOVE_BLACKLIST_INTERACTION_USER_ROLES))
+        manageable = bool(self.allowed) and self.held.intersection(ROLE_HIERARCHY).issubset(self.allowed)
+        if action == "Blacklist":
+            return manageable
+        if action == "Retire":
+            return manageable and not self.banned and bool(self.held.intersection([*ROLE_HIERARCHY, STAFF_ROLE_ID]))
+        if action == "Set veteran":
+            return manageable and not self.banned
+        if action == "Change tags":
+            return self.actor.guild_permissions.administrator
+        return False
+
+    def available_actions(self):
+        return [
+            action for action in ACTION_FORMS
+            if action in ("Recruit", "Special recruit", "Set veteran") or
+                    (action == "Remove blacklist" and self.banned) or
+               (self.source_choices(action) if action in ("Demote", "Special promote") else
+                self.target_choices(action) if action in ("Recruit", "Promote", "Special recruit", "Kick") else
+                self.status_allowed(action))
+        ]
+
+    def role_options(self, values, selected, capacity=False):
+        options = []
+        for value in sorted(values, key=lambda value: ROLE_HIERARCHY.index(int(value)) if value != "all" else len(ROLE_HIERARCHY)):
+            if value == "all":
+                options.append(discord.SelectOption(label="Whole staff", value=value, default=value in selected))
+            elif value in self.roles:
+                role = self.roles[value]
+                description = None
+                if capacity:
+                    limit = ROLE_MAX_SLOTS[ROLE_HIERARCHY.index(role.id)]
+                    description = f"Slots: {self.counts.get(role.id, 0)}/{limit}"
+                options.append(discord.SelectOption(label=role.name[:100], value=value, default=value in selected, description=description))
+        return options
+
+    def can_execute(self):
+        if self.owner_id == self.member_id:
+            return False
+        if self.action not in self.available_actions():
+            return False
+        if self.action not in ("Recruit", "Change tags") and not self.reason:
+            return False
+        if self.action == "Change tags":
+            return bool(self.tags)
+        if self.action == "Demote":
+            management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
+            result = (self.held - {int(value) for value in self.sources}) | {int(value) for value in self.targets}
+            return len(self.sources) == 1 and len(result.intersection(management)) <= 1
+        if self.action == "Special promote":
+            return _special_promotion_selection_valid(self.member, {int(value) for value in self.sources}, {int(value) for value in self.targets})
+        if self.action in ("Recruit", "Promote", "Special recruit", "Kick"):
+            return len(self.targets) == 1 and self.targets.issubset(self.target_choices(self.action))
+        return self.status_allowed(self.action)
+
+    def build(self):
+        self.clear_items()
+        actions = self.available_actions()
+        if self.action not in actions:
+            self.action = None
+            self.sources.clear()
+            self.targets.clear()
+        if actions:
+            self.add_item(StaffPanelSelect(self, "action", [discord.SelectOption(label="Staff ban" if action == "Blacklist" else action, value=action, default=action == self.action) for action in actions], 0))
+        source_ids = {str(role_id) for role_id in self.source_choices(self.action)}
+        self.sources.intersection_update(source_ids)
+        if source_ids:
+            self.add_item(StaffPanelSelect(self, "sources", self.role_options(source_ids, self.sources), 1, multiple=self.action == "Special promote"))
+        target_ids = self.target_choices(
+            self.action, enforce_permissions=self.action not in ("Recruit", "Special recruit"),
+        )
+        self.targets.intersection_update(target_ids)
+        if target_ids:
+            self.add_item(StaffPanelSelect(self, "targets", self.role_options(target_ids, self.targets, capacity=self.action != "Kick"), 2, multiple=self.action in ("Demote", "Special promote"), optional=self.action == "Demote"))
+        elif self.action in ("Recruit", "Promote", "Special recruit", "Kick"):
+            self.add_item(discord.ui.Select(
+                placeholder="Member is banned from staff" if self.banned and self.action in ("Recruit", "Promote", "Special recruit") else "No eligible ranks with free slots",
+                options=[discord.SelectOption(label="No eligible rank", value="unavailable")],
+                disabled=True,
+                row=2,
+            ))
+        if self.action == "Change tags":
+            self.add_item(StaffPanelSelect(self, "tags", [discord.SelectOption(label=name, value=name, default=name in self.tags) for name in FORUM_TAGS], 2, multiple=True))
+        for label, style, callback, disabled in [
+            ("Reason", discord.ButtonStyle.secondary, self.enter_reason, self.action in (None, "Recruit", "Change tags")),
+            ("Staff ban" if self.action == "Blacklist" else self.action or "Apply", discord.ButtonStyle.danger if self.action in ("Kick", "Blacklist", "Retire", "Set veteran") else discord.ButtonStyle.success, self.execute, not self.can_execute()),
+            ("Refresh", discord.ButtonStyle.secondary, self.reload, False),
+            ("Close", discord.ButtonStyle.secondary, self.close_panel, False),
+        ]:
+            button = discord.ui.Button(label=label, style=style, disabled=disabled, row=3)
+            button.callback = callback
+            self.add_item(button)
+
+    def embed(self, result=None):
+        embed = discord.Embed(title="Staff Management", color=discord.Color.green())
+        embed.add_field(name="Member", value=self.member.mention, inline=False)
+        embed.add_field(name="Action", value=self.action or "No action selected", inline=False)
+        if not self.allowed:
+            embed.add_field(
+                name="Staff permissions required",
+                value="Your Discord roles do not match a configured staff management role. Administrator permission alone only grants tag editing; staff actions still require the configured roles.",
+                inline=False,
+            )
+        if self.banned and self.action in ("Recruit", "Promote", "Special recruit", "Special promote", "Set veteran"):
+            embed.add_field(name="Unavailable", value="This member is banned from staff. Remove the blacklist first.", inline=False)
+        elif self.action in ("Recruit", "Special recruit") and not self.target_choices(self.action):
+            embed.add_field(name="Unavailable", value="No eligible destination ranks with free slots are available to you.", inline=False)
+        if self.sources:
+            embed.add_field(name="Previous ranks", value=", ".join(self.roles[value].mention for value in sorted(self.sources)), inline=False)
+        if self.targets:
+            embed.add_field(name="Selected ranks", value=", ".join("Whole staff" if value == "all" else self.roles[value].mention for value in sorted(self.targets)), inline=False)
+        if self.reason:
+            embed.add_field(name="Reason", value=self.reason, inline=False)
+        if result:
+            embed.add_field(name="Result", value=result[:1000], inline=False)
+        return embed
+
+    async def refresh(self, interaction, result=None):
+        try:
+            await self.load()
+            await interaction.edit_original_response(embed=self.embed(result), view=self)
+        except Exception as error:
+            await interaction.followup.send(f"Could not refresh staff panel: {error}"[:1800], ephemeral=True)
+
+    async def enter_reason(self, interaction):
+        await interaction.response.send_modal(StaffReasonModal(self))
+
+    async def reload(self, interaction):
+        if self.lock.locked():
+            await interaction.response.send_message("An operation is already in progress.", ephemeral=True)
+            return
+        await interaction.response.defer()
+        async with self.lock:
+            await self.refresh(interaction)
+
+    async def execute(self, interaction):
+        if self.lock.locked():
+            await interaction.response.send_message("An operation is already in progress.", ephemeral=True)
+            return
+        await interaction.response.defer()
+        async with self.lock:
+            try:
+                await self.load()
+                if not self.can_execute():
+                    raise ValueError("The selection is no longer eligible. Review the refreshed choices.")
+                action = self.action
+                if action == "Change tags":
+                    _, post = await _resolve_staff_post(self.member)
+                    if post is None:
+                        raise ValueError("This member does not have a staff forum post.")
+                    await change_tags(post.id, list(self.tags))
+                else:
+                    func, params = ACTION_FORMS[action]
+                    values = {"interaction": SimpleNamespace(user=self.actor, guild=self.guild, guild_id=self.guild.id, client=client)}
+                    for name, kind in params:
+                        if kind == "user":
+                            values[name] = self.member
+                        elif kind == "text":
+                            values[name] = self.reason
+                        elif kind == "staff_scope":
+                            value = next(iter(self.targets))
+                            values[name] = None if value == "all" else self.roles[value]
+                        elif kind == "role":
+                            values[name] = self.roles[next(iter(self.sources if name == "from_role" else self.targets))]
+                        elif kind in ("roles", "optional_roles"):
+                            values[name] = [self.roles[value] for value in sorted(self.sources if name == "from_roles" else self.targets)]
+                    await func(**values)
+                self.sources.clear()
+                self.targets.clear()
+                self.tags.clear()
+                self.reason = ""
+                self.action = None
+                await self.refresh(interaction, f"{action} completed.")
+            except Exception as error:
+                await self.refresh(interaction, f"{type(error).__name__}: {error}")
+
+    async def close_panel(self, interaction):
+        if self.lock.locked():
+            await interaction.response.send_message("An operation is already in progress.", ephemeral=True)
+            return
+        self.stop()
+        await interaction.response.edit_message(content="Staff panel closed.", embed=None, view=None)
+
+    async def on_timeout(self):
+        for item in self.children:
+            item.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+
+    async def on_error(self, interaction, error, item):
+        message = f"Staff panel error: {error}"[:1800]
+        if interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+
+
+@client.tree.command(name="staff", description="Open your private staff management panel.", guild=GUILD_ID)
+@app_commands.guild_only()
+async def staff_command(interaction: discord.Interaction, member: discord.Member):
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    if interaction.user.id == member.id:
+        await interaction.followup.send("You cannot manage yourself. Ask another authorized staff manager.", ephemeral=True)
+        return
+    if interaction.guild_id != GUILD_ID.id or interaction.guild is None:
+        await interaction.followup.send("Use this command in the configured staff server.", ephemeral=True)
+        return
+    panel = StaffPanel(interaction.guild, interaction.user.id, member.id)
+    try:
+        await panel.load()
+        if not panel.available_actions():
+            panel.stop()
+            await interaction.followup.send("No staff actions are available for this member with your roles.", ephemeral=True)
+            return
+        panel.message = await interaction.followup.send(embed=panel.embed(), view=panel, ephemeral=True, wait=True)
+    except Exception as error:
+        panel.stop()
+        await interaction.followup.send(f"Could not open staff panel: {error}"[:1800], ephemeral=True)
 
 
 class MultiRoleDropdown(ttk.Menubutton):
@@ -1687,6 +2071,13 @@ class ActionDialog(tk.Toplevel):
                 parent=self,
             ):
                 return
+        if self.action == "Set veteran":
+            if not messagebox.askyesno(
+                "Set veteran status?",
+                "Remove any configured staff ranks and the staff role, and mark this member as veteran?",
+                parent=self,
+            ):
+                return
         if self.action == "Remove blacklist":
             if not messagebox.askyesno(
                 "Remove staff blacklist?",
@@ -1706,9 +2097,19 @@ class ActionDialog(tk.Toplevel):
         super().destroy()
 
 if __name__ == "__main__":
-    app = StaffTestApp()
-    try:
-        app.mainloop()
-    finally:
-        app._request_shutdown()
-        app._bot_thread.join()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--discord-only", action="store_true", help="Run the Discord /staff command without the local window.")
+    args = parser.parse_args()
+    if args.discord_only:
+        async def run_discord_only():
+            async with client:
+                await client.start(TEST_TOKEN)
+        discord.utils.setup_logging()
+        asyncio.run(run_discord_only())
+    else:
+        app = StaffTestApp()
+        try:
+            app.mainloop()
+        finally:
+            app._request_shutdown()
+            app._bot_thread.join()
