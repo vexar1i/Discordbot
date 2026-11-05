@@ -1,4 +1,6 @@
 import argparse
+
+import os
 import asyncio
 import contextlib
 import inspect
@@ -8,6 +10,10 @@ import queue
 import threading
 import tkinter as tk
 from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 from tkinter import messagebox, ttk
 from types import SimpleNamespace
 
@@ -16,7 +22,7 @@ from discord import app_commands
 
 # Standalone local test app (window with buttons): run with `python Bot/Staff/test_staff.py`.
 # ---- LOCAL CONFIG ----
-TEST_TOKEN = "MTU2NzE0Njg5MzQzODM1MzQ4OQ.Gn6TGm.kgdiKHJdUfTMrKAIHI3jnPs4urwZJnyqMCWFro"
+TEST_TOKEN = os.getenv("STAFF_TEST_BOT_TOKEN")
 GUILD_ID = discord.Object(1464698794175234375)
 staff_tracking_forum_id = 1567152477797613629
 staff_changing_thread_id = 1567521502029680712

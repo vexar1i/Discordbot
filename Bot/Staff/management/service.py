@@ -1,0 +1,214 @@
+import asyncio
+from dataclasses import dataclass
+
+import discord
+
+from Bot import config
+
+from . import policy
+from .forum import StaffForum
+from .records import StaffRecords
+
+ACTIONS = (
+    "Recruit", "Promote", "Demote", "Special recruit", "Special promote", "Kick",
+    "Blacklist", "Remove blacklist", "Retire", "Set veteran", "Change tags",
+)
+ASSIGNMENT_ACTIONS = {"Recruit", "Promote", "Special recruit", "Special promote"}
+
+
+@dataclass
+class StaffSnapshot:
+    guild: discord.Guild
+    actor: discord.Member
+    member: discord.Member
+    roles: dict[int, discord.Role]
+    counts: dict[int, int]
+    banned: bool
+
+
+class StaffService:
+    def __init__(self, client, records=None):
+        self.client = client
+        self.records = records if records is not None else StaffRecords()
+        self.forum = StaffForum(client)
+        self._locks = {}
+
+    async def snapshot(self, guild, actor_id, member_id):
+        if actor_id == member_id:
+            raise ValueError("You cannot manage yourself. Ask another authorized staff manager.")
+        if guild.id != config.GUILD_ID.id:
+            raise ValueError("Use staff management in the configured production server.")
+        actor = await guild.fetch_member(actor_id)
+        member = await guild.fetch_member(member_id)
+        policy.ensure_other(actor, member)
+        roles = {role.id: role for role in await guild.fetch_roles()}
+        counts = {}
+        async for candidate in guild.fetch_members(limit=None):
+            for role in candidate.roles:
+                counts[role.id] = counts.get(role.id, 0) + 1
+        return StaffSnapshot(guild, actor, member, roles, counts, self.records.ban_for(member) is not None)
+
+    def _check_capacity(self, snapshot, target_ids):
+        limits = policy.role_limits()
+        for role_id in target_ids:
+            if role_id not in snapshot.roles or role_id not in limits:
+                raise ValueError("A selected staff rank or its slot limit is not configured in this server.")
+            occupied = snapshot.counts.get(role_id, 0)
+            if occupied >= limits[role_id]:
+                raise ValueError(f"Role {snapshot.roles[role_id].name} is full ({occupied}/{limits[role_id]} slots occupied).")
+
+    async def execute(self, action, guild, actor_id, member_id, reason="", sources=(), targets=(), tags=()):
+        if action not in ACTIONS:
+            raise ValueError("Unknown staff action.")
+        if actor_id == member_id:
+            raise ValueError("You cannot manage yourself. Ask another authorized staff manager.")
+        lock = self._locks.setdefault(guild.id, asyncio.Lock())
+        async with lock:
+            snapshot = await self.snapshot(guild, actor_id, member_id)
+            return await self._apply(action, snapshot, reason.strip(), set(sources), set(targets), set(tags))
+
+    async def _apply(self, action, snapshot, reason, sources, targets, tags):
+        actor, member = snapshot.actor, snapshot.member
+        held = policy.held_ids(member)
+        staff_ids = set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID}
+        held_ranks = held.intersection(config.ROLE_HIERARCHY)
+        whole_staff = "all" in targets
+        target_ids = {int(value) for value in targets if value != "all"}
+        source_ids = {int(value) for value in sources}
+        if action not in ("Recruit", "Change tags") and not reason:
+            raise ValueError("A reason is required.")
+        if len(reason) > 1000:
+            raise ValueError("The reason must be at most 1000 characters.")
+        if snapshot.banned and action in ASSIGNMENT_ACTIONS | {"Retire", "Set veteran"}:
+            raise ValueError("This member is banned from staff. Remove the blacklist first.")
+        removed_ids, added_ids = set(), set()
+        status = None
+
+        if action in ("Recruit", "Special recruit"):
+            if len(target_ids) != 1 or whole_staff or not target_ids.issubset(policy.destinations(action, member)):
+                raise ValueError("Select one eligible destination rank in a team the member has not joined.")
+            policy.authorize(actor, member, target_ids)
+            added_ids = target_ids | ({config.STAFF_ROLE_ID} - held)
+            status = "Current"
+        elif action == "Promote":
+            if len(target_ids) != 1 or whole_staff or not target_ids.issubset(policy.destinations(action, member)):
+                raise ValueError("The member does not meet the destination rank's promotion requirements.")
+            removed_ids = set(config.PROMOTION_REQUIREMENTS_MEMBER[next(iter(target_ids))])
+            policy.authorize(actor, member, target_ids)
+            added_ids = target_ids
+        elif action == "Demote":
+            if len(source_ids) != 1 or not source_ids.issubset(held_ranks.intersection(config.DEMOTION_REQUIREMENTS)):
+                raise ValueError("Select a configured staff rank the member currently holds.")
+            if whole_staff or not target_ids.issubset(policy.destinations(action, member, source_ids)):
+                raise ValueError("The selected replacements are not permitted for this demotion.")
+            policy.authorize(actor, member, source_ids | target_ids)
+            removed_ids, added_ids = source_ids, target_ids
+        elif action == "Special promote":
+            if whole_staff or not policy.special_selection_valid(member, source_ids, target_ids):
+                raise ValueError("Each previous rank needs a configured destination; select one new rank per team and at most one management rank.")
+            policy.authorize(actor, member, source_ids | target_ids, special=True)
+            removed_ids, added_ids = source_ids, target_ids
+        elif action == "Kick":
+            if whole_staff:
+                if target_ids:
+                    raise ValueError("Choose either Whole staff or one staff rank.")
+                removed_ids = held.intersection(staff_ids)
+            else:
+                if len(target_ids) != 1 or not target_ids.issubset(held_ranks):
+                    raise ValueError("Select a staff rank this member holds, or Whole staff.")
+                removed_ids = target_ids.copy()
+                if not held_ranks - removed_ids:
+                    removed_ids |= held.intersection({config.STAFF_ROLE_ID})
+            if not removed_ids:
+                raise ValueError("This member has no staff roles to remove.")
+            policy.authorize(actor, member, removed_ids)
+            if not held_ranks - removed_ids:
+                status = "Kicked"
+        elif action in ("Blacklist", "Retire", "Set veteran"):
+            removed_ids = held.intersection(staff_ids)
+            if action == "Retire" and not removed_ids:
+                raise ValueError("This member has no staff roles to retire from.")
+            policy.authorize(actor, member, removed_ids)
+            status = {"Blacklist": "Blacklist", "Retire": "Retired", "Set veteran": "Veteran"}[action]
+        elif action == "Remove blacklist":
+            if not snapshot.banned:
+                raise ValueError("This member is not blacklisted from staff.")
+            policy.authorize(actor, member, unban=True)
+            status = "Retired"
+        elif action == "Change tags":
+            if not actor.guild_permissions.administrator:
+                raise ValueError("Administrator permission is required to edit forum tags directly.")
+            if not tags or not tags.issubset(config.FORUM_TAG_NAMES):
+                raise ValueError("Select configured forum status tags.")
+
+        if action in ("Promote", "Demote", "Special promote"):
+            resulting_ids = (held - removed_ids) | added_ids
+            if len(resulting_ids.intersection(config.MANAGEMENT_ROLES)) > 1:
+                raise ValueError("A member can hold only one management rank at a time.")
+        self._check_capacity(snapshot, added_ids - {config.STAFF_ROLE_ID})
+        if not added_ids.issubset(snapshot.roles):
+            raise ValueError("A destination rank or the staff role is missing from this server.")
+        forum, post = await self.forum.resolve(member)
+        if status is not None:
+            prepared_tags = self.forum.status_tags(forum, status, post)
+        if action == "Change tags":
+            if post is None:
+                raise ValueError("This member does not have a staff forum post.")
+            selected = {self.forum.status_tag(forum, name).id: self.forum.status_tag(forum, name) for name in tags}
+            await post.edit(applied_tags=list(selected.values()))
+            return "Forum tags updated."
+        if action == "Remove blacklist":
+            if post is not None and {tag.id for tag in post.applied_tags} != {tag.id for tag in prepared_tags}:
+                post = await post.edit(applied_tags=prepared_tags)
+            self.records.unban(member)
+        if action == "Blacklist":
+            self.records.ban(actor, member, reason)
+
+        removed_roles = [role for role in member.roles if role.id in removed_ids]
+        added_roles = [snapshot.roles[role_id] for role_id in sorted(added_ids)]
+        if action in ("Promote", "Demote", "Special promote"):
+            preserved = [role for role in member.roles if role.id not in removed_ids and not role.is_default()]
+            await member.edit(roles=[*preserved, *added_roles], reason=reason)
+        elif action in ("Recruit", "Special recruit"):
+            await member.add_roles(*added_roles, reason=reason or "Staff recruitment")
+        elif removed_roles:
+            try:
+                await member.remove_roles(*removed_roles, reason=reason)
+            except discord.HTTPException as error:
+                if action == "Blacklist":
+                    raise RuntimeError("Staff ban saved, but role removal failed. Retry the staff ban to finish removal.") from error
+                raise
+
+        embed = self._embed(action, actor, reason, removed_roles, added_roles)
+        await self.forum.send(forum, post, member, embed, status)
+        return f"{action} completed."
+
+    def _embed(self, action, actor, reason, removed_roles, added_roles):
+        titles = {
+            "Recruit": "Recruitment", "Promote": "Promotion", "Demote": "Demotion",
+            "Special recruit": "Special Recruitment", "Special promote": "Special Promotion",
+            "Kick": "Staff Kick", "Blacklist": "Staff Ban", "Remove blacklist": "Staff Ban Removed",
+            "Retire": "Retirement", "Set veteran": "Veteran",
+        }
+        labels = {
+            "Recruit": "Recruited by", "Special recruit": "Recruited by", "Promote": "Promoted by",
+            "Special promote": "Promoted by", "Demote": "Demoted by", "Kick": "Kicked by",
+            "Blacklist": "Banned by", "Remove blacklist": "Unbanned by", "Retire": "Retired by", "Set veteran": "Set by",
+        }
+        actor_roles = {role.id: role for role in actor.roles}
+        actor_role = next((actor_roles[role_id] for role_id in config.ROLE_HIERARCHY if role_id in actor_roles), None)
+        actor_label = f"{actor_role.mention} {actor.mention}" if actor_role is not None else actor.mention
+        previous = ", ".join(role.mention for role in removed_roles if role.id != config.STAFF_ROLE_ID) or "None"
+        destination = ", ".join(role.mention for role in added_roles if role.id != config.STAFF_ROLE_ID) or "None"
+        lines = [f"{labels[action]}: {actor_label}"]
+        if action in ("Promote", "Demote", "Special promote"):
+            lines.append(f"Previous and new rank: {previous} \N{RIGHTWARDS ARROW} {destination}")
+        elif action in ("Recruit", "Special recruit"):
+            lines.append(f"Recruited to team: {destination}")
+        elif action != "Remove blacklist":
+            lines.append(f"Removed ranks: {previous}")
+        lines.append(f"Date: {discord.utils.format_dt(discord.utils.utcnow())}")
+        if reason:
+            lines.append(f"Reason: {reason}")
+        color = discord.Color.red() if action in ("Kick", "Blacklist") else discord.Color.green()
+        return discord.Embed(title=f"**{titles[action]}**", description="\n".join(lines), color=color)

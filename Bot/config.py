@@ -1,4 +1,6 @@
 # This file contains all changable variables and texts for the bot
+from pathlib import Path
+
 import discord
 # --------------------------------------------------------------------------------------------
 # region Templates and Texts #
@@ -843,5 +845,77 @@ applications_notifications_role_id = 1499870666348826714
 # region Random other config variables
 max_pic_of_the_month = 15 # changable via /set_max_potm command (changes in important.json)
 # --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# region Staff management
+RECORDS_PATH = Path(__file__).resolve().parent / "infosaves" / "staff.json"
+MANAGEMENT_ROLES = [CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID]
+TEAM_MAPPING = [
+    [JR_DISCORD_MOD_ROLE_ID, DISCORD_MOD_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID],
+    [JR_EVENT_TEAM_ROLE_ID, EVENT_TEAM_ROLE_ID, HEAD_EVENT_TEAM_ROLE_ID],
+    [JR_DRIVE_MOD_ROLE_ID, DRIVE_MOD_ROLE_ID, HEAD_DRIVE_MOD_ROLE_ID],
+    [JR_TRACKERS_MANAGER_ROLE_ID, TRACKERS_MANAGER_ROLE_ID, HEAD_TRACKERS_MANAGER_ROLE_ID],
+    [JR_RECRUITER_ROLE_ID, RECRUITER_ROLE_ID, HEAD_RECRUITER_ROLE_ID],
+    [JR_WEBSITE_ROLE_ID, WEBSITE_ROLE_ID, HEAD_WEBSITE_ROLE_ID],
+    [JR_MEDIA_ROLE_ID, MEDIA_ROLE_ID, HEAD_MEDIA_ROLE_ID],
+]
+
+POSSIBLE_CHANGE_INTERACTION_USER = {
+    CEO_ROLE_ID: ROLE_HIERARCHY[1:],
+    COO_ROLE_ID: ROLE_HIERARCHY[2:],
+    MANAGER_ROLE_ID: ROLE_HIERARCHY[3:],
+    JUNIOR_MANAGER_ROLE_ID: ROLE_HIERARCHY[4:],
+    HEAD_DISCORD_MOD_ROLE_ID: [DISCORD_MOD_ROLE_ID, JR_DISCORD_MOD_ROLE_ID],
+    HEAD_EVENT_TEAM_ROLE_ID: [EVENT_TEAM_ROLE_ID, JR_EVENT_TEAM_ROLE_ID],
+    HEAD_DRIVE_MOD_ROLE_ID: [DRIVE_MOD_ROLE_ID, JR_DRIVE_MOD_ROLE_ID],
+    HEAD_TRACKERS_MANAGER_ROLE_ID: [TRACKERS_MANAGER_ROLE_ID, JR_TRACKERS_MANAGER_ROLE_ID],
+    HEAD_RECRUITER_ROLE_ID: [RECRUITER_ROLE_ID, JR_RECRUITER_ROLE_ID],
+    HEAD_WEBSITE_ROLE_ID: [WEBSITE_ROLE_ID, JR_WEBSITE_ROLE_ID],
+    HEAD_MEDIA_ROLE_ID: [MEDIA_ROLE_ID, JR_MEDIA_ROLE_ID],
+}
+RECRUIT_REQUIREMENTS_MEMBER = {team[0]: list(team) for team in TEAM_MAPPING}
+PROMOTION_REQUIREMENTS_MEMBER = {
+    CEO_ROLE_ID: [CEO_ROLE_ID],
+    COO_ROLE_ID: [CEO_ROLE_ID],
+    MANAGER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID],
+    JUNIOR_MANAGER_ROLE_ID: [JUNIOR_MANAGER_ROLE_ID],
+    **{team[2]: [team[1]] for team in TEAM_MAPPING},
+    **{team[1]: [team[0]] for team in TEAM_MAPPING},
+    **{team[0]: [team[0]] for team in TEAM_MAPPING},
+}
+DEMOTION_REQUIREMENTS = {
+    CEO_ROLE_ID: [CEO_ROLE_ID],
+    COO_ROLE_ID: ROLE_HIERARCHY[2:],
+    MANAGER_ROLE_ID: ROLE_HIERARCHY[3:],
+    JUNIOR_MANAGER_ROLE_ID: ROLE_HIERARCHY[4:],
+    **{team[2]: [team[1], team[0]] for team in TEAM_MAPPING},
+    **{team[1]: [team[0]] for team in TEAM_MAPPING},
+    **{team[0]: [] for team in TEAM_MAPPING},
+}
+
+SPECIAL_RECRUIT_REQUIREMENTS_MEMBER = {
+    **{role_id: list(MANAGEMENT_ROLES) for role_id in MANAGEMENT_ROLES},
+    **{role_id: list(team) for team in TEAM_MAPPING for role_id in team},
+}
+SPECIAL_PROMOTION_REQUIREMENTS_MEMBER = {
+    CEO_ROLE_ID: [],
+    COO_ROLE_ID: [],
+    MANAGER_ROLE_ID: [COO_ROLE_ID],
+    JUNIOR_MANAGER_ROLE_ID: [MANAGER_ROLE_ID, COO_ROLE_ID],
+    **{team[2]: [JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID] for team in TEAM_MAPPING},
+    **{team[1]: [team[2], JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID] for team in TEAM_MAPPING},
+    **{team[0]: [team[1], team[2], JUNIOR_MANAGER_ROLE_ID, MANAGER_ROLE_ID, COO_ROLE_ID] for team in TEAM_MAPPING},
+}
+SPECIAL_PROMOTION_INTERACTION_USER_ROLES = list(MANAGEMENT_ROLES)
+REMOVE_BLACKLIST_INTERACTION_USER_ROLES = list(MANAGEMENT_ROLES)
+
+FORUM_TAG_IDS = {}
+FORUM_TAG_NAMES = {
+    "Current": ("Current",),
+    "Kicked": ("Kicked", "kiked"),
+    "Blacklist": ("Blacklist", "Banned", "band"),
+    "Retired": ("Retired", "retierd"),
+    "Veteran": ("Veteran",),
+}
 # endregion
 # --------------------------------------------------------------------------------------------

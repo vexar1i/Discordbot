@@ -246,6 +246,10 @@ _LOAD_ORDER = [
 for _feature in _LOAD_ORDER:
     _load_feature(_feature)
 
+from Bot.Staff.management.commands import register as register_staff_commands
+
+staff_management_service = register_staff_commands(client)
+
 
 def run() -> None:
     client.run(TOKEN)
