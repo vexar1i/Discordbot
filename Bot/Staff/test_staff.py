@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import inspect
 import io
+import json
 import queue
 import threading
 import tkinter as tk
@@ -345,21 +346,9 @@ SPECIAL_PROMOTION_REQUIREMENTS_MEMBER = {
 SPECIAL_PROMOTION_INTERACTION_USER_ROLES = [
     CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID,
 ]
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Kick requirements
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Blacklist requirements
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Blacklist requirements
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Set Veteran requirements
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Retire requirements
+REMOVE_BLACKLIST_INTERACTION_USER_ROLES = [
+    CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID,
+]
 # endregion
 # --------------------------------------------------------------------------------------------
 # endregion
@@ -377,6 +366,7 @@ FORUM_TAGS = {
 
 
 STAFF_DIR = Path(__file__).resolve().parent
+STAFF_RECORDS_PATH = STAFF_DIR.parent / "infosaves" / "staff.json"
 
 if not TEST_TOKEN or not GUILD_ID.id or not staff_tracking_forum_id:
     raise RuntimeError("Fill in TEST_TOKEN, GUILD_ID and staff_tracking_forum_id at the top of test_staff.py.")
@@ -615,6 +605,48 @@ class StaffTestApp(tk.Tk):
 
 
 # code
+def _staff_status_tags(forum, status, post=None):
+    tag_key = {"Blacklist": "band", "Kicked": "kicked"}.get(status, status)
+    tag_id = FORUM_TAGS[tag_key]
+    tag = next((tag for tag in forum.available_tags if tag.id == tag_id), None)
+    if tag is None:
+        raise ValueError(f"The {status} tag is not configured in the staff forum.")
+    status_ids = set(FORUM_TAGS.values())
+    tags = [tag for tag in post.applied_tags if tag.id not in status_ids] if post is not None else []
+    tags.append(tag)
+    if len(tags) > 5:
+        raise ValueError("The post has too many unrelated tags to apply the staff status.")
+    return tags
+
+
+async def _resolve_staff_post(member):
+    forum = await client.fetch_channel(staff_tracking_forum_id)
+    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != member.guild.id:
+        raise ValueError("The staff forum must belong to the member's server.")
+    post = next((thread for thread in forum.threads if thread.name == str(member)), None)
+    if post is None:
+        async for thread in forum.archived_threads(limit=None):
+            if thread.name == str(member):
+                post = thread
+                break
+    if post is not None and post.archived:
+        post = await post.edit(archived=False)
+    return forum, post
+
+
+async def _send_staff_status(forum, post, member, embed, status):
+    if post is None:
+        if status == "Current":
+            await forum.create_thread(name=str(member), embed=embed)
+        else:
+            await forum.create_thread(name=str(member), embed=embed, applied_tags=_staff_status_tags(forum, status))
+        return
+    tags = _staff_status_tags(forum, status, post)
+    if {tag.id for tag in post.applied_tags} != {tag.id for tag in tags}:
+        await post.edit(applied_tags=tags)
+    await post.send(embed=embed)
+
+
 async def create_chanel(chanel_name, embed):
     forum = await client.fetch_channel(staff_tracking_forum_id)  # Fetch the forum channel where the new channel will be created
     print(f"Creating channel {chanel_name} with embed: {embed}")
@@ -651,10 +683,54 @@ async def _check_role_capacity(guild, role):
         raise ValueError(f"Role {role} is full ({occupied_slots}/{max_slots} slots occupied).")
 
 
+def _load_staff_records():
+    text = STAFF_RECORDS_PATH.read_text(encoding="utf-8") if STAFF_RECORDS_PATH.exists() else ""
+    records = json.loads(text) if text.strip() else {}
+    if not isinstance(records, dict) or not isinstance(records.get("staff_bans", {}), dict):
+        raise ValueError("Invalid staff records: expected an object containing staff_bans.")
+    return records
+
+
+def _staff_ban_record(member):
+    return _load_staff_records().get("staff_bans", {}).get(str(member.guild.id), {}).get(str(member.id))
+
+
+def _ensure_not_staff_banned(member):
+    if _staff_ban_record(member) is not None:
+        raise ValueError("This member is banned from staff and cannot receive staff ranks.")
+
+
+def _save_staff_ban(interaction, member, reason):
+    records = _load_staff_records()
+    records.setdefault("staff_bans", {}).setdefault(str(member.guild.id), {})[str(member.id)] = {
+        "reason": reason,
+        "banned_by": getattr(interaction.user, "id", None),
+        "date": discord.utils.utcnow().isoformat(),
+    }
+    _write_staff_records(records)
+
+
+def _write_staff_records(records):
+    STAFF_RECORDS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = STAFF_RECORDS_PATH.with_suffix(".tmp")
+    temporary_path.write_text(json.dumps(records, indent=2), encoding="utf-8")
+    temporary_path.replace(STAFF_RECORDS_PATH)
+
+
+def _remove_staff_ban(member):
+    records = _load_staff_records()
+    bans = records.get("staff_bans", {}).get(str(member.guild.id), {})
+    if str(member.id) not in bans:
+        raise ValueError("This member is not blacklisted from staff.")
+    del bans[str(member.id)]
+    _write_staff_records(records)
+
+
 async def recruit(interaction, member, team):
-    forum = await client.fetch_channel(staff_tracking_forum_id)
-    if not isinstance(forum, discord.ForumChannel):
-        raise ValueError(f"Channel {staff_tracking_forum_id} is not a forum channel.")
+    _ensure_not_staff_banned(member)
+    forum, post = await _resolve_staff_post(member)
+    if post is not None:
+        _staff_status_tags(forum, "Current", post)
     team_role_id = getattr(team, "id", team)
 
     team_group = next(
@@ -723,18 +799,11 @@ async def recruit(interaction, member, team):
                     f"Date: {discord.utils.format_dt(discord.utils.utcnow())}",
         color=discord.Color.yellow()
     )
-    # check if there is already an existing thread for this member in the forum
-    existing_threads = [thread for thread in forum.threads if thread.name == str(member)]
-    
-    if existing_threads:
-        # send the embed as a message to the thread
-        await existing_threads[0].send(embed=embed)
-    else:
-        # create a new thread for this member in the forum
-        await create_chanel(str(member), embed)
+    await _send_staff_status(forum, post, member, embed, "Current")
     print(f"Recruited {member} to team {team_group[1]}.")
 
 async def promote(interaction, member, team, reason):
+    _ensure_not_staff_banned(member)
     target_role_id = getattr(team, "id", team)
     required_role_ids = PROMOTION_REQUIREMENTS_MEMBER.get(target_role_id)
     if not required_role_ids:
@@ -873,6 +942,8 @@ async def demote(interaction, member, from_role, to_roles, reason):
     print(f"Demoted {member} from {member_roles[source_id]} to {new_mentions}.")
 
 def _special_recruit_targets(member):
+    if _staff_ban_record(member) is not None:
+        return set()
     held_ids = {role.id for role in member.roles}
     management = {CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID}
     return {
@@ -886,6 +957,7 @@ def _special_recruit_targets(member):
 
 
 async def special_recruit(interaction, member, reason, to_role):
+    _ensure_not_staff_banned(member)
     target_id = getattr(to_role, "id", to_role)
     if target_id not in _special_recruit_targets(member):
         raise ValueError("Select a configured rank in a team the member has not already joined, or an available management rank.")
@@ -908,17 +980,9 @@ async def special_recruit(interaction, member, reason, to_role):
         roles_to_add.append(staff_role)
     await _check_role_capacity(member.guild, target_role)
 
-    forum = await client.fetch_channel(staff_tracking_forum_id)
-    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != member.guild.id:
-        raise ValueError("The staff forum must belong to the member's server.")
-    post = next((thread for thread in forum.threads if thread.name == str(member)), None)
-    if post is None:
-        async for thread in forum.archived_threads(limit=None):
-            if thread.name == str(member):
-                post = thread
-                break
-    if post is not None and post.archived:
-        post = await post.edit(archived=False)
+    forum, post = await _resolve_staff_post(member)
+    if post is not None:
+        _staff_status_tags(forum, "Current", post)
 
     await member.add_roles(*roles_to_add, reason=reason)
     promoter_role = next(
@@ -933,13 +997,12 @@ async def special_recruit(interaction, member, reason, to_role):
                     f"Reason: {reason}",
         color=discord.Color.yellow(),
     )
-    if post is not None:
-        await post.send(embed=embed)
-    else:
-        await forum.create_thread(name=str(member), embed=embed)
+    await _send_staff_status(forum, post, member, embed, "Current")
     print(f"Special recruited {member} to {target_role}.")
 
 def _special_promotion_targets(member, source_ids):
+    if _staff_ban_record(member) is not None:
+        return set()
     held_ids = {role.id for role in member.roles}
     if not source_ids or not source_ids.issubset(held_ids):
         return set()
@@ -974,6 +1037,7 @@ def _special_promotion_selection_valid(member, source_ids, target_ids):
     return not any(len(target_ids.intersection(group)) > 1 for group in TEAM_MAPPING)
 
 async def special_promote(interaction, member, reason, from_roles, to_roles):
+    _ensure_not_staff_banned(member)
     source_ids = {getattr(role, "id", role) for role in from_roles}
     target_ids = {getattr(role, "id", role) for role in to_roles}
     if not _special_promotion_selection_valid(member, source_ids, target_ids):
@@ -1062,17 +1126,10 @@ async def kick(interaction, member, reason, team=None):
         if not allowed_ids or not (removed_ids - {STAFF_ROLE_ID}).issubset(allowed_ids):
             raise ValueError("You do not have permission to remove all selected staff ranks.")
 
-    forum = await client.fetch_channel(staff_tracking_forum_id)
-    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != member.guild.id:
-        raise ValueError("The staff forum must belong to the member's server.")
-    post = next((thread for thread in forum.threads if thread.name == str(member)), None)
-    if post is None:
-        async for thread in forum.archived_threads(limit=None):
-            if thread.name == str(member):
-                post = thread
-                break
-    if post is not None and post.archived:
-        post = await post.edit(archived=False)
+    loses_all_staff = not (staff_rank_ids - removed_ids)
+    forum, post = await _resolve_staff_post(member)
+    if loses_all_staff:
+        _staff_status_tags(forum, "Kicked", post)
 
     removed_roles = [role for role in member.roles if role.id in removed_ids]
     await member.remove_roles(*removed_roles, reason=reason)
@@ -1090,23 +1147,131 @@ async def kick(interaction, member, reason, team=None):
                     f"Reason: {reason}",
         color=discord.Color.red(),
     )
-    if post is not None:
+    if loses_all_staff:
+        await _send_staff_status(forum, post, member, embed, "Kicked")
+    elif post is not None:
         await post.send(embed=embed)
     else:
         await forum.create_thread(name=str(member), embed=embed)
     print(f"Removed {member} from {scope.lower()}: {removed_mentions}.")
 
-def blacklist(interaction, member, reason):
-    # Implement the blacklist logic here
-    print(f"Blacklisting {member} from staff for reason: {reason}")
+async def blacklist(interaction, member, reason):
+    if not reason.strip():
+        raise ValueError("A staff ban reason is required.")
+    removed_roles = [role for role in member.roles if role.id in {*ROLE_HIERARCHY, STAFF_ROLE_ID}]
+    actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
+    allowed_ids = {
+        target_id for role_id in actor_roles
+        for target_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role_id, ())
+    }
+    removed_rank_ids = {role.id for role in removed_roles if role.id != STAFF_ROLE_ID}
+    if not isinstance(interaction, LocalInteraction) and (not allowed_ids or not removed_rank_ids.issubset(allowed_ids)):
+        raise ValueError("You do not have permission to ban this member from staff.")
 
-def set_veteran(interaction, member, reason):
-    # Implement the set veteran logic here
-    print(f"Setting {member} as veteran for reason: {reason}")
+    forum, post = await _resolve_staff_post(member)
+    _staff_status_tags(forum, "Blacklist", post)
 
-def retire(interaction, member, reason):
-    # Implement the retire logic here
-    print(f"Retiring {member} from staff for reason: {reason}")
+    _save_staff_ban(interaction, member, reason)
+    if removed_roles:
+        try:
+            await member.remove_roles(*removed_roles, reason=reason)
+        except discord.HTTPException as error:
+            raise RuntimeError("Staff ban saved, but Discord role removal failed. Retry the staff ban to finish removal.") from error
+
+    actor_role = next(
+        (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
+    )
+    actor_label = f"{actor_role.mention} {interaction.user.mention}" if actor_role is not None else interaction.user.mention
+    removed_mentions = ", ".join(role.mention for role in removed_roles if role.id != STAFF_ROLE_ID) or "None"
+    embed = discord.Embed(
+        title="**Staff Ban**",
+        description=f"Banned by: {actor_label}\n"
+                    f"Removed ranks: {removed_mentions}\n"
+                    f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\n"
+                    f"Reason: {reason}",
+        color=discord.Color.red(),
+    )
+    await _send_staff_status(forum, post, member, embed, "Blacklist")
+    print(f"Banned {member} from staff.")
+
+async def remove_blacklist(interaction, member, reason):
+    if not reason.strip():
+        raise ValueError("A reason for removing the staff blacklist is required.")
+    if _staff_ban_record(member) is None:
+        raise ValueError("This member is not blacklisted from staff.")
+    actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
+    if not isinstance(interaction, LocalInteraction) and not set(REMOVE_BLACKLIST_INTERACTION_USER_ROLES).intersection(actor_roles):
+        raise ValueError("You do not have permission to remove staff blacklists.")
+    forum, post = await _resolve_staff_post(member)
+    tags = _staff_status_tags(forum, "Retired", post)
+    if post is not None:
+        if {tag.id for tag in tags} != {tag.id for tag in post.applied_tags}:
+            await post.edit(applied_tags=tags)
+    _remove_staff_ban(member)
+    actor_role = next(
+        (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
+    )
+    actor_label = f"{actor_role.mention} {interaction.user.mention}" if actor_role is not None else interaction.user.mention
+    embed = discord.Embed(
+        title="**Staff Ban Removed**",
+        description=f"Unbanned by: {actor_label}\n"
+                    f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\n"
+                    f"Reason: {reason}",
+        color=discord.Color.green(),
+    )
+    if post is not None:
+        await post.send(embed=embed)
+    else:
+        await forum.create_thread(name=str(member), embed=embed, applied_tags=tags)
+    print(f"Removed {member}'s staff blacklist. No roles were restored.")
+
+
+async def _change_staff_status(interaction, member, reason, status):
+    if not reason.strip():
+        raise ValueError("A staff status change reason is required.")
+    if _staff_ban_record(member) is not None:
+        raise ValueError("A staff-banned member cannot be marked retired or veteran.")
+    staff_roles = [role for role in member.roles if role.id in {*ROLE_HIERARCHY, STAFF_ROLE_ID}]
+    if status == "Retired" and not staff_roles:
+        raise ValueError("This member has no staff roles to retire from.")
+    actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
+    allowed_ids = {
+        target_id for role_id in actor_roles
+        for target_id in POSSIBLE_CHANGE_INTERACTION_USER.get(role_id, ())
+    }
+    member_rank_ids = {role.id for role in staff_roles if role.id != STAFF_ROLE_ID}
+    if not isinstance(interaction, LocalInteraction) and (not allowed_ids or not member_rank_ids.issubset(allowed_ids)):
+        raise ValueError("You do not have permission to change this member's staff status.")
+    forum, post = await _resolve_staff_post(member)
+    _staff_status_tags(forum, status, post)
+    if status == "Retired":
+        await member.remove_roles(*staff_roles, reason=reason)
+    actor_role = next(
+        (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
+    )
+    actor_label = f"{actor_role.mention} {interaction.user.mention}" if actor_role is not None else interaction.user.mention
+    if status == "Retired":
+        removed_mentions = ", ".join(role.mention for role in staff_roles if role.id != STAFF_ROLE_ID) or "None"
+        title = "**Retirement**"
+        description = f"Retired by: {actor_label}\nRemoved ranks: {removed_mentions}\n"
+    else:
+        title = "**Veteran**"
+        description = f"Set by: {actor_label}\n"
+    embed = discord.Embed(
+        title=title,
+        description=description + f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\nReason: {reason}",
+        color=discord.Color.blue() if status == "Retired" else discord.Color.gold(),
+    )
+    await _send_staff_status(forum, post, member, embed, status)
+    print(f"Set {member}'s staff status to {status}.")
+
+
+async def retire(interaction, member, reason):
+    await _change_staff_status(interaction, member, reason, "Retired")
+
+
+async def set_veteran(interaction, member, reason):
+    await _change_staff_status(interaction, member, reason, "Veteran")
 
 
 # ---- Test app forms (design only; edit the methods above freely) ----
@@ -1124,6 +1289,8 @@ ACTION_FORMS = {
     ),
     "Kick": (kick, [("member", "user"), ("team", "staff_scope"), ("reason", "text")]),
     "Blacklist": (blacklist, [("member", "user"), ("reason", "text")]),
+    "Remove blacklist": (remove_blacklist, [("member", "user"), ("reason", "text")]),
+    "Retire": (retire, [("member", "user"), ("reason", "text")]),
     "Set veteran": (set_veteran, [("member", "user"), ("reason", "text")]),
 }
 
@@ -1208,7 +1375,7 @@ class ActionDialog(tk.Toplevel):
             ttk.Label(form, textvariable=self._special_status, wraplength=390).grid(
                 row=len(params) + 1, column=0, columnspan=2, sticky="w", pady=3,
             )
-        if self.action in ("Recruit", "Promote", "Demote", "Special promote", "Kick"):
+        if self.action in ("Recruit", "Promote", "Demote", "Special promote", "Kick", "Blacklist", "Remove blacklist", "Retire", "Set veteran"):
             self._member_var = tk.StringVar()
             self.widgets["member"][1].configure(textvariable=self._member_var)
             self._member_var.trace_add("write", self._member_changed)
@@ -1218,7 +1385,7 @@ class ActionDialog(tk.Toplevel):
             elif self.action == "Demote":
                 self.widgets["from_role"][1].bind("<<ComboboxSelected>>", self._update_demotion_targets)
                 self.widgets["to_roles"][1].bind("<<ListboxSelect>>", self._update_demotion_targets)
-            else:
+            elif self.action not in ("Blacklist", "Remove blacklist", "Retire", "Set veteran"):
                 self.widgets["team"][1].bind("<<ComboboxSelected>>", self._team_selected)
             self._member_changed()
         self.grab_set()
@@ -1230,6 +1397,10 @@ class ActionDialog(tk.Toplevel):
         self._eligible_teams.clear()
         self._loaded_member = None
         self._role_counts = {}
+        if self.action in ("Blacklist", "Remove blacklist", "Retire", "Set veteran"):
+            self.run_button.configure(state="disabled")
+            self._member_refresh = self.after(350, self._load_member_teams)
+            return
         if self.action == "Special promote":
             self._special_status.set("")
             for name in ("from_roles", "to_roles"):
@@ -1261,7 +1432,7 @@ class ActionDialog(tk.Toplevel):
             guild = await client.fetch_guild(ids[0])
             member = await guild.fetch_member(int(member_id))
             counts = {}
-            if self.action != "Kick":
+            if self.action not in ("Kick", "Blacklist", "Remove blacklist", "Retire", "Set veteran"):
                 async for guild_member in guild.fetch_members(limit=None):
                     for role in guild_member.roles:
                         counts[role.id] = counts.get(role.id, 0) + 1
@@ -1290,12 +1461,22 @@ class ActionDialog(tk.Toplevel):
             return
         self._loaded_member = member
         self._role_counts = counts
+        if self.action in ("Blacklist", "Remove blacklist", "Retire", "Set veteran"):
+            if self.action == "Remove blacklist":
+                eligible = _staff_ban_record(member) is not None
+            else:
+                eligible = self.action == "Blacklist" or _staff_ban_record(member) is None
+            if self.action == "Retire":
+                eligible = eligible and any(role.id in {*ROLE_HIERARCHY, STAFF_ROLE_ID} for role in member.roles)
+            self.run_button.configure(state="normal" if eligible else "disabled")
+            self._member_refresh = self.after(10000, self._load_member_teams)
+            return
         if self.action == "Special promote":
             sources = self.widgets["from_roles"][1]
             held_ids = {role.id for role in member.roles}
             available_sources = []
             for label, role in self.app.roles.items():
-                if role.guild.id != member.guild.id or role.id not in held_ids:
+                if role.guild.id != member.guild.id or role.id not in held_ids or _staff_ban_record(member) is not None:
                     continue
                 if role.id not in SPECIAL_PROMOTION_REQUIREMENTS_MEMBER:
                     continue
@@ -1328,6 +1509,8 @@ class ActionDialog(tk.Toplevel):
         return self._role_counts.get(role_id, 0) < ROLE_MAX_SLOTS[ROLE_HIERARCHY.index(role_id)]
 
     def _available_teams(self, member):
+        if self.action in ("Recruit", "Promote") and _staff_ban_record(member) is not None:
+            return []
         member_role_ids = {role.id for role in member.roles}
         available = []
         for label, role in self.app.roles.items():
@@ -1444,6 +1627,8 @@ class ActionDialog(tk.Toplevel):
         self.run_button.configure(state="normal" if selected in self._eligible_teams else "disabled")
 
     def submit(self) -> None:
+        if self.action in ("Blacklist", "Remove blacklist", "Retire", "Set veteran") and self._loaded_member is None:
+            return
         if self.action == "Special promote":
             source_ids = {self.app.roles[label].id for label in self.widgets["from_roles"][1].selected_values()}
             target_ids = {self.app.roles[label].id for label in self.widgets["to_roles"][1].selected_values()}
@@ -1485,6 +1670,27 @@ class ActionDialog(tk.Toplevel):
             if not messagebox.askyesno(
                 "Remove from whole staff?",
                 "Remove all configured staff ranks and the staff role from this member?",
+                parent=self,
+            ):
+                return
+        if self.action == "Blacklist":
+            if not messagebox.askyesno(
+                "Ban from staff?",
+                "Remove all configured staff ranks and the staff role, and block future staff recruitment? This does not ban the member from the server.",
+                parent=self,
+            ):
+                return
+        if self.action == "Retire":
+            if not messagebox.askyesno(
+                "Retire from staff?",
+                "Remove all configured staff ranks and the staff role, and mark this member as retired?",
+                parent=self,
+            ):
+                return
+        if self.action == "Remove blacklist":
+            if not messagebox.askyesno(
+                "Remove staff blacklist?",
+                "Lift this member's staff ban? No staff roles will be restored.",
                 parent=self,
             ):
                 return
