@@ -42,11 +42,41 @@ class StaffService:
         member = await guild.fetch_member(member_id)
         policy.ensure_other(actor, member)
         roles = {role.id: role for role in await guild.fetch_roles()}
-        counts = {}
-        async for candidate in guild.fetch_members(limit=None):
-            for role in candidate.roles:
-                counts[role.id] = counts.get(role.id, 0) + 1
+        counts = await self.sync_roster(guild)
         return StaffSnapshot(guild, actor, member, roles, counts, self.records.ban_for(member) is not None)
+
+    async def sync_roster(self, guild):
+        members = [candidate async for candidate in guild.fetch_members(limit=None)]
+        if not self.records.has_roster(guild.id):
+            await self._import_legacy_veterans(guild, members)
+        counts = self.records.sync_members(guild, members)
+        return counts
+
+    async def _import_legacy_veterans(self, guild, members):
+        try:
+            forum = await self.client.fetch_channel(config.staff_tracking_forum_id)
+        except discord.HTTPException:
+            return
+        if not isinstance(forum, discord.ForumChannel) or forum.guild.id != guild.id:
+            return
+        tag_id = config.FORUM_TAG_IDS.get("Veteran")
+        tag_names = {name.casefold() for name in config.FORUM_TAG_NAMES.get("Veteran", ())}
+        members_by_name = {str(candidate): candidate for candidate in members}
+        posts = list(forum.threads)
+        try:
+            async for post in forum.archived_threads(limit=None):
+                posts.append(post)
+        except discord.HTTPException:
+            pass
+        for post in posts:
+            if not any(
+                (tag_id is not None and tag.id == tag_id) or tag.name.casefold() in tag_names
+                for tag in post.applied_tags
+            ):
+                continue
+            candidate = members_by_name.get(post.name)
+            if candidate is not None:
+                self.records.save_member(candidate, "Veteran")
 
     def _check_capacity(self, snapshot, target_ids):
         limits = policy.role_limits()
@@ -70,6 +100,7 @@ class StaffService:
     async def _apply(self, action, snapshot, reason, sources, targets, tags):
         actor, member = snapshot.actor, snapshot.member
         held = policy.held_ids(member)
+        veteran = self.records.is_veteran(member)
         staff_ids = set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID}
         held_ranks = held.intersection(config.ROLE_HIERARCHY)
         whole_staff = "all" in targets
@@ -91,12 +122,18 @@ class StaffService:
             added_ids = target_ids | ({config.STAFF_ROLE_ID} - held)
             status = "Current"
         elif action == "Promote":
+            if veteran:
+                added_ids = {config.STAFF_ROLE_ID}
             if len(target_ids) != 1 or whole_staff or not target_ids.issubset(policy.destinations(action, member)):
                 raise ValueError("The member does not meet the destination rank's promotion requirements.")
             removed_ids = set(config.PROMOTION_REQUIREMENTS_MEMBER[next(iter(target_ids))])
             policy.authorize(actor, member, target_ids)
-            added_ids = target_ids
+            added_ids |= target_ids
+            if veteran:
+                status = "Current"
         elif action == "Demote":
+            if veteran:
+                raise ValueError("Veterans are normal team members and cannot be demoted as active staff.")
             if len(source_ids) != 1 or not source_ids.issubset(held_ranks.intersection(config.DEMOTION_REQUIREMENTS)):
                 raise ValueError("Select a configured staff rank the member currently holds.")
             if whole_staff or not target_ids.issubset(policy.destinations(action, member, source_ids)):
@@ -108,6 +145,9 @@ class StaffService:
                 raise ValueError("Each previous rank needs a configured destination; select one new rank per team and at most one management rank.")
             policy.authorize(actor, member, source_ids | target_ids, special=True)
             removed_ids, added_ids = source_ids, target_ids
+            if veteran:
+                added_ids.add(config.STAFF_ROLE_ID)
+                status = "Current"
         elif action == "Kick":
             if whole_staff:
                 if target_ids:
@@ -122,7 +162,7 @@ class StaffService:
             if not removed_ids:
                 raise ValueError("This member has no staff roles to remove.")
             policy.authorize(actor, member, removed_ids)
-            if not held_ranks - removed_ids:
+            if not held_ranks - removed_ids and not veteran:
                 status = "Kicked"
         elif action in ("Blacklist", "Retire", "Set veteran"):
             removed_ids = held.intersection(staff_ids)
@@ -130,6 +170,10 @@ class StaffService:
                 raise ValueError("This member has no staff roles to retire from.")
             policy.authorize(actor, member, removed_ids)
             status = {"Blacklist": "Blacklist", "Retire": "Retired", "Set veteran": "Veteran"}[action]
+            if action == "Set veteran":
+                added_ids = {
+                    team[1] for team in config.TEAM_MAPPING if held.intersection(team)
+                }
         elif action == "Remove blacklist":
             if not snapshot.banned:
                 raise ValueError("This member is not blacklisted from staff.")
@@ -145,7 +189,8 @@ class StaffService:
             resulting_ids = (held - removed_ids) | added_ids
             if len(resulting_ids.intersection(config.MANAGEMENT_ROLES)) > 1:
                 raise ValueError("A member can hold only one management rank at a time.")
-        self._check_capacity(snapshot, added_ids - {config.STAFF_ROLE_ID})
+        if status != "Veteran":
+            self._check_capacity(snapshot, added_ids - {config.STAFF_ROLE_ID})
         if not added_ids.issubset(snapshot.roles):
             raise ValueError("A destination rank or the staff role is missing from this server.")
         forum, post = await self.forum.resolve(member)
@@ -166,7 +211,10 @@ class StaffService:
 
         removed_roles = [role for role in member.roles if role.id in removed_ids]
         added_roles = [snapshot.roles[role_id] for role_id in sorted(added_ids)]
-        if action in ("Promote", "Demote", "Special promote"):
+        if action == "Set veteran":
+            preserved = [role for role in member.roles if role.id not in removed_ids and not role.is_default()]
+            await member.edit(roles=[*preserved, *added_roles], reason=reason)
+        elif action in ("Promote", "Demote", "Special promote"):
             preserved = [role for role in member.roles if role.id not in removed_ids and not role.is_default()]
             await member.edit(roles=[*preserved, *added_roles], reason=reason)
         elif action in ("Recruit", "Special recruit"):
@@ -178,6 +226,9 @@ class StaffService:
                 if action == "Blacklist":
                     raise RuntimeError("Staff ban saved, but role removal failed. Retry the staff ban to finish removal.") from error
                 raise
+
+        roster_status = status or ("Veteran" if veteran else "Current")
+        self.records.save_member(member, roster_status, (held - removed_ids) | added_ids)
 
         embed = self._embed(action, actor, reason, removed_roles, added_roles)
         await self.forum.send(forum, post, member, embed, status)
@@ -205,6 +256,9 @@ class StaffService:
             lines.append(f"Previous and new rank: {previous} \N{RIGHTWARDS ARROW} {destination}")
         elif action in ("Recruit", "Special recruit"):
             lines.append(f"Recruited to team: {destination}")
+        elif action == "Set veteran":
+            lines.append(f"Retained as normal team member: {destination or 'No team roles retained'}")
+            lines.append(f"Previous ranks: {previous}")
         elif action != "Remove blacklist":
             lines.append(f"Removed ranks: {previous}")
         lines.append(f"Date: {discord.utils.format_dt(discord.utils.utcnow())}")

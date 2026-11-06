@@ -391,8 +391,13 @@ class TestClient(discord.Client):
         post_to_gui("log", "Synced /staff for the configured server.")
 
     async def on_ready(self):
-        guild = self.get_guild(GUILD_ID.id) or await self.fetch_guild(GUILD_ID.id)
-        await _staff_role_counts(guild)
+        try:
+            guild = self.get_guild(GUILD_ID.id) or await self.fetch_guild(GUILD_ID.id)
+            members = [member async for member in guild.fetch_members(limit=None)]
+            await _sync_veterans_from_forum(guild, members)
+            await _staff_role_counts(guild, members)
+        except Exception as error:
+            post_to_gui("log", f"Could not sync the staff roster: {error}")
         post_to_gui("log", f"Bot ready as {self.user}.")
         post_to_gui("reload_roles", None)
 
@@ -767,6 +772,26 @@ async def _staff_role_counts(guild, members=None):
     return counts
 
 
+async def _sync_veterans_from_forum(guild, members):
+    forum = await client.fetch_channel(staff_tracking_forum_id)
+    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != guild.id:
+        return
+    veteran_tag_id = FORUM_TAGS.get("Veteran")
+    members_by_name = {str(member): member for member in members}
+    posts = list(forum.threads)
+    async for post in forum.archived_threads(limit=None):
+        posts.append(post)
+    for post in posts:
+        if veteran_tag_id not in {tag.id for tag in post.applied_tags}:
+            continue
+        member = members_by_name.get(post.name)
+        if member is None:
+            continue
+        record = _staff_member_record(member)
+        if record is None or record.get("status") != "Veteran":
+            _save_staff_member(member, "Veteran")
+
+
 def _staff_ban_record(member):
     return _load_staff_records().get("staff_bans", {}).get(str(member.guild.id), {}).get(str(member.id))
 
@@ -972,6 +997,8 @@ async def promote(interaction, member, team, reason):
 
 async def demote(interaction, member, from_role, to_roles, reason):
     _ensure_not_self_managed(interaction, member)
+    if _is_veteran(member):
+        raise ValueError("Veterans are normal team members and cannot be demoted as active staff.")
     source_id = getattr(from_role, "id", from_role)
     target_ids = {getattr(role, "id", role) for role in (to_roles or [])}
     member_roles = {role.id: role for role in member.roles}
@@ -1542,6 +1569,8 @@ class StaffPanel(discord.ui.View):
 
     def source_choices(self, action):
         if action == "Demote":
+            if _is_veteran(self.member):
+                return set()
             return self.held.intersection(DEMOTION_REQUIREMENTS, self.allowed)
         if action == "Special promote" and not self.banned:
             if any(role.id in SPECIAL_PROMOTION_INTERACTION_USER_ROLES for role in self.actor.roles):
@@ -2193,7 +2222,7 @@ class ActionDialog(tk.Toplevel):
         if self.action == "Set veteran":
             if not messagebox.askyesno(
                 "Set veteran status?",
-                "Remove any configured staff ranks and the staff role, and mark this member as veteran?",
+                "Replace each team rank with its normal team role, remove the Staff role, and mark this member as veteran? Veterans do not use staff slots.",
                 parent=self,
             ):
                 return

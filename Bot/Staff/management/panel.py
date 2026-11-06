@@ -91,6 +91,8 @@ class StaffPanel(discord.ui.View):
         held = policy.held_ids(self.data.member)
         allowed = policy.allowed_ids(self.data.actor)
         if action == "Demote":
+            if self.service.records.is_veteran(self.data.member):
+                return set()
             return held.intersection(config.DEMOTION_REQUIREMENTS, allowed)
         if action == "Special promote" and not self.data.banned:
             if policy.held_ids(self.data.actor).intersection(config.SPECIAL_PROMOTION_INTERACTION_USER_ROLES):
@@ -219,6 +221,8 @@ class StaffPanel(discord.ui.View):
         embed = discord.Embed(title="Staff Management", color=discord.Color.green())
         embed.add_field(name="Member", value=self.data.member.mention, inline=False)
         embed.add_field(name="Action", value=action_label(self.action) if self.action else "No action selected", inline=False)
+        if self.service.records.is_veteran(self.data.member):
+            embed.add_field(name="Status", value="Veteran; normal team member, excluded from staff slots", inline=False)
         if not policy.allowed_ids(self.data.actor):
             embed.add_field(name="Staff permissions required", value="Your Discord roles do not match a configured staff management role. Administrator permission alone only grants tag editing.", inline=False)
         if self.data.banned and self.action in ASSIGNMENT_ACTIONS | {"Set veteran"}:

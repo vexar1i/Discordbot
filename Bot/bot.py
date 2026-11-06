@@ -124,6 +124,7 @@ class Client(commands.Bot):
         super().__init__(intents=intents, command_prefix='!')
         self.synced = False
         self.added = False
+        self.staff_roster_synced = False
 
     def set_temp_unbans_on_startup(self):
         set_temp_unbans_on_startup()
@@ -141,6 +142,16 @@ class Client(commands.Bot):
                     print(f'Synced {len(synced)} command(s) to the guild.')
                 except Exception as e:
                     print(f'Error syncing commands: {e}')
+
+            staff_service = getattr(self, "staff_management_service", None)
+            staff_guild = self.get_guild(config.GUILD_ID.id)
+            if staff_service is not None and staff_guild is not None and not self.staff_roster_synced:
+                try:
+                    await staff_service.sync_roster(staff_guild)
+                    self.staff_roster_synced = True
+                    print("Staff roster synchronized.")
+                except Exception as e:
+                    print(f"Error synchronizing the staff roster: {e}")
 
             if not self.added:
                 try:
@@ -249,6 +260,7 @@ for _feature in _LOAD_ORDER:
 from Bot.Staff.management.commands import register as register_staff_commands
 
 staff_management_service = register_staff_commands(client)
+client.staff_management_service = staff_management_service
 
 
 def run() -> None:

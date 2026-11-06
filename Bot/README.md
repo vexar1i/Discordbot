@@ -35,11 +35,13 @@ Implementation files in [Staff/management](Staff/management) are separated by re
 - `policy.py`: permissions and rank eligibility.
 - `service.py`: validated role changes and audit entries.
 - `forum.py`: forum posts and status tags.
-- `records.py`: persistent staff bans, isolated by guild in `infosaves/staff.json`.
+- `records.py`: persistent staff bans and guild-scoped staff rosters in `infosaves/staff.json`.
 
 Enable **Server Members Intent** in the Developer Portal and include the `applications.commands` installation scope. The bot needs Manage Roles, a role above every rank it manages, and access to create/send/edit staff forum posts and tags. Configure the forum tags **Current**, **Kicked**, **Blacklist** (or **Banned**), **Retired** and **Veteran**; aliases and explicit tag ID overrides are editable in the central config.
 
 The panel is sender-only and expires after ten minutes. Actions use fresh member/slot checks and configured management roles; Administrator does not bypass staff permissions and only grants direct tag editing. Self-management is blocked. Staff bans do not ban members from Discord, and removing a staff ban does not restore roles. Audit embeds remain in the member's staff forum post.
+
+Setting Veteran replaces each held team rank with that team's normal role, removes the generic Staff role, and applies the Veteran forum tag. Veterans remain available as normal team members but do not use staff rank slots. Their status and role IDs are stored in the guild-scoped roster, synchronized when the bot starts, and imported from existing Veteran-tagged forum posts on the first sync. Recruiting or promoting a Veteran back into active staff changes the roster and forum status to Current.
 
 ## Standalone Staff Testing Tool
 

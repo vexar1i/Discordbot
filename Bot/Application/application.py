@@ -1,12 +1,21 @@
 # region Application system & Application commands
 # --------------------------------------------------------------------------------------------
 # region refreshing the curent slots by checking the how many members have the role and updating the curent value and message
+from Bot.Staff.management.records import StaffRecords
+
+
 def get_application_slots_text(guild: discord.Guild) -> str:
+    roster = StaffRecords().read().get("staff_members", {}).get(str(guild.id), {})
+    veteran_ids = {
+        int(member_id) for member_id, record in roster.items()
+        if isinstance(record, dict) and record.get("status") == "Veteran"
+    }
+
     def role_count(role_id: int | None) -> int:
         if role_id is None:
             return 0
         role = guild.get_role(role_id)
-        return len(role.members) if role else 0
+        return sum(member.id not in veteran_ids for member in role.members) if role else 0
 
     return (
         f"Slots location for positions are as follows:\n\n"
