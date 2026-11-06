@@ -374,6 +374,7 @@ FORUM_TAGS = {
 
 STAFF_DIR = Path(__file__).resolve().parent
 STAFF_RECORDS_PATH = STAFF_DIR.parent / "infosaves" / "staff.json"
+STAFF_RECORDS_LOCK = threading.RLock()
 
 if not TEST_TOKEN or not GUILD_ID.id or not staff_tracking_forum_id:
     raise RuntimeError("Fill in TEST_TOKEN, GUILD_ID and staff_tracking_forum_id at the top of test_staff.py.")
@@ -390,6 +391,8 @@ class TestClient(discord.Client):
         post_to_gui("log", "Synced /staff for the configured server.")
 
     async def on_ready(self):
+        guild = self.get_guild(GUILD_ID.id) or await self.fetch_guild(GUILD_ID.id)
+        await _staff_role_counts(guild)
         post_to_gui("log", f"Bot ready as {self.user}.")
         post_to_gui("reload_roles", None)
 
@@ -685,20 +688,83 @@ async def _check_role_capacity(guild, role):
     if role.id not in ROLE_HIERARCHY:
         raise ValueError(f"No slot limit is configured for {role}.")
     max_slots = ROLE_MAX_SLOTS[ROLE_HIERARCHY.index(role.id)]
-    occupied_slots = 0
-    async for guild_member in guild.fetch_members(limit=None):
-        if any(member_role.id == role.id for member_role in guild_member.roles):
-            occupied_slots += 1
+    counts = await _staff_role_counts(guild)
+    occupied_slots = counts.get(role.id, 0)
     if occupied_slots >= max_slots:
         raise ValueError(f"Role {role} is full ({occupied_slots}/{max_slots} slots occupied).")
 
 
 def _load_staff_records():
-    text = STAFF_RECORDS_PATH.read_text(encoding="utf-8") if STAFF_RECORDS_PATH.exists() else ""
+    with STAFF_RECORDS_LOCK:
+        text = STAFF_RECORDS_PATH.read_text(encoding="utf-8") if STAFF_RECORDS_PATH.exists() else ""
     records = json.loads(text) if text.strip() else {}
-    if not isinstance(records, dict) or not isinstance(records.get("staff_bans", {}), dict):
-        raise ValueError("Invalid staff records: expected an object containing staff_bans.")
+    if (
+        not isinstance(records, dict)
+        or not isinstance(records.get("staff_bans", {}), dict)
+        or not isinstance(records.get("staff_members", {}), dict)
+    ):
+        raise ValueError("Invalid staff records: expected an object containing staff_bans and staff_members.")
     return records
+
+
+def _staff_member_record(member):
+    return _load_staff_records().get("staff_members", {}).get(str(member.guild.id), {}).get(str(member.id))
+
+
+def _is_veteran(member):
+    record = _staff_member_record(member)
+    return record is not None and record.get("status") == "Veteran"
+
+
+def _save_staff_member(member, status, role_ids=None):
+    staff_role_ids = set(ROLE_HIERARCHY) | {STAFF_ROLE_ID}
+    if role_ids is None:
+        role_ids = {role.id for role in member.roles}
+    saved_roles = sorted(set(role_ids).intersection(staff_role_ids))
+    with STAFF_RECORDS_LOCK:
+        records = _load_staff_records()
+        roster = records.setdefault("staff_members", {}).setdefault(str(member.guild.id), {})
+        roster[str(member.id)] = {
+            "name": str(member),
+            "role_ids": saved_roles,
+            "status": status,
+            "updated_at": discord.utils.utcnow().isoformat(),
+        }
+        _write_staff_records(records)
+
+
+async def _staff_role_counts(guild, members=None):
+    if members is None:
+        members = [member async for member in guild.fetch_members(limit=None)]
+    records = _load_staff_records()
+    roster = records.setdefault("staff_members", {}).setdefault(str(guild.id), {})
+    changed = False
+    active_staff_role_ids = set(ROLE_HIERARCHY) | {STAFF_ROLE_ID}
+    for member in members:
+        role_ids = {role.id for role in member.roles}.intersection(active_staff_role_ids)
+        existing = roster.get(str(member.id), {})
+        if role_ids:
+            status = "Veteran" if existing.get("status") == "Veteran" else "Current"
+            updated = {"name": str(member), "role_ids": sorted(role_ids), "status": status}
+        elif existing.get("status") == "Current":
+            updated = {"name": str(member), "role_ids": [], "status": "Inactive"}
+        else:
+            continue
+        if any(existing.get(key) != value for key, value in updated.items()):
+            updated["updated_at"] = discord.utils.utcnow().isoformat()
+            roster[str(member.id)] = updated
+            changed = True
+    if changed:
+        _write_staff_records(records)
+
+    counts = {}
+    for member in members:
+        if roster.get(str(member.id), {}).get("status") == "Veteran":
+            continue
+        for role in member.roles:
+            if role.id in ROLE_HIERARCHY:
+                counts[role.id] = counts.get(role.id, 0) + 1
+    return counts
 
 
 def _staff_ban_record(member):
@@ -727,10 +793,11 @@ def _save_staff_ban(interaction, member, reason):
 
 
 def _write_staff_records(records):
-    STAFF_RECORDS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = STAFF_RECORDS_PATH.with_suffix(".tmp")
-    temporary_path.write_text(json.dumps(records, indent=2), encoding="utf-8")
-    temporary_path.replace(STAFF_RECORDS_PATH)
+    with STAFF_RECORDS_LOCK:
+        STAFF_RECORDS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = STAFF_RECORDS_PATH.with_suffix(".tmp")
+        temporary_path.write_text(json.dumps(records, indent=2), encoding="utf-8")
+        temporary_path.replace(STAFF_RECORDS_PATH)
 
 
 def _remove_staff_ban(member):
@@ -807,6 +874,7 @@ async def recruit(interaction, member, team):
 
     await _check_role_capacity(member.guild, junior_role)
     await member.add_roles(*roles_to_add, reason="Staff recruitment")
+    _save_staff_member(member, "Current", member_role_ids | {role.id for role in roles_to_add})
 
     # Create an embed for the recruitment message
     embed = discord.Embed(
@@ -836,6 +904,7 @@ async def promote(interaction, member, team, reason):
         raise ValueError("You do not have permission to promote members to this rank.")
 
     member_role_ids = {role.id for role in member.roles}
+    was_veteran = _is_veteran(member)
     if target_role_id in member_role_ids:
         raise ValueError("This member already has the destination rank.")
     if not set(required_role_ids).issubset(member_role_ids):
@@ -876,7 +945,13 @@ async def promote(interaction, member, team, reason):
         if role.id not in required_role_ids and not role.is_default()
     ]
     updated_roles.append(target_role)
+    if was_veteran:
+        staff_role = guild_roles.get(STAFF_ROLE_ID)
+        if staff_role is None:
+            raise ValueError(f"Staff role {STAFF_ROLE_ID} was not found in this server.")
+        updated_roles.append(staff_role)
     await member.edit(roles=updated_roles, reason=reason)
+    _save_staff_member(member, "Current", {role.id for role in updated_roles})
 
     previous_mentions = ", ".join(role.mention for role in previous_roles)
     embed = discord.Embed(
@@ -887,7 +962,9 @@ async def promote(interaction, member, team, reason):
                     f"Reason: {reason}",
         color=discord.Color.green(),
     )
-    if post is not None:
+    if was_veteran:
+        await _send_staff_status(forum, post, member, embed, "Current")
+    elif post is not None:
         await post.send(embed=embed)
     else:
         await forum.create_thread(name=str(member), embed=embed)
@@ -940,7 +1017,9 @@ async def demote(interaction, member, from_role, to_roles, reason):
         post = await post.edit(archived=False)
 
     updated_roles = [role for role in member.roles if role.id != source_id and not role.is_default()]
-    await member.edit(roles=[*updated_roles, *replacements], reason=reason)
+    updated_roles.extend(replacements)
+    await member.edit(roles=updated_roles, reason=reason)
+    _save_staff_member(member, "Current", {role.id for role in updated_roles})
     promoter_role = next(
         (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
     )
@@ -1005,6 +1084,7 @@ async def special_recruit(interaction, member, reason, to_role):
         _staff_status_tags(forum, "Current", post)
 
     await member.add_roles(*roles_to_add, reason=reason)
+    _save_staff_member(member, "Current", {role.id for role in member.roles} | {role.id for role in roles_to_add})
     promoter_role = next(
         (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
     )
@@ -1100,7 +1180,15 @@ async def special_promote(interaction, member, reason, from_roles, to_roles):
 
     previous_roles = [role for role in member.roles if role.id in source_ids]
     preserved_roles = [role for role in member.roles if role.id not in source_ids and not role.is_default()]
-    await member.edit(roles=[*preserved_roles, *replacements], reason=reason)
+    was_veteran = _is_veteran(member)
+    updated_roles = [*preserved_roles, *replacements]
+    if was_veteran:
+        staff_role = guild_roles.get(STAFF_ROLE_ID)
+        if staff_role is None:
+            raise ValueError(f"Staff role {STAFF_ROLE_ID} was not found in this server.")
+        updated_roles.append(staff_role)
+    await member.edit(roles=updated_roles, reason=reason)
+    _save_staff_member(member, "Current", {role.id for role in updated_roles})
     promoter_role = next(
         (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
     )
@@ -1115,7 +1203,9 @@ async def special_promote(interaction, member, reason, from_roles, to_roles):
                     f"Reason: {reason}",
         color=discord.Color.green(),
     )
-    if post is not None:
+    if was_veteran:
+        await _send_staff_status(forum, post, member, embed, "Current")
+    elif post is not None:
         await post.send(embed=embed)
     else:
         await forum.create_thread(name=str(member), embed=embed)
@@ -1148,13 +1238,16 @@ async def kick(interaction, member, reason, team=None):
         if not allowed_ids or not (removed_ids - {STAFF_ROLE_ID}).issubset(allowed_ids):
             raise ValueError("You do not have permission to remove all selected staff ranks.")
 
+    was_veteran = _is_veteran(member)
     loses_all_staff = not (staff_rank_ids - removed_ids)
     forum, post = await _resolve_staff_post(member)
-    if loses_all_staff:
+    if loses_all_staff and not was_veteran:
         _staff_status_tags(forum, "Kicked", post)
 
     removed_roles = [role for role in member.roles if role.id in removed_ids]
     await member.remove_roles(*removed_roles, reason=reason)
+    remaining_role_ids = {role.id for role in member.roles} - removed_ids
+    _save_staff_member(member, "Veteran" if was_veteran else "Current" if not loses_all_staff else "Kicked", remaining_role_ids)
     actor_role = next(
         (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
     )
@@ -1169,7 +1262,9 @@ async def kick(interaction, member, reason, team=None):
                     f"Reason: {reason}",
         color=discord.Color.red(),
     )
-    if loses_all_staff:
+    if was_veteran:
+        await _send_staff_status(forum, post, member, embed, "Veteran")
+    elif loses_all_staff:
         await _send_staff_status(forum, post, member, embed, "Kicked")
     elif post is not None:
         await post.send(embed=embed)
@@ -1200,6 +1295,7 @@ async def blacklist(interaction, member, reason):
             await member.remove_roles(*removed_roles, reason=reason)
         except discord.HTTPException as error:
             raise RuntimeError("Staff ban saved, but Discord role removal failed. Retry the staff ban to finish removal.") from error
+    _save_staff_member(member, "Blacklist", {role.id for role in member.roles} - {role.id for role in removed_roles})
 
     actor_role = next(
         (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
@@ -1232,6 +1328,7 @@ async def remove_blacklist(interaction, member, reason):
         if {tag.id for tag in tags} != {tag.id for tag in post.applied_tags}:
             await post.edit(applied_tags=tags)
     _remove_staff_ban(member)
+    _save_staff_member(member, "Retired", {role.id for role in member.roles})
     actor_role = next(
         (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
     )
@@ -1256,7 +1353,8 @@ async def _change_staff_status(interaction, member, reason, status):
         raise ValueError("A staff status change reason is required.")
     if _staff_ban_record(member) is not None:
         raise ValueError("A staff-banned member cannot be marked retired or veteran.")
-    staff_roles = [role for role in member.roles if role.id in {*ROLE_HIERARCHY, STAFF_ROLE_ID}]
+    staff_role_ids = {*ROLE_HIERARCHY, STAFF_ROLE_ID}
+    staff_roles = [role for role in member.roles if role.id in staff_role_ids]
     if status == "Retired" and not staff_roles:
         raise ValueError("This member has no staff roles to retire from.")
     actor_roles = {role.id: role for role in getattr(interaction.user, "roles", ())}
@@ -1269,8 +1367,26 @@ async def _change_staff_status(interaction, member, reason, status):
         raise ValueError("You do not have permission to change this member's staff status.")
     forum, post = await _resolve_staff_post(member)
     _staff_status_tags(forum, status, post)
-    if staff_roles:
+    if status == "Veteran":
+        member_role_ids = {role.id for role in member.roles}
+        normal_role_ids = {
+            team[1] for team in TEAM_MAPPING if member_role_ids.intersection(team)
+        }
+        guild_roles = {role.id: role for role in await member.guild.fetch_roles()}
+        if not normal_role_ids.issubset(guild_roles):
+            raise ValueError("A normal team role required for Veteran status was not found in this server.")
+        updated_roles = [
+            role for role in member.roles
+            if role.id not in staff_role_ids and not role.is_default()
+        ]
+        updated_roles.extend(guild_roles[role_id] for role_id in sorted(normal_role_ids))
+        await member.edit(roles=updated_roles, reason=reason)
+        _save_staff_member(member, "Veteran", {role.id for role in updated_roles})
+    elif staff_roles:
         await member.remove_roles(*staff_roles, reason=reason)
+        _save_staff_member(member, "Retired", {role.id for role in member.roles} - staff_role_ids)
+    else:
+        _save_staff_member(member, "Retired", {role.id for role in member.roles})
     actor_role = next(
         (actor_roles[role_id] for role_id in ROLE_HIERARCHY if role_id in actor_roles), None,
     )
@@ -1281,10 +1397,13 @@ async def _change_staff_status(interaction, member, reason, status):
         description = f"Retired by: {actor_label}\nRemoved ranks: {removed_mentions}\n"
     else:
         title = "**Veteran**"
-        description = f"Set by: {actor_label}\n"
+        normal_mentions = ", ".join(
+            role.mention for role in updated_roles if role.id in {team[1] for team in TEAM_MAPPING}
+        ) or "No team roles retained"
+        description = f"Set by: {actor_label}\nRetained as a normal team member: {normal_mentions}\n"
         if staff_roles:
             removed_mentions = ", ".join(role.mention for role in staff_roles if role.id != STAFF_ROLE_ID) or "None"
-            description += f"Removed ranks: {removed_mentions}\n"
+            description += f"Previous ranks: {removed_mentions}\n"
     embed = discord.Embed(
         title=title,
         description=description + f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\nReason: {reason}",
@@ -1410,10 +1529,8 @@ class StaffPanel(discord.ui.View):
         }
         self.banned = _staff_ban_record(self.member) is not None
         self.held = {role.id for role in self.member.roles}
-        self.counts = {}
-        async for member in self.guild.fetch_members(limit=None):
-            for role in member.roles:
-                self.counts[role.id] = self.counts.get(role.id, 0) + 1
+        members = [member async for member in self.guild.fetch_members(limit=None)]
+        self.counts = await _staff_role_counts(self.guild, members)
         self.build()
 
     def has_space(self, role_id):
@@ -1821,11 +1938,7 @@ class ActionDialog(tk.Toplevel):
         async def fetch_member():
             guild = await client.fetch_guild(ids[0])
             member = await guild.fetch_member(int(member_id))
-            counts = {}
-            if self.action not in ("Kick", "Blacklist", "Remove blacklist", "Retire", "Set veteran"):
-                async for guild_member in guild.fetch_members(limit=None):
-                    for role in guild_member.roles:
-                        counts[role.id] = counts.get(role.id, 0) + 1
+            counts = await _staff_role_counts(guild)
             return member, counts
 
         self._member_future = asyncio.run_coroutine_threadsafe(fetch_member(), self.app.bot_loop)
