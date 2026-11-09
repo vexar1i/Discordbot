@@ -88,6 +88,7 @@ class StaffRecords:
         staff_members = records.setdefault("staff_members", {})
         changed = str(guild.id) not in staff_members
         roster = staff_members.setdefault(str(guild.id), {})
+        # A Veteran keeps normal team roles, so role IDs alone cannot identify active staff.
         for member in members:
             role_ids = {role.id for role in member.roles}.intersection(tracked_ids)
             existing = roster.get(str(member.id), {})
@@ -107,6 +108,7 @@ class StaffRecords:
 
         counts = {}
         for member in members:
+            # Retained team roles do not consume staff slots for Veterans.
             if roster.get(str(member.id), {}).get("status") == "Veteran":
                 continue
             for role in member.roles:

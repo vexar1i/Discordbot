@@ -31,11 +31,11 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(PROJECT_ROOT / ".env")
 load_dotenv(BASE_DIR / ".env")
 
-TOKEN: str = os.getenv("DISCORD_BOT_TOKEN")
+TOKEN: str = os.getenv("STAFF_TEST_BOT_TOKEN")
 if not TOKEN:
     raise RuntimeError(
-        "DISCORD_BOT_TOKEN is not set. Create a .env file next to main.py with DISCORD_BOT_TOKEN=your_token "
-        "or export DISCORD_BOT_TOKEN in the environment."
+        "STAFF_TEST_BOT_TOKEN is not set. Create a .env file next to main.py with STAFF_TEST_BOT_TOKEN=your_token "
+        "or export STAFF_TEST_BOT_TOKEN in the environment."
     )
 # --------------------------------------------------------------------------------------------
 # endregion
@@ -163,8 +163,8 @@ class Client(commands.Bot):
                     self.add_view(TicketButton())
                     self.add_view(CloseTicketButton())
                     self.add_view(ConfirmCloseTicketButton())
-                    self.add_view(DenyApplicationButton())
-                    self.add_view(ApproveApplicationButton())
+                    self.add_view(ApplicationDecisionView())
+                    self.add_view(ApplicationCloseView())
                     self.add_view(DriveDropdown())
                     self.add_view(DenyDriveRequestButton())
                     self.add_view(ApproveDriveRequestButton())

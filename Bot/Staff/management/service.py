@@ -48,6 +48,7 @@ class StaffService:
     async def sync_roster(self, guild):
         members = [candidate async for candidate in guild.fetch_members(limit=None)]
         if not self.records.has_roster(guild.id):
+            # Older Veteran actions only persisted their forum tag, not a roster entry.
             await self._import_legacy_veterans(guild, members)
         counts = self.records.sync_members(guild, members)
         return counts
@@ -171,6 +172,7 @@ class StaffService:
             policy.authorize(actor, member, removed_ids)
             status = {"Blacklist": "Blacklist", "Retire": "Retired", "Set veteran": "Veteran"}[action]
             if action == "Set veteran":
+                # Preserve each team membership while changing the rank to its normal role.
                 added_ids = {
                     team[1] for team in config.TEAM_MAPPING if held.intersection(team)
                 }

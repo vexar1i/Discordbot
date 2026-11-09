@@ -6,6 +6,7 @@ from Bot.Staff.management.records import StaffRecords
 
 def get_application_slots_text(guild: discord.Guild) -> str:
     roster = StaffRecords().read().get("staff_members", {}).get(str(guild.id), {})
+    # Keep this display consistent with staff-management capacity checks.
     veteran_ids = {
         int(member_id) for member_id, record in roster.items()
         if isinstance(record, dict) and record.get("status") == "Veteran"
@@ -49,34 +50,27 @@ async def refresh_application_slots():
         if guild is None:
             print("Could not resolve guild for slot refresh.")
             return
-
         updated_slots_text = get_application_slots_text(guild)
-
         channel = client.get_channel(application_channel_id)
         if channel is None:
             print("Application channel not found. Skipping embed update.")
             return
-
         message = await find_message_by_embed_title(channel, "Application Slots")
         if message is None:
             print("Slots embed message not found by title. Skipping embed update.")
             return
-
         embed = discord.Embed(
             title="Application Slots",
             description=updated_slots_text,
-            color=discord.Color.green()
+            color=discord.Color.green(),
         )
         embed.set_thumbnail(url=f"{thumbnail}")
         await message.edit(embed=embed)
         print("Application slots refreshed.")
-    except Exception as e:
-        print(f"Error refreshing application slots: {e}")
+    except Exception as error:
+        print(f"Error refreshing application slots: {error}")
 
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Application slots updating every 5 minutes
+
 async def application_slots_refresh_loop():
     while True:
         await asyncio.sleep(300)
@@ -85,167 +79,246 @@ async def application_slots_refresh_loop():
 
 async def find_message_by_embed_title(channel: discord.abc.Messageable, title: str, limit: int = 200):
     async for message in channel.history(limit=limit):
-        if not message.embeds:
-            continue
-        first_embed = message.embeds[0]
-        if first_embed.title == title:
+        if message.embeds and message.embeds[0].title == title:
             return message
     return None
 
 
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Application slots showing and refreshing every 5 minutes
 @client.tree.command(name="setup_application_slots", description="Sets up the application slots and autoupdates", guild=GUILD_ID)
 async def setup_application(interaction: discord.Interaction):
-    if interaction.user.guild_permissions.administrator:
-        global application_slots_refresh_task
-        global slots_message_id
-        channel = interaction.channel # get current channel
-        updated_slots_text = get_application_slots_text(interaction.guild)
-        embed = discord.Embed(
-            title="Application Slots",
-            description=updated_slots_text,
-            color=discord.Color.green()
-        )
-        embed.set_thumbnail(url=f"{thumbnail}")
-
-        slots_message = await find_message_by_embed_title(channel, "Application Slots")
-        if slots_message is None:
-            slots_message = await channel.send(embed=embed)
-        else:
-            await slots_message.edit(embed=embed)
-
-        slots_message_id = slots_message.id
-
-        if application_slots_refresh_task is None or application_slots_refresh_task.done():
-            application_slots_refresh_task = asyncio.create_task(application_slots_refresh_loop())
-
-        await interaction.response.send_message("Application setup complete.", ephemeral=True)
-    else:
+    if not interaction.user.guild_permissions.administrator:
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
-
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Application accept button class
-class ApproveApplicationButton(discord.ui.View):
-    def __init__(self)-> None:
-        super().__init__(timeout=None)  # No timeout for the view
-
-    @discord.ui.button(label="Approve Application", style=discord.ButtonStyle.green, custom_id="approve_application_button")
-    async def approve_application_button_callback(self, interaction, button):
-        # checks if its not the applicant trying to approve the application and if the user has the staff role
-        if interaction.user.guild_permissions.administrator or any(role.id in APPLICATION_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None) or any(role.id in APPLICATION_CHANNEL_ROLES_HEAD for role in interaction.user.roles if role.id is not None):
-            # Find the applicant from the channel's permission overwrites
-            applicant = None
-            for target, overwrite in interaction.channel.overwrites.items():
-                if isinstance(target, discord.Member) and target != interaction.guild.me:
-                    applicant = target
-                    break
-
-            # Determine which junior role to assign based on the channel name
-            channel_name = interaction.channel.name
-            role_to_add = None
-            if channel_name.startswith("application-discord-mod-"):
-                role_to_add = interaction.guild.get_role(JR_DISCORD_MOD_ROLE_ID)
-            elif channel_name.startswith("application-event-team-"):
-                role_to_add = interaction.guild.get_role(JR_EVENT_TEAM_ROLE_ID)
-            elif channel_name.startswith("application-drive-mod-"):
-                role_to_add = interaction.guild.get_role(JR_DRIVE_MOD_ROLE_ID)
-            elif channel_name.startswith("application-tracker-manager-"):
-                role_to_add = interaction.guild.get_role(JR_TRACKERS_MANAGER_ROLE_ID)
-            elif channel_name.startswith("application-recruiter-"):
-                role_to_add = interaction.guild.get_role(JR_RECRUITER_ROLE_ID)
-            elif channel_name.startswith("application-website-team-"):
-                role_to_add = interaction.guild.get_role(JR_WEBSITE_ROLE_ID)
-            elif channel_name.startswith("application-media-team-"):
-                role_to_add = interaction.guild.get_role(JR_MEDIA_ROLE_ID)
-
-            if applicant is not None and role_to_add is not None:
-                try:
-                    await applicant.add_roles(role_to_add)
-                    await applicant.add_roles(interaction.guild.get_role(STAFF_ROLE_ID))
-                except discord.errors.Forbidden:
-                    await interaction.response.send_message("Could not assign role: missing permissions.", ephemeral=True)
-                    return
-
-            embed = discord.Embed(
-                title="Application Approved",
-                description="Your application has been approved by the staff. This applicaton will be colosed soon. If you have any questions, please contact the staff.",
-                color=discord.Color.green()
-            )
-            embed.set_thumbnail(url=f"{thumbnail}")
-            await interaction.response.send_message(embed=embed)
-        else:
-            await interaction.response.send_message("You do not have permission to use this.", ephemeral=True)
-
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Application deny button class
-class DenyApplicationButton(discord.ui.View):
-    def __init__(self)-> None:
-        super().__init__(timeout=None)  # No timeout for the view
-
-    @discord.ui.button(label="Deny Application", style=discord.ButtonStyle.red, custom_id="deny_application_button")
-    async def deny_application_button_callback(self, interaction, button):
-        # checks if its not the applicant trying to deny the application and if the user has the staff role
-        if interaction.user.guild_permissions.administrator or any(role.id in APPLICATION_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None) or any(role.id in APPLICATION_CHANNEL_ROLES_HEAD for role in interaction.user.roles if role.id is not None):
-            embed = discord.Embed(
-                title="Application Denied",
-                description="Your application has been denied by the staff. This applicaton will be colosed soon. If you have any questions, please contact the staff.",
-                color=discord.Color.red()
-            )
-            embed.set_thumbnail(url=f"{thumbnail}")
-            await interaction.response.send_message(embed=embed)
-        else:
-            await interaction.response.send_message("You do not have permission to use this.", ephemeral=True)
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Close Application command for staff to close the application channel after approving or denying the application
-@client.tree.command(name="close_application", description="Closes this application channel", guild=GUILD_ID)
-async def close_application(interaction: discord.Interaction):
-    channel = interaction.channel # get current channel
-    if channel.name.startswith("application-"):
-        if interaction.user.guild_permissions.administrator or any(role.id in APPLICATION_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None) or any(role.id in APPLICATION_CHANNEL_ROLES_HEAD for role in interaction.user.roles if role.id is not None):
-            target_category = await get_or_create_overflow_category(
-                interaction.guild,
-                closed_applications_group_id,
-                "Closed Applications",
-                "Auto-create next closed application category because existing ones are full",
-            )
-            if target_category is None:
-                target_category = channel.category
-            for role_id in dict.fromkeys(HEAD_ROLES_PLUSS_IDS):
-                if role_id is None:
-                    continue
-                role = interaction.guild.get_role(role_id)
-                if role:
-                    await channel.set_permissions(role, view_channel=True, read_messages=True, send_messages=False, read_message_history=True)
-            await channel.edit(name=f"closed-{channel.name}", reason="Application closed", category=target_category)
-            await channel.set_permissions(interaction.guild.default_role, view_channel=False, read_messages=False)
-            applicant = None
-            for target, overwrite in interaction.channel.overwrites.items():
-                if isinstance(target, discord.Member) and target != interaction.guild.me:
-                    applicant = target
-                    break
-            await channel.set_permissions(applicant, view_channel=False, read_messages=False, send_messages=False)
-            
-            await interaction.response.send_message("Application channel closed.", ephemeral=True)
-        else:
-            await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-            return
+    global application_slots_refresh_task
+    global slots_message_id
+    channel = interaction.channel
+    embed = discord.Embed(
+        title="Application Slots",
+        description=get_application_slots_text(interaction.guild),
+        color=discord.Color.green(),
+    )
+    embed.set_thumbnail(url=f"{thumbnail}")
+    slots_message = await find_message_by_embed_title(channel, "Application Slots")
+    if slots_message is None:
+        slots_message = await channel.send(embed=embed)
     else:
-        await interaction.response.send_message("This command can only be used in application channels.", ephemeral=True)
+        await slots_message.edit(embed=embed)
+    slots_message_id = slots_message.id
+    if application_slots_refresh_task is None or application_slots_refresh_task.done():
+        application_slots_refresh_task = asyncio.create_task(application_slots_refresh_loop())
+    await interaction.response.send_message("Application setup complete.", ephemeral=True)
+
+
+# Keep the application decision in the channel topic so old buttons stay one-shot after restarts.
+APPLICATION_ROLE_BY_SLUG = {
+    "discord-mod": JR_DISCORD_MOD_ROLE_ID,
+    "event-team": JR_EVENT_TEAM_ROLE_ID,
+    "drive-mod": JR_DRIVE_MOD_ROLE_ID,
+    "tracker-manager": JR_TRACKERS_MANAGER_ROLE_ID,
+    "recruiter": JR_RECRUITER_ROLE_ID,
+    "website-team": JR_WEBSITE_ROLE_ID,
+    "media-team": JR_MEDIA_ROLE_ID,
+}
+APPLICATION_STATUS_PATTERN = re.compile(r"\[application-status=(pending|accepted|denied)\]")
+APPLICATION_DECISION_LOCKS = {}
+
+
+def _application_status(channel):
+    match = APPLICATION_STATUS_PATTERN.search(channel.topic or "")
+    return match.group(1) if match else "pending"
+
+
+def _application_topic(channel, status):
+    existing_topic = APPLICATION_STATUS_PATTERN.sub("", channel.topic or "").strip()
+    marker = f"[application-status={status}]"
+    updated_topic = f"{existing_topic}\n{marker}" if existing_topic else marker
+    if len(updated_topic) > 1024:
+        raise ValueError("The application channel topic is too long to store its decision state.")
+    return updated_topic
+
+
+def _application_role_id(channel):
+    for slug, role_id in APPLICATION_ROLE_BY_SLUG.items():
+        if channel.name.startswith(f"application-{slug}-"):
+            return role_id
+    return None
+
+
+def _application_applicant(interaction):
+    bot_member = interaction.guild.me
+    return next(
+        (
+            target for target in interaction.channel.overwrites
+            if isinstance(target, discord.Member) and (bot_member is None or target.id != bot_member.id)
+        ),
+        None,
+    )
+
+
+def _can_review_applications(member):
+    allowed_role_ids = set(APPLICATION_CHANNEL_ROLES_DEFAULT) | set(APPLICATION_CHANNEL_ROLES_HEAD)
+    return bool(allowed_role_ids.intersection(role.id for role in member.roles))
+
+
+async def _decide_application(interaction, decision, reason=""):
+    channel = interaction.channel
+    if not channel.name.startswith("application-"):
+        await interaction.response.send_message("This action is only available in open application channels.", ephemeral=True)
+        return
+    if not _can_review_applications(interaction.user):
+        await interaction.response.send_message("You do not have permission to review applications.", ephemeral=True)
+        return
+    reason = reason.strip()
+    if decision == "denied" and not reason:
+        await interaction.response.send_message("A denial reason is required.", ephemeral=True)
         return
 
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
+    # Serialize review clicks per channel to prevent accept/deny races.
+    lock = APPLICATION_DECISION_LOCKS.setdefault(channel.id, asyncio.Lock())
+    async with lock:
+        if _application_status(channel) != "pending":
+            await interaction.response.send_message("This application has already been decided.", ephemeral=True)
+            return
+
+        applicant = None
+        role_id = _application_role_id(channel)
+        if role_id is None:
+            await interaction.response.send_message("Could not identify the application team.", ephemeral=True)
+            return
+        if decision == "accepted":
+            applicant = _application_applicant(interaction)
+            if applicant is None or role_id is None:
+                await interaction.response.send_message("Could not identify the applicant or application team.", ephemeral=True)
+                return
+
+        await interaction.response.defer()
+        if decision == "accepted":
+            recruit_service = globals().get("staff_management_service")
+            if recruit_service is None:
+                await interaction.followup.send("Staff recruitment is unavailable right now.", ephemeral=True)
+                return
+            try:
+                # Reuse staff recruitment validation, capacity checks, forum audit, and roster updates.
+                await recruit_service.execute(
+                    "Recruit", interaction.guild, interaction.user.id, applicant.id,
+                    targets={str(role_id)},
+                )
+            except Exception as error:
+                await interaction.followup.send(f"Could not accept this application: {error}"[:1800], ephemeral=True)
+                return
+
+        try:
+            await channel.edit(
+                topic=_application_topic(channel, decision),
+                reason=f"Application {decision} by {interaction.user}",
+            )
+        except discord.HTTPException as error:
+            await interaction.followup.send(
+                f"The application decision was processed, but its state could not be saved: {error}"[:1800],
+                ephemeral=True,
+            )
+            return
+
+        title = "Application Approved" if decision == "accepted" else "Application Denied"
+        color = discord.Color.green() if decision == "accepted" else discord.Color.red()
+        description = (
+            approve_text.format(
+                applican=applicant,
+                role=types.SimpleNamespace(mention=f"<@&{role_id}>"),
+                member=interaction.user,
+            )
+            if decision == "accepted"
+            else deny_text.format(
+                role=types.SimpleNamespace(mention=f"<@&{role_id}>"),
+                reason=reason,
+            )
+        )
+        embed = discord.Embed(title=title, description=description, color=color)
+        embed.set_thumbnail(url=f"{thumbnail}")
+        # Preserve the submitted application and publish the decision as a new channel message.
+        await interaction.edit_original_response(view=ApplicationCloseView())
+        await interaction.followup.send(embed=embed)
+
+
+class ApplicationDenyModal(discord.ui.Modal, title="Deny Application"):
+    reason = discord.ui.TextInput(
+        label="Reason", style=discord.TextStyle.paragraph, max_length=1000,
+    )
+
+    def __init__(self, reviewer_id):
+        super().__init__()
+        self.reviewer_id = reviewer_id
+
+    async def on_submit(self, interaction):
+        if interaction.user.id != self.reviewer_id:
+            await interaction.response.send_message("This form belongs to another reviewer.", ephemeral=True)
+            return
+        # Recheck the decision under the channel lock; another reviewer may have acted while this form was open.
+        await _decide_application(interaction, "denied", reason=self.reason.value)
+
+
+class ApplicationDecisionView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Approve Application", style=discord.ButtonStyle.green, custom_id="approve_application_button")
+    async def approve_application(self, interaction, button):
+        await _decide_application(interaction, "accepted")
+
+    @discord.ui.button(label="Deny Application", style=discord.ButtonStyle.red, custom_id="deny_application_button")
+    async def deny_application(self, interaction, button):
+        if not _can_review_applications(interaction.user):
+            await interaction.response.send_message("You do not have permission to review applications.", ephemeral=True)
+            return
+        if _application_status(interaction.channel) != "pending":
+            await interaction.response.send_message("This application has already been decided.", ephemeral=True)
+            return
+        await interaction.response.send_modal(ApplicationDenyModal(interaction.user.id))
+
+
+class ApplicationCloseView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Close Application", style=discord.ButtonStyle.secondary, custom_id="close_application_button")
+    async def close_application_button(self, interaction, button):
+        await _close_application_channel(interaction)
+
+
+async def _close_application_channel(interaction):
+    channel = interaction.channel
+    if not channel.name.startswith("application-"):
+        await interaction.response.send_message("This command can only be used in open application channels.", ephemeral=True)
+        return
+    if not (interaction.user.guild_permissions.administrator or _can_review_applications(interaction.user)):
+        await interaction.response.send_message("You do not have permission to close applications.", ephemeral=True)
+        return
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    target_category = await get_or_create_overflow_category(
+        interaction.guild, closed_applications_group_id, "Closed Applications",
+        "Auto-create next closed application category because existing ones are full",
+    )
+    if target_category is None:
+        target_category = channel.category
+    for role_id in dict.fromkeys(HEAD_ROLES_PLUSS_IDS):
+        if role_id is None:
+            continue
+        role = interaction.guild.get_role(role_id)
+        if role:
+            await channel.set_permissions(role, view_channel=True, read_messages=True, send_messages=False, read_message_history=True)
+    await channel.edit(name=f"closed-{channel.name}", reason="Application closed", category=target_category)
+    await channel.set_permissions(interaction.guild.default_role, view_channel=False, read_messages=False)
+    applicant = _application_applicant(interaction)
+    if applicant is not None:
+        await channel.set_permissions(applicant, view_channel=False, read_messages=False, send_messages=False)
+    await interaction.followup.send("Application channel closed.", ephemeral=True)
+
+
+@client.tree.command(name="close_application", description="Closes this application channel", guild=GUILD_ID)
+async def close_application(interaction: discord.Interaction):
+    await _close_application_channel(interaction)
+
 # region Application create chanel class
 class AplicationCreateChanel():
     def __init__(self, interaction: discord.Interaction, application_name: str):
@@ -318,7 +391,14 @@ class AplicationCreateChanel():
             await self._send_ephemeral("Role for this application not found. Please contact an administrator.")
             return
         
-        if (len(role.members) >= max_slots) or (len(jr_role.members) >= max_slots_jr):
+        roster = StaffRecords().read().get("staff_members", {}).get(str(self.interaction.guild.id), {})
+        veteran_ids = {
+            int(member_id) for member_id, record in roster.items()
+            if isinstance(record, dict) and record.get("status") == "Veteran"
+        }
+        normal_members = sum(member.id not in veteran_ids for member in role.members)
+        junior_members = sum(member.id not in veteran_ids for member in jr_role.members)
+        if normal_members >= max_slots or junior_members >= max_slots_jr:
             await self._send_ephemeral("Sorry, the slots for this application are currently full. Please try again later.")
             return
 
@@ -387,6 +467,7 @@ class AplicationCreateChanel():
 
         channel = await self.interaction.guild.create_text_channel(
             name=channel_name,
+            topic="[application-status=pending]",
             overwrites=overwrites,
             reason=f"New application channel for {self.application_name} created by {self.interaction.user.name}",
             category=category
@@ -397,11 +478,7 @@ class AplicationCreateChanel():
             color=discord.Color.green()
             )
         embed.set_thumbnail(url=f"{thumbnail}")
-        combined_view = discord.ui.View(timeout=None)
-        for item in ApproveApplicationButton().children:
-            combined_view.add_item(item)
-        for item in DenyApplicationButton().children:
-            combined_view.add_item(item)
+        combined_view = ApplicationDecisionView()
         mentions = [
             f"<@&{role_id}>"
             for role_id in APPLICATION_CHANNEL_ROLES_DEFAULT
