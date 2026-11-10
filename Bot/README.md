@@ -6,7 +6,7 @@ This folder contains the requested modular structure.
 - `main.py` is now a small launcher that calls `Bot.bot.run()`.
 - Feature files are prepared in subfolders for incremental migration.
 
-For usage instructions for `/staff`, `/activity`, and the Contact Us, ticket, claim, and drive-request workflows, see the [Staff and Contact Guide](STAFF_AND_CONTACT_GUIDE.md).
+For the single, plain-language handout covering all active commands and bot features, see the [Bot Commands Guide](COMMANDS_GUIDE.md).
 
 ## Staff request claims
 
