@@ -18,12 +18,21 @@ class StaffRecords:
             not isinstance(records, dict)
             or not isinstance(records.get("staff_bans", {}), dict)
             or not isinstance(records.get("staff_members", {}), dict)
+            or not isinstance(records.get("staff_history", {}), dict)
         ):
             raise ValueError("Invalid staff records: expected objects containing staff_bans and staff_members.")
         if any(not isinstance(bans, dict) for bans in records.get("staff_bans", {}).values()):
             raise ValueError("Invalid staff records: each server's staff bans must be an object.")
         if any(not isinstance(roster, dict) for roster in records.get("staff_members", {}).values()):
             raise ValueError("Invalid staff records: each server's staff roster must be an object.")
+        if any(not isinstance(history, dict) for history in records.get("staff_history", {}).values()):
+            raise ValueError("Invalid staff records: each server's staff history must be an object.")
+        if any(
+            not isinstance(entries, list)
+            for history in records.get("staff_history", {}).values()
+            for entries in history.values()
+        ):
+            raise ValueError("Invalid staff records: each member's history must be a list.")
         return records
 
     def write(self, records):
@@ -68,8 +77,8 @@ class StaffRecords:
         record = self.member_record(member)
         return record is not None and record.get("status") == "Veteran"
 
-    def save_member(self, member, status, role_ids=None):
-        tracked_ids = set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID}
+    def save_member(self, member, status, role_ids=None, history_entry=None):
+        tracked_ids = set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID, config.veteran_role_id}
         if role_ids is None:
             role_ids = {role.id for role in member.roles}
         record = {
@@ -80,10 +89,13 @@ class StaffRecords:
         }
         records = self.read()
         records.setdefault("staff_members", {}).setdefault(str(member.guild.id), {})[str(member.id)] = record
+        if history_entry is not None:
+            history = records.setdefault("staff_history", {}).setdefault(str(member.guild.id), {}).setdefault(str(member.id), [])
+            history.append(history_entry)
         self.write(records)
 
     def sync_members(self, guild, members):
-        tracked_ids = set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID}
+        tracked_ids = set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID, config.veteran_role_id}
         records = self.read()
         staff_members = records.setdefault("staff_members", {})
         changed = str(guild.id) not in staff_members
@@ -93,7 +105,7 @@ class StaffRecords:
             role_ids = {role.id for role in member.roles}.intersection(tracked_ids)
             existing = roster.get(str(member.id), {})
             if role_ids:
-                status = "Veteran" if existing.get("status") == "Veteran" else "Current"
+                status = "Veteran" if config.veteran_role_id in role_ids or existing.get("status") == "Veteran" else "Current"
                 updated = {"name": str(member), "role_ids": sorted(role_ids), "status": status}
             elif existing.get("status") == "Current":
                 updated = {"name": str(member), "role_ids": [], "status": "Inactive"}

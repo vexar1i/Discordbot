@@ -1,5 +1,8 @@
 import asyncio
+import json
+import os
 import re
+import tempfile
 from datetime import date, datetime
 
 import discord
@@ -7,6 +10,7 @@ import discord
 
 DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
 DRIVE_DATE_LOCKS = {}
+DRIVE_RECORDS_LOCK = asyncio.Lock()
 EVENT_INDEX_POST_NAME = "Upcoming Events"
 EVENT_DATE_PATTERNS = (
     re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
@@ -40,6 +44,96 @@ def _parse_event_date(value):
     if event_date < date.today():
         raise ValueError("The event date must be today or later.")
     return event_date
+
+
+def _parse_event_time(value):
+    value = value.strip()
+    if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
+        raise ValueError("Enter the event time as HH:MM using 24-hour time.")
+    return value
+
+
+def _read_drive_records():
+    try:
+        with DRIVES_PATH.open("r", encoding="utf-8") as records_file:
+            data = json.load(records_file)
+    except FileNotFoundError:
+        data = {}
+    if not isinstance(data, dict):
+        raise ValueError("The drives.json file must contain a JSON object.")
+    data.setdefault("comming_up_drives", [])
+    data.setdefault("past_drives", [])
+    if not isinstance(data["comming_up_drives"], list) or not isinstance(data["past_drives"], list):
+        raise ValueError("The upcoming and past drive records must be JSON lists.")
+    return data
+
+
+def _write_drive_records(data):
+    DRIVES_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=DRIVES_PATH.parent,
+            suffix=".tmp",
+            delete=False,
+        ) as records_file:
+            temporary_path = records_file.name
+            json.dump(data, records_file, ensure_ascii=False, indent=2)
+            records_file.write("\n")
+            records_file.flush()
+            os.fsync(records_file.fileno())
+        os.replace(temporary_path, DRIVES_PATH)
+    finally:
+        if temporary_path and os.path.exists(temporary_path):
+            os.unlink(temporary_path)
+
+
+async def _save_drive_events(records):
+    if not records:
+        return
+    async with DRIVE_RECORDS_LOCK:
+        data = _read_drive_records()
+        for record, is_past in records:
+            post_id = record["post_id"]
+            data["comming_up_drives"] = [
+                existing for existing in data["comming_up_drives"]
+                if str(existing.get("post_id")) != post_id
+            ]
+            data["past_drives"] = [
+                existing for existing in data["past_drives"]
+                if str(existing.get("post_id")) != post_id
+            ]
+            (data["past_drives"] if is_past else data["comming_up_drives"]).append(record)
+        _write_drive_records(data)
+
+
+async def _save_drive_event(event_date, event_time, message, thread, is_past=False):
+    record = {
+        "date": event_date.isoformat(),
+        "time": event_time,
+        "message": message,
+        "post_id": str(thread.id),
+        "tags": [tag.name for tag in thread.applied_tags],
+    }
+    await _save_drive_events([(record, is_past)])
+
+
+async def _archive_past_drive_records(today):
+    async with DRIVE_RECORDS_LOCK:
+        data = _read_drive_records()
+        upcoming = []
+        past = data["past_drives"]
+        for record in data["comming_up_drives"]:
+            try:
+                is_past = date.fromisoformat(record["date"]) < today
+            except (KeyError, TypeError, ValueError):
+                is_past = False
+            (past if is_past else upcoming).append(record)
+        data["comming_up_drives"] = upcoming
+        data["past_drives"] = past
+        _write_drive_records(data)
 
 
 def _date_lock(event_date):
@@ -150,16 +244,29 @@ async def archive_past_events():
     try:
         forum = await _events_forum(guild)
         today = date.today()
+        records = []
         async for thread in _forum_threads(forum):
-            if thread.archived or thread.name == EVENT_INDEX_POST_NAME:
+            if thread.name == EVENT_INDEX_POST_NAME:
                 continue
             try:
                 event_date = await _event_date_for_thread(thread)
-                if event_date is not None and event_date < today:
+                if event_date is None:
+                    continue
+                event_time, message = await _event_details_for_thread(thread)
+                records.append(({
+                    "date": event_date.isoformat(),
+                    "time": event_time,
+                    "message": message,
+                    "post_id": str(thread.id),
+                    "tags": [tag.name for tag in thread.applied_tags],
+                }, event_date < today))
+                if event_date < today and not thread.archived:
                     await thread.edit(archived=True, reason="Automatically archive past event")
                     print(f"Archived past event: {thread.name}")
             except Exception as error:
                 print(f"Could not archive event {thread.id}: {type(error).__name__}: {error}")
+        await _save_drive_events(records)
+        await _archive_past_drive_records(today)
         await _update_event_index(forum)
     except Exception as error:
         print(f"Daily event archive failed: {type(error).__name__}: {error}")
@@ -175,17 +282,41 @@ def _request_topic(event_date, status):
     return f"[drive-date={event_date.isoformat()};status={status}]"
 
 
-def _event_embed(host_name, event_date, invite_message):
+def _event_embed(host_name, event_date, event_time, invite_message):
     embed = discord.Embed(
         title=f"{host_name} Drive Event | {event_date.isoformat()}",
         description=invite_message,
         color=discord.Color.green(),
     )
+    embed.add_field(name="Time", value=event_time, inline=True)
     embed.set_thumbnail(url=f"{thumbnail}")
     return embed
 
 
-async def _create_event_post(guild, host_name, event_date, invite_message, ours=False):
+async def _event_details_for_thread(thread):
+    try:
+        message = await thread.fetch_message(thread.id)
+    except discord.NotFound:
+        return "00:00", ""
+    event_time = "00:00"
+    for embed in message.embeds:
+        for field in embed.fields:
+            if field.name.casefold() == "time":
+                try:
+                    event_time = _parse_event_time(field.value)
+                except ValueError:
+                    pass
+        if embed.description:
+            return event_time, embed.description
+    return event_time, message.content or ""
+
+
+async def _event_time_for_thread(thread):
+    event_time, _ = await _event_details_for_thread(thread)
+    return event_time
+
+
+async def _create_event_post(guild, host_name, event_date, event_time, invite_message, ours=False):
     forum = await _events_forum(guild)
     tags = []
     if ours:
@@ -196,19 +327,20 @@ async def _create_event_post(guild, host_name, event_date, invite_message, ours=
 
     post = await forum.create_thread(
         name=f"{event_date.isoformat()} - {host_name}"[:100],
-        embed=_event_embed(host_name, event_date, invite_message),
+        embed=_event_embed(host_name, event_date, event_time, invite_message),
         applied_tags=tags,
         reason="Add VTC drive event to the events calendar",
     )
     thread = post.thread
+    await _save_drive_event(event_date, event_time, invite_message, thread)
     await _update_event_index(forum)
     return thread
 
 
 def _event_index_descriptions(entries, max_length=3900):
     lines = [
-        f"- {event_date.isoformat()} | {'**Our event** | ' if not is_other else ''}[{host_name}]({jump_url})"
-        for is_other, event_date, host_name, jump_url in entries
+        f"- {event_date.isoformat()} {event_time} | {'**Our event** | ' if not is_other else ''}[{host_name}]({jump_url})"
+        for is_other, event_date, event_time, host_name, jump_url in entries
     ]
     if not lines:
         return ["No upcoming events."]
@@ -243,13 +375,14 @@ async def _update_event_index(forum):
             event_date = await _event_date_for_thread(thread)
             if event_date is None or event_date < today:
                 continue
+            event_time = await _event_time_for_thread(thread)
             ours = any(tag.id == ours_tag_id for tag in thread.applied_tags)
             host_name = thread.name.split(" - ", 1)[-1]
-            entries.append((not ours, event_date, host_name, thread.jump_url))
+            entries.append((not ours, event_date, event_time, host_name, thread.jump_url))
         except Exception as error:
             print(f"Could not add event {thread.id} to index: {type(error).__name__}: {error}")
 
-    entries.sort(key=lambda entry: (entry[0], entry[1]))
+    entries.sort(key=lambda entry: (entry[0], entry[1], entry[2]))
     descriptions = _event_index_descriptions(entries)
     embeds = []
     for page_number, description in enumerate(descriptions, start=1):
@@ -312,7 +445,7 @@ async def _update_event_index(forum):
         await index_thread.edit(pinned=True, reason="Keep upcoming events index at the top")
 
 
-async def _create_drive_request_ticket(interaction, host_name, event_date, invite_message):
+async def _create_drive_request_ticket(interaction, host_name, event_date, event_time, invite_message):
     user_slug = re.sub(r"[^a-z0-9-]", "", interaction.user.name.lower().replace(" ", "-")) or str(interaction.user.id)
     channel_name = f"drive-request-{event_date:%Y%m%d}-{user_slug}"[:100]
     overwrites = {
@@ -341,7 +474,7 @@ async def _create_drive_request_ticket(interaction, host_name, event_date, invit
         reason=f"Drive request for {event_date.isoformat()} submitted by {interaction.user}",
         category=category,
     )
-    embed = _event_embed(host_name, event_date, invite_message)
+    embed = _event_embed(host_name, event_date, event_time, invite_message)
     embed.title = f"Drive Request | {host_name} | {event_date.isoformat()}"
     mentions = ", ".join(f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None)
     await channel.send(content=f"{mentions}\nRequest from {interaction.user.mention}", embed=embed, view=DriveRequestReviewView())
@@ -354,6 +487,12 @@ class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
         placeholder="2026-12-31",
         min_length=10,
         max_length=10,
+    )
+    event_time = discord.ui.TextInput(
+        label="Event time (HH:MM, 24-hour)",
+        placeholder="19:30",
+        min_length=5,
+        max_length=5,
     )
     host_name = discord.ui.TextInput(
         label="VTC / host name",
@@ -373,6 +512,7 @@ class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             event_date = _parse_event_date(self.event_date.value)
+            event_time = _parse_event_time(self.event_time.value)
             host_name = self.host_name.value.strip()
             invite_message = self.invite_message.value.strip()
             if not host_name or not invite_message:
@@ -386,10 +526,10 @@ class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
                     )
                     return
                 if self.ours:
-                    post = await _create_event_post(interaction.guild, host_name, event_date, invite_message, ours=True)
-                    await interaction.followup.send(f"Event added and pinned in the calendar: {post.mention}", ephemeral=True)
+                    post = await _create_event_post(interaction.guild, host_name, event_date, event_time, invite_message, ours=True)
+                    await interaction.followup.send(f"Event added to the calendar: {post.mention}", ephemeral=True)
                 else:
-                    await _create_drive_request_ticket(interaction, host_name, event_date, invite_message)
+                    await _create_drive_request_ticket(interaction, host_name, event_date, event_time, invite_message)
         except Exception as error:
             await _report_drive_error(interaction, error, retry=True, ours=self.ours)
 
@@ -493,9 +633,14 @@ class DriveRequestReviewView(discord.ui.View):
                 embed = request_message.embeds[0]
                 host_name = embed.title[len("Drive Request | "):].rsplit(" | ", 1)[0].strip()
                 invite_message = embed.description
+                event_time = next((
+                    field.value for field in embed.fields
+                    if field.name.casefold() == "time"
+                ), "00:00")
+                event_time = _parse_event_time(event_time)
                 if not host_name or not invite_message:
                     raise ValueError("The VTC/host name or invite message is missing from this ticket.")
-                post = await _create_event_post(interaction.guild, host_name, event_date, invite_message)
+                post = await _create_event_post(interaction.guild, host_name, event_date, event_time, invite_message)
                 await interaction.channel.edit(topic=_request_topic(event_date, "accepted"), reason="Drive request accepted")
                 await request_message.edit(view=DriveRequestCloseView())
                 await interaction.channel.send(f"Drive request accepted and added to the events calendar: {post.mention}")

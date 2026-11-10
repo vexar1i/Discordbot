@@ -234,7 +234,19 @@ class StaffService:
                 raise
 
         roster_status = status or ("Veteran" if veteran else "Current")
-        self.records.save_member(member, roster_status, (held - removed_ids) | added_ids)
+        resulting_ids = (held - removed_ids) | added_ids
+        history_entry = {
+            "timestamp": discord.utils.utcnow().isoformat(),
+            "action": action,
+            "actor_id": actor.id,
+            "actor_name": str(actor),
+            "reason": reason,
+            "status_before": (self.records.member_record(member) or {}).get("status", "Inactive"),
+            "status_after": roster_status,
+            "role_ids_before": sorted(held.intersection(set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID, config.veteran_role_id})),
+            "role_ids_after": sorted(resulting_ids.intersection(set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID, config.veteran_role_id})),
+        }
+        self.records.save_member(member, roster_status, resulting_ids, history_entry=history_entry)
 
         embed = self._embed(action, actor, reason, removed_roles, added_roles)
         await self.forum.send(forum, post, member, embed, status)

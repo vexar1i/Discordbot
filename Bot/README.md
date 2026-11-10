@@ -25,7 +25,7 @@ Implementation files in [Staff/management](Staff/management) are separated by re
 - `policy.py`: permissions and rank eligibility.
 - `service.py`: validated role changes and audit entries.
 - `forum.py`: forum posts and status tags.
-- `records.py`: persistent staff bans and guild-scoped staff rosters in `infosaves/staff.json`.
+- `records.py`: persistent staff bans, guild-scoped current rosters, and append-only rank-change history in `infosaves/staff.json`.
 
 Enable **Server Members Intent** in the Developer Portal and include the `applications.commands` installation scope. The bot needs Manage Roles, a role above every rank it manages, and access to create/send/edit staff forum posts and tags. Configure the forum tags **Current**, **Kicked**, **Blacklist** (or **Banned**), **Retired** and **Veteran**; aliases and explicit tag ID overrides are editable in the central config.
 
