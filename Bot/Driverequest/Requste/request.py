@@ -3,7 +3,6 @@ import re
 from datetime import date, datetime
 
 import discord
-from discord import app_commands
 
 
 DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
@@ -16,12 +15,13 @@ EVENT_DATE_PATTERNS = (
 )
 
 
-async def _report_drive_error(interaction, error, retry=False):
-    print(f"Drive request interaction failed: {type(error).__name__}: {error}")
-    message = str(error) if isinstance(error, ValueError) else "Something went wrong while processing this drive request. Please try again or contact staff."
+async def _report_drive_error(interaction, error, retry=False, ours=False):
+    label = "event" if ours else "drive request"
+    print(f"Drive {label} interaction failed: {type(error).__name__}: {error}")
+    message = str(error) if isinstance(error, ValueError) else f"Something went wrong while processing this {label}. Please try again or contact staff."
     send_options = {"ephemeral": True}
     if retry:
-        send_options["view"] = DriveRequestRetryView()
+        send_options["view"] = DriveRequestRetryView(ours=ours)
     try:
         if interaction.response.is_done():
             await interaction.followup.send(message, **send_options)
@@ -254,6 +254,10 @@ class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
         max_length=4000,
     )
 
+    def __init__(self, ours=False):
+        super().__init__()
+        self.ours = ours
+
     async def on_submit(self, interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
@@ -266,25 +270,30 @@ class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
                 if await _date_is_booked(interaction.guild, event_date):
                     await interaction.followup.send(
                         "That day is already booked. Choose another date to try again.",
-                        view=DriveRequestRetryView(),
+                        view=DriveRequestRetryView(ours=self.ours),
                         ephemeral=True,
                     )
                     return
-                await _create_drive_request_ticket(interaction, host_name, event_date, invite_message)
+                if self.ours:
+                    post = await _create_event_post(interaction.guild, host_name, event_date, invite_message, ours=True)
+                    await interaction.followup.send(f"Event added and pinned in the calendar: {post.mention}", ephemeral=True)
+                else:
+                    await _create_drive_request_ticket(interaction, host_name, event_date, invite_message)
         except Exception as error:
-            await _report_drive_error(interaction, error, retry=True)
+            await _report_drive_error(interaction, error, retry=True, ours=self.ours)
 
     async def on_error(self, interaction, error):
-        await _report_drive_error(interaction, error, retry=True)
+        await _report_drive_error(interaction, error, retry=True, ours=self.ours)
 
 
 class DriveRequestRetryView(discord.ui.View):
-    def __init__(self):
+    def __init__(self, ours=False):
         super().__init__(timeout=600)
+        self.ours = ours
 
     @discord.ui.button(label="Try again", style=discord.ButtonStyle.primary, custom_id="drive_request_try_again")
     async def try_again(self, interaction, button):
-        await interaction.response.send_modal(DriveRequestModal())
+        await interaction.response.send_modal(DriveRequestModal(ours=self.ours))
 
     async def on_error(self, interaction, error, item):
         await _report_drive_error(interaction, error)
@@ -409,27 +418,8 @@ class DriveRequestReviewView(discord.ui.View):
 
 
 @client.tree.command(name="add_our_event", description="Add and pin a VTC-hosted event in the events calendar", guild=GUILD_ID)
-@app_commands.describe(
-    event_date="Event date in YYYY-MM-DD format",
-    host_name="VTC or host name",
-    invite_message="The event invite message",
-)
-async def add_our_event(interaction: discord.Interaction, event_date: str, host_name: str, invite_message: str):
+async def add_our_event(interaction: discord.Interaction):
     if not _staff_can_review(interaction.user):
         await interaction.response.send_message("You do not have permission to add events.", ephemeral=True)
         return
-    await interaction.response.defer(ephemeral=True, thinking=True)
-    try:
-        parsed_date = _parse_event_date(event_date)
-        host_name = host_name.strip()
-        invite_message = invite_message.strip()
-        if not host_name or not invite_message:
-            raise ValueError("Enter both the VTC/host name and invite message.")
-        async with _date_lock(parsed_date):
-            if await _date_is_booked(interaction.guild, parsed_date):
-                await interaction.followup.send("That day is already booked.", ephemeral=True)
-                return
-            post = await _create_event_post(interaction.guild, host_name, parsed_date, invite_message, ours=True)
-        await interaction.followup.send(f"Event added and pinned in the calendar: {post.mention}", ephemeral=True)
-    except Exception as error:
-        await _report_drive_error(interaction, error)
+    await interaction.response.send_modal(DriveRequestModal(ours=True))
