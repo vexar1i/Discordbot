@@ -209,6 +209,7 @@ STAFF_ROLE_ID = 1234503365581340680
 # region other roles
 veryfied_role_id = 1234503365581340678
 driver_role_id = 1234503365581340677
+veteran_role_id = 1547302375251779724
 # --------------------------------------------------------------------------------------------
 # region self roles
 # --------------------------------------------------------------------------------------------
@@ -230,7 +231,8 @@ self_role_scandinavia_role_id = [1325614712716656751, "scandinavia"]
 self_role_vive_la_france_role_id = [1325615318281883699, "vive_la_france"]
 self_role_greece_role_id = [1336224646466375702, "greece"]
 self_role_west_balkans_role_id = [1336224907423518731, "west_balkans"]
-self_role_nordic_horizons_role_id = [1445524395471667251, "nordic_horizons"]
+self_role_nordic_horizons_role_id = [1445524395471667251, "nordic_horizons"]#
+self_role_iceland_role_id = [1569716565425786920, "iceland"]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -252,14 +254,16 @@ self_role_kansas_role_id = [1325617748797165660, "kansas"]
 self_role_arkansas_role_id = [1325617750718021693, "arkansas"]
 self_role_iowa_role_id = [1325617752735748126, "iowa"]
 self_role_louisiana_role_id = [1487268893511913533, "louisiana"]
+self_role_illinois_role_id = [1569716648699625553, "illinois"]
+self_role_south_dakota_role_id = [1569716666647060502, "south_dakota"]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region self roles layout
 self_role_id = None
 self_role_massage_nr_1 = [self_role_keyboard_role_id, self_role_mouse_role_id, self_role_wheel_role_id, self_role_controller_role_id]
-self_role_massage_nr_2 = [self_role_beyond_the_baltic_sea_role_id, self_role_going_east_role_id, self_role_iberia_role_id, self_role_italia_role_id, self_role_road_to_the_black_sea_role_id, self_role_scandinavia_role_id, self_role_vive_la_france_role_id, self_role_greece_role_id, self_role_west_balkans_role_id, self_role_nordic_horizons_role_id]
-self_role_massage_nr_3 = [self_role_arizona_role_id, self_role_oregon_role_id, self_role_utah_role_id, self_role_colorado_role_id, self_role_texas_self_role_id, self_role_oklahoma_role_id, self_role_nebraska_role_id, self_role_missouri_role_id, self_role_new_mexico_role_id, self_role_washington_role_id, self_role_idaho_role_id, self_role_wyoming_role_id, self_role_montana_role_id, self_role_kansas_role_id, self_role_arkansas_role_id, self_role_iowa_role_id, self_role_louisiana_role_id]
+self_role_massage_nr_2 = [self_role_beyond_the_baltic_sea_role_id, self_role_going_east_role_id, self_role_iberia_role_id, self_role_italia_role_id, self_role_road_to_the_black_sea_role_id, self_role_scandinavia_role_id, self_role_vive_la_france_role_id, self_role_greece_role_id, self_role_west_balkans_role_id, self_role_nordic_horizons_role_id, self_role_iceland_role_id]
+self_role_massage_nr_3 = [self_role_arizona_role_id, self_role_oregon_role_id, self_role_utah_role_id, self_role_colorado_role_id, self_role_texas_self_role_id, self_role_oklahoma_role_id, self_role_nebraska_role_id, self_role_missouri_role_id, self_role_new_mexico_role_id, self_role_washington_role_id, self_role_idaho_role_id, self_role_wyoming_role_id, self_role_montana_role_id, self_role_kansas_role_id, self_role_arkansas_role_id, self_role_iowa_role_id, self_role_louisiana_role_id, self_role_illinois_role_id, self_role_south_dakota_role_id]
 self_role_numbers = 3
 self_role_number_layout = [self_role_massage_nr_1, self_role_massage_nr_2, self_role_massage_nr_3]
 # --------------------------------------------------------------------------------------------
