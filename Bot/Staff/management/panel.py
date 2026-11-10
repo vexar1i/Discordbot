@@ -17,7 +17,7 @@ class StaffSelect(discord.ui.Select):
         super().__init__(
             placeholder={"action": "Action", "sources": "Previous ranks", "targets": "Destination ranks", "tags": "Forum tags"}[field],
             options=options, min_values=0 if optional else 1,
-            max_values=len(options) if multiple else 1, row=row,
+            max_values=len(options) if multiple else 1, row=row, custom_id=f"staff:{field}",
         )
         self.panel = panel
         self.field = field
@@ -185,37 +185,56 @@ class StaffPanel(discord.ui.View):
         return options
 
     def build(self):
-        self.clear_items()
+        items = []
         actions = self.available_actions()
         if self.action not in actions:
             self.action = None
             self.sources.clear()
             self.targets.clear()
-        self.add_item(StaffSelect(self, "action", [discord.SelectOption(label=action_label(action), value=action, default=action == self.action) for action in actions], 0))
+        items.append(StaffSelect(self, "action", [discord.SelectOption(label=action_label(action), value=action, default=action == self.action) for action in actions], 0))
         source_ids = {str(role_id) for role_id in self.source_choices(self.action)}
         self.sources.intersection_update(source_ids)
         if source_ids:
-            self.add_item(StaffSelect(self, "sources", self.role_options(source_ids, self.sources), 1, multiple=self.action == "Special promote"))
+            items.append(StaffSelect(self, "sources", self.role_options(source_ids, self.sources), 1, multiple=self.action == "Special promote"))
         target_ids = self.target_choices(self.action, enforce_permissions=self.action not in ("Recruit", "Special recruit"))
         self.targets.intersection_update(target_ids)
         if target_ids:
-            self.add_item(StaffSelect(self, "targets", self.role_options(target_ids, self.targets, capacity=self.action != "Kick"), 2, multiple=self.action in ("Demote", "Special promote"), optional=self.action == "Demote"))
+            items.append(StaffSelect(self, "targets", self.role_options(target_ids, self.targets, capacity=self.action != "Kick"), 2, multiple=self.action in ("Demote", "Special promote"), optional=self.action == "Demote"))
         elif self.action in ("Recruit", "Promote", "Special recruit", "Kick"):
-            self.add_item(discord.ui.Select(
+            items.append(discord.ui.Select(
                 placeholder="Member is banned from staff" if self.data.banned and self.action in ASSIGNMENT_ACTIONS else "No eligible ranks with free slots",
-                options=[discord.SelectOption(label="No eligible rank", value="unavailable")], disabled=True, row=2,
+                options=[discord.SelectOption(label="No eligible rank", value="unavailable")], disabled=True, row=2, custom_id="staff:unavailable",
             ))
         if self.action == "Change tags":
-            self.add_item(StaffSelect(self, "tags", [discord.SelectOption(label=name, value=name, default=name in self.tags) for name in config.FORUM_TAG_NAMES], 2, multiple=True))
+            items.append(StaffSelect(self, "tags", [discord.SelectOption(label=name, value=name, default=name in self.tags) for name in config.FORUM_TAG_NAMES], 2, multiple=True))
         for label, style, callback, disabled in [
             ("Reason", discord.ButtonStyle.secondary, self.enter_reason, self.action in (None, "Recruit", "Change tags")),
             (action_label(self.action) if self.action else "Apply", discord.ButtonStyle.danger if self.action in ("Kick", "Blacklist", "Retire", "Set veteran") else discord.ButtonStyle.success, self.execute, not self.can_execute()),
             ("Refresh", discord.ButtonStyle.secondary, self.reload, False),
             ("Close", discord.ButtonStyle.secondary, self.close_panel, False),
         ]:
-            button = discord.ui.Button(label=label, style=style, disabled=disabled, row=3)
+            button = discord.ui.Button(label=label, style=style, disabled=disabled, row=3, custom_id=f"staff:{callback.__name__}")
             button.callback = callback
-            self.add_item(button)
+            items.append(button)
+        desired_ids = {item.custom_id for item in items}
+        existing = {item.custom_id: item for item in self.children}
+        for child in list(self.children):
+            if child.custom_id not in desired_ids:
+                self.remove_item(child)
+        for item in items:
+            current = existing.get(item.custom_id)
+            if current is None:
+                self.add_item(item)
+                continue
+            current.disabled = item.disabled
+            if isinstance(item, discord.ui.Select):
+                current.options = item.options
+                current.placeholder = item.placeholder
+                current.min_values = item.min_values
+                current.max_values = item.max_values
+            else:
+                current.label = item.label
+                current.style = item.style
 
     def embed(self, result=None):
         embed = discord.Embed(title="Staff Management", color=discord.Color.green())
@@ -239,9 +258,12 @@ class StaffPanel(discord.ui.View):
             embed.add_field(name="Result", value=result[:1000], inline=False)
         return embed
 
-    async def refresh(self, interaction, result=None):
+    async def refresh(self, interaction, result=None, reload=False):
         try:
-            await self.load()
+            if reload:
+                await self.load()
+            else:
+                self.build()
             if self.is_finished():
                 for child in self.children:
                     child.disabled = True
@@ -261,7 +283,7 @@ class StaffPanel(discord.ui.View):
             return
         await interaction.response.defer()
         async with self.lock:
-            await self.refresh(interaction)
+            await self.refresh(interaction, reload=True)
 
     async def execute(self, interaction):
         if self.lock.locked():
@@ -282,9 +304,9 @@ class StaffPanel(discord.ui.View):
                 self.tags.clear()
                 self.reason = ""
                 self.action = None
-                await self.refresh(interaction, result)
+                await self.refresh(interaction, result, reload=True)
             except Exception as error:
-                await self.refresh(interaction, f"{type(error).__name__}: {error}")
+                await self.refresh(interaction, f"{type(error).__name__}: {error}", reload=True)
 
     async def close_panel(self, interaction):
         if self.lock.locked():
