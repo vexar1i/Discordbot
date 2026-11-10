@@ -55,10 +55,16 @@ def _parse_event_time(value):
 
 def _read_drive_records():
     try:
-        with DRIVES_PATH.open("r", encoding="utf-8") as records_file:
-            data = json.load(records_file)
+        raw_data = DRIVES_PATH.read_text(encoding="utf-8")
     except FileNotFoundError:
+        raw_data = ""
+    if not raw_data.strip():
         data = {}
+    else:
+        try:
+            data = json.loads(raw_data)
+        except json.JSONDecodeError as error:
+            raise ValueError("The drives.json file contains invalid JSON.") from error
     if not isinstance(data, dict):
         raise ValueError("The drives.json file must contain a JSON object.")
     data.setdefault("comming_up_drives", [])

@@ -6,6 +6,34 @@ This folder contains the requested modular structure.
 - `main.py` is now a small launcher that calls `Bot.bot.run()`.
 - Feature files are prepared in subfolders for incremental migration.
 
+## Discord Message Studio
+
+Open [Message Studio](comands/custom_message/message_editor.html) directly in a browser. No web server, webhook, or browser-side bot token is required. The editor saves its current draft in local browser storage. Fonts, icons, and the sanitized Markdown preview use CDN libraries; without internet access, the editor still works with a plain-text preview.
+
+### Send a message
+
+1. Select **New message**, optionally set a channel ID, and compose content and embeds.
+2. Select **Export command**, copy the generated `!send_message {...}` command, and paste it into Discord.
+3. If the command exceeds Discord's 2,000-character limit, select **Download JSON** and attach that file to a message containing only `!send_message`.
+
+### Load and edit a bot message
+
+1. Select **Edit existing**, enter a message ID or Discord message link, and select **Load**. For an ID in another channel, also enter the channel ID. A message ID alone is looked up in the channel where the command is run.
+2. Run the generated `!edit_embed <message-id or link> [channel-id]` command in Discord. The bot returns a JSON file. Select **Import JSON** in the editor and open that file.
+3. Edit the message, then select **Export command**. Paste the generated `!edit_embed <message-id or link> {...}` command into Discord. For a large update, attach the downloaded JSON file to `!edit_embed <message-id or link>` instead.
+
+A standalone HTML page cannot directly read private Discord messages. Loading therefore goes through the bot's JSON export; never paste a bot token into the editor. Existing image URLs from Discord may expire. Newly added images use publicly accessible HTTP(S) URLs, not local image uploads. Existing message attachments and interactive buttons are preserved by updates, but are not editable in this tool. Updates replace message content and the full embed list.
+
+Both commands require Administrator or a configured `HEAD_ROLES_PLUSS_IDS` role, restrict targets to the current server and channels the sender can access, and only load/edit messages owned by this bot. User/role pings are opt-in; `@everyone` and `@here` are always suppressed. A bot export contains message text, so keep its JSON file private when appropriate.
+
+The editor supports up to 10 embeds, 25 fields per embed, author/footer icons, title links, thumbnails, images, timestamps, and JSON editing. Bot-side validation also enforces Discord's text limits, including the combined 6,000-character embed budget. These JSON-based commands replace the previous line-based send format and interactive `!edit_embed` session. Restart the bot after updating the feature file.
+
+Run the isolated tests without logging the bot in:
+
+```powershell
+py -m unittest discover -s Bot/comands/custom_message -p "test_*.py" -v
+```
+
 ## Private staff management panel
 
 The real bot registers `/staff member:<member>` for the production server. Start it from the repository root:

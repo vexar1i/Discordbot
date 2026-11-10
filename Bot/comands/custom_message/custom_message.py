@@ -1,322 +1,231 @@
-# region custom messag send with color and title selection command via ! comand
-"""
-First line comand + title
-second line color in hex code
-third line the chanel it should post in (optional, if not provided it will post in the same chanel) (chanel as id or mention)
-fourth line roles to ping outside of the embed (optional)
-fifth line thumbnail selection (optional(options: Default, Default-text, Bot, Event-Team, Media-Team))
-sixth line message content
-attachments = attachments in embed (optional) (if multiple attachments new embed for each one)
-"""
+import io
+import json
+import re
+from datetime import datetime
+
+import discord
+
+
 head_roles_pluss = [role_id for role_id in HEAD_ROLES_PLUSS_IDS if role_id is not None]
 
+MESSAGE_JSON_LIMIT = 128 * 1024
 
-def format_embed_edit_preview(embed: discord.Embed) -> str:
-    color_value = f"#{embed.color.value:06X}" if embed.color is not None else "#000000"
-    title_text = embed.title or "(empty)"
-    description_text = embed.description or "(empty)"
-    footer_text = embed.footer.text if getattr(embed.footer, "text", None) else "(empty)"
-    thumbnail_url = getattr(embed.thumbnail, "url", None) or "(none)"
-    image_url = getattr(embed.image, "url", None) or "(none)"
-
-    if len(description_text) > 800:
-        description_text = description_text[:800] + "..."
-
-    return (
-        "Current embed values:\n"
-        f"Title: {title_text}\n"
-        f"Description: {description_text}\n"
-        f"Color: {color_value}\n"
-        f"Thumbnail: {thumbnail_url}\n"
-        f"Image: {image_url}\n"
-        f"Footer: {footer_text}"
+def message_editor_permission(ctx):
+    return ctx.guild is not None and (
+        ctx.author.guild_permissions.administrator
+        or any(role.id in head_roles_pluss for role in ctx.author.roles)
     )
 
+def validate_editor_payload(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("The message JSON must be an object.")
+    content = payload.get("content", "")
+    embeds = payload.get("embeds", [])
+    if not isinstance(content, str) or len(content) > 2000:
+        raise ValueError("Message content must be text with at most 2,000 characters.")
+    if not isinstance(embeds, list) or len(embeds) > 10:
+        raise ValueError("A message can contain at most 10 embeds.")
+    result = []
+    total = 0
 
-@client.command(name="edit_embed")
-async def edit_embed(ctx, message_ref: str = None, channel_ref: str = None):
-    # Permissions: administrator or configured head roles.
-    if not ctx.author.guild_permissions.administrator:
-        if not any(role.id in head_roles_pluss for role in ctx.author.roles):
-            await ctx.send("You do not have permission to use this command.")
-            return
+    def text(data, key, limit):
+        value = data.get(key, "")
+        if not isinstance(value, str) or len(value) > limit:
+            raise ValueError(f"{key} must be text with at most {limit:,} characters.")
+        return value
 
-    if message_ref is None:
-        await ctx.send(
-            "Usage: `!edit_embed <message-id or message-link> [channel-id or #channel]`\n"
-            "Then reply with edit commands, one per message:\n"
-            "`title <text|none>`\n"
-            "`description <text|none>`\n"
-            "`color <#RRGGBB>`\n"
-            "`thumbnail <url|none>`\n"
-            "`image <url|none>`\n"
-            "`footer <text|none>`\n"
-            "`done` to save, `cancel` to stop.\n\n"
-            "Examples:\n"
-            "`!edit_embed 123456789012345678`\n"
-            "`!edit_embed 123456789012345678 #announcements`\n"
-            "`title Updated Announcement`\n"
-            "`description New details here`\n"
-            "`color #00AEEF`\n"
-            "`done`"
-        )
-        return
+    def url(value):
+        if not isinstance(value, str) or len(value) > 2048 or not re.fullmatch(r"https?://[^\s]+", value):
+            raise ValueError("URLs must be HTTP(S) links of at most 2,048 characters.")
+        return value
 
-    target_channel = ctx.channel
-    target_message_id = None
-    ref_text = message_ref.strip()
-
-    if "/" in ref_text:
-        parts = ref_text.rstrip("/").split("/")
-        if len(parts) < 2 or not parts[-1].isdigit() or not parts[-2].isdigit():
-            await ctx.send("Invalid message link. Please provide a valid Discord message link.")
-            return
-        target_channel_id = int(parts[-2])
-        target_message_id = int(parts[-1])
-        target_channel = ctx.guild.get_channel(target_channel_id) or client.get_channel(target_channel_id)
-    else:
-        if not ref_text.isdigit():
-            await ctx.send("Invalid message ID. Please provide a numeric message ID.")
-            return
-        target_message_id = int(ref_text)
-
-        if channel_ref is not None:
-            channel_text = channel_ref.strip()
-            channel_match = re.match(r"^<#(\d+)>$", channel_text) or re.match(r"^(\d{17,20})$", channel_text)
-            if not channel_match:
-                await ctx.send("Invalid channel. Please provide a channel mention like `#announcements` or a numeric channel ID.")
-                return
-            target_channel_id = int(channel_match.group(1))
-            target_channel = ctx.guild.get_channel(target_channel_id) or client.get_channel(target_channel_id)
-
-    if target_channel is None or not hasattr(target_channel, "fetch_message"):
-        await ctx.send("Could not resolve the channel for that message.")
-        return
-
-    try:
-        target_message = await target_channel.fetch_message(target_message_id)
-    except discord.NotFound:
-        await ctx.send("Message not found. Please check the ID/link and try again.")
-        return
-    except Exception as e:
-        await ctx.send(f"Failed to fetch message. Error: {str(e)}")
-        return
-
-    if client.user is not None and target_message.author.id != client.user.id:
-        await ctx.send("I can only edit embeds on messages sent by this bot.")
-        return
-
-    if not target_message.embeds:
-        await ctx.send("That message has no embeds to edit.")
-        return
-
-    working_embed = discord.Embed.from_dict(target_message.embeds[0].to_dict())
-    await ctx.send(
-        f"Loaded embed from message `{target_message.id}` in {target_channel.mention}.\n"
-        f"{format_embed_edit_preview(working_embed)}\n\n"
-        "Send an edit command now (`done` to save, `cancel` to stop)."
-    )
-
-    def check(message: discord.Message) -> bool:
-        return message.author.id == ctx.author.id and message.channel.id == ctx.channel.id
-
-    while True:
-        try:
-            reply = await client.wait_for("message", timeout=300, check=check)
-        except asyncio.TimeoutError:
-            await ctx.send("Edit session timed out. Run `!edit_embed` again if needed.")
-            return
-
-        content = reply.content.strip()
-        if not content:
-            continue
-
-        if content.lower() == "cancel":
-            await ctx.send("Edit session canceled.")
-            return
-
-        if content.lower() == "done":
+    for data in embeds:
+        if not isinstance(data, dict):
+            raise ValueError("Each embed must be an object.")
+        clean = {}
+        for key, limit in (("title", 256), ("description", 4096)):
+            value = text(data, key, limit)
+            if value:
+                clean[key] = value
+                total += len(value)
+        if data.get("url"):
+            clean["url"] = url(data["url"])
+        if "color" in data:
+            color = data["color"]
+            if type(color) is not int or not 0 <= color <= 0xFFFFFF:
+                raise ValueError("Embed color must be an integer between 0 and 16777215.")
+            clean["color"] = color
+        if data.get("timestamp"):
+            timestamp = data["timestamp"]
+            if not isinstance(timestamp, str):
+                raise ValueError("Timestamp must be an ISO 8601 date.")
             try:
-                updated_embeds = list(target_message.embeds)
-                updated_embeds[0] = working_embed
-                await target_message.edit(embeds=updated_embeds)
-                await ctx.send("Embed updated successfully.")
-            except Exception as e:
-                await ctx.send(f"Failed to update embed. Error: {str(e)}")
-            return
+                parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    raise ValueError()
+            except ValueError:
+                raise ValueError("Timestamp must be an ISO 8601 date with a timezone.")
+            clean["timestamp"] = timestamp
+        for key in ("thumbnail", "image"):
+            if key in data:
+                if not isinstance(data[key], dict):
+                    raise ValueError(f"{key} must be an object.")
+                if data[key].get("url"):
+                    clean[key] = {"url": url(data[key]["url"])}
+        for key, label, limit in (("author", "name", 256), ("footer", "text", 2048)):
+            if key in data:
+                part = data[key]
+                if not isinstance(part, dict):
+                    raise ValueError(f"{key} must be an object.")
+                value = text(part, label, limit)
+                if value:
+                    clean[key] = {label: value}
+                    total += len(value)
+                    for link in (("url", "icon_url") if key == "author" else ("icon_url",)):
+                        if part.get(link):
+                            clean[key][link] = url(part[link])
+        fields = data.get("fields", [])
+        if not isinstance(fields, list) or len(fields) > 25:
+            raise ValueError("Each embed can contain at most 25 fields.")
+        for field in fields:
+            if not isinstance(field, dict):
+                raise ValueError("Each field must be an object.")
+            name, value = text(field, "name", 256), text(field, "value", 1024)
+            if not name or not value or type(field.get("inline", False)) is not bool:
+                raise ValueError("Fields need a name, value, and a boolean inline setting.")
+            clean.setdefault("fields", []).append({"name": name, "value": value, "inline": field.get("inline", False)})
+            total += len(name) + len(value)
+        if not any(clean.get(key) for key in ("title", "description", "fields", "image", "thumbnail", "author", "footer")):
+            raise ValueError("Each embed needs text, fields, an author, a footer, or an image.")
+        result.append(discord.Embed.from_dict(clean))
+    if total > 6000:
+        raise ValueError("All embeds together must contain at most 6,000 text characters.")
+    if not content.strip() and not result:
+        raise ValueError("A message needs content or at least one embed.")
+    mention_users = payload.get("mention_users", False)
+    mention_roles = payload.get("mention_roles", False)
+    if type(mention_users) is not bool or type(mention_roles) is not bool:
+        raise ValueError("Mention settings must be booleans.")
+    mentions = discord.AllowedMentions(everyone=False, users=mention_users, roles=mention_roles, replied_user=False)
+    return content, result, mentions
 
-        command, _, value = content.partition(" ")
-        command = command.lower()
-        value = value.strip()
+async def read_editor_payload(ctx, raw):
+    if raw is None:
+        files = [attachment for attachment in ctx.message.attachments if attachment.filename.lower().endswith(".json")]
+        if len(files) != 1:
+            raise ValueError("Paste the editor JSON after the command, or attach one message.json file.")
+        if files[0].size > MESSAGE_JSON_LIMIT:
+            raise ValueError("The JSON file must be smaller than 128 KB.")
+        raw = (await files[0].read()).decode("utf-8-sig")
+    if len(raw.encode("utf-8")) > MESSAGE_JSON_LIMIT:
+        raise ValueError("The message JSON must be smaller than 128 KB.")
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        raise ValueError("Invalid JSON. Export a fresh command or JSON file from the message editor.")
 
-        if command in {"title", "description", "color", "thumbnail", "image", "footer"} and not value:
-            await ctx.send(f"Please provide a value for `{command}`.")
-            continue
+async def resolve_editor_channel(ctx, reference=None, reading=False):
+    if reference is None or reference == "":
+        channel = ctx.channel
+    else:
+        match = re.fullmatch(r"(?:<#)?(\d{17,20})>?", str(reference))
+        if not match:
+            raise ValueError("Channel must be a channel ID or mention.")
+        channel_id = int(match.group(1))
+        channel = ctx.guild.get_channel_or_thread(channel_id)
+        if channel is None:
+            channel = await ctx.guild.fetch_channel(channel_id)
+    if getattr(channel, "guild", None) is None or channel.guild.id != ctx.guild.id:
+        raise ValueError("The channel must belong to this server.")
+    permissions = channel.permissions_for(ctx.author)
+    if not permissions.view_channel or (reading and not permissions.read_message_history):
+        raise ValueError("You do not have access to read that channel.")
+    if not reading:
+        can_send = permissions.send_messages_in_threads if isinstance(channel, discord.Thread) else permissions.send_messages
+        if not can_send:
+            raise ValueError("You do not have permission to send messages in that channel.")
+    if not hasattr(channel, "fetch_message") or not hasattr(channel, "send"):
+        raise ValueError("Select a text channel or thread.")
+    return channel
 
-        try:
-            if command == "title":
-                working_embed.title = None if value.lower() == "none" else value[:256]
-            elif command == "description":
-                working_embed.description = None if value.lower() == "none" else value[:4096]
-            elif command == "color":
-                if not re.match(r"^#?[0-9A-Fa-f]{6}$", value):
-                    await ctx.send("Invalid color format. Use `#RRGGBB`.")
-                    continue
-                working_embed.color = discord.Color(int(value.lstrip("#"), 16))
-            elif command == "thumbnail":
-                if value.lower() == "none":
-                    working_embed.set_thumbnail(url=None)
-                else:
-                    working_embed.set_thumbnail(url=value)
-            elif command == "image":
-                if value.lower() == "none":
-                    working_embed.set_image(url=None)
-                else:
-                    working_embed.set_image(url=value)
-            elif command == "footer":
-                if value.lower() == "none":
-                    working_embed.remove_footer()
-                else:
-                    working_embed.set_footer(text=value[:2048])
-            else:
-                await ctx.send(
-                    "Unknown command. Use one of: `title`, `description`, `color`, `thumbnail`, `image`, `footer`, `done`, `cancel`."
-                )
-                continue
-        except Exception as e:
-            await ctx.send(f"Failed to apply edit. Error: {str(e)}")
-            continue
-
-        await ctx.send(format_embed_edit_preview(working_embed))
-
+async def editor_command_error(ctx, error):
+    if isinstance(error, discord.NotFound):
+        message = "Message or channel not found. Check the ID/link and channel."
+    elif isinstance(error, discord.Forbidden):
+        message = "The bot does not have permission to access or update that message/channel."
+    elif isinstance(error, discord.HTTPException):
+        message = "Discord rejected the message. Check embed values and the bot's channel permissions."
+    else:
+        message = str(error)
+    await ctx.send(message, allowed_mentions=discord.AllowedMentions.none())
 
 @client.command(name="send_message")
 async def send_custom_message(ctx, *, message_content: str = None):
-    # Check permissions: administrator or a head role
-    if not ctx.author.guild_permissions.administrator:
-        if not any(role.id in head_roles_pluss for role in ctx.author.roles):
-            await ctx.send("You do not have permission to use this command.")
-            return
-    if message_content is None:
+    if not message_editor_permission(ctx):
+        await ctx.send("This command requires a server administrator or configured head role.")
+        return
+    if message_content is None and not ctx.message.attachments:
+        await ctx.send("Usage: `!send_message <editor JSON>` or `!send_message` with the editor's JSON file attached.")
+        return
+    try:
+        payload = await read_editor_payload(ctx, message_content)
+        content, embeds, mentions = validate_editor_payload(payload)
+        channel = await resolve_editor_channel(ctx, payload.get("channel_id"))
+        sent = await channel.send(content=content or None, embeds=embeds, allowed_mentions=mentions)
+        await ctx.send(f"Message sent: {sent.jump_url}", allowed_mentions=discord.AllowedMentions.none())
+    except (ValueError, UnicodeError, discord.HTTPException) as error:
+        await editor_command_error(ctx, error)
+
+@client.command(name="edit_embed")
+async def edit_embed(ctx, message_ref: str = None, *, message_content: str = None):
+    if not message_editor_permission(ctx):
+        await ctx.send("This command requires a server administrator or configured head role.")
+        return
+    if message_ref is None:
         await ctx.send(
-            "**Usage:**\n"
-            "`!send_message <title>\n"
-            "<#hexcolor>\n"
-            "[#channel or channel-id] (optional)\n"
-            "[@Role1 @Role2] (optional)\n"
-            "[thumbnail-name] (optional: default, default-text, bot, event-team, media-team) [IMPORTANT: leave an empty line if not needed]\n"
-            "<message content>`\n\n"
-            "**Example:**\n"
-            "`!send_message Announcement\n#FF5733\n<#1234567890>\n@Role1 @Role2\ndefault\nThis is an important announcement!`",
+            "Load: `!edit_embed <message-id or message-link> [channel-id]`\n"
+            "Update: `!edit_embed <message-id or message-link> <editor JSON>`\n"
+            "For large updates, attach the editor's JSON file instead of pasting JSON."
         )
         return
-    lines = message_content.split("\n")
-    if len(lines) < 2:
-        await ctx.send("Invalid message format. Please provide at least a title and color.")
-        return
-    title = lines[0].strip()
-    color_line = lines[1].strip()
-    # Validate title
-    if not title:
-        await ctx.send("Please provide a title on the first line.")
-        return
-    if re.match(r'^#?[0-9A-Fa-f]{6}$', title):
-        await ctx.send("It looks like you put a color where the title should be. Please provide a title on the first line.")
-        return
-    # Validate color
-    if not re.match(r'^#?[0-9A-Fa-f]{6}$', color_line):
-        await ctx.send("Invalid color format. Please provide a hex color code like `#FF5733`.")
-        return
-    color = int(color_line.lstrip('#'), 16)
-
-    idx = 2
-
-    # Detect optional channel on line idx (channel mention <#ID> or raw snowflake ID)
-    target_channel = ctx.channel
-    if idx < len(lines):
-        ch_line = lines[idx].strip()
-        ch_match = re.match(r'^<#(\d+)>$', ch_line) or re.match(r'^(\d{17,20})$', ch_line)
-        if ch_match:
-            channel_id = int(ch_match.group(1))
-            resolved = ctx.guild.get_channel(channel_id) or client.get_channel(channel_id)
-            if resolved is not None and hasattr(resolved, "send"):
-                target_channel = resolved
-            idx += 1  # Always advance when a channel ID pattern is detected
-
-    # Detect optional roles on line idx (lines containing role mentions or deliberately empty)
-    role_content = ""
-    if idx < len(lines):
-        role_line = lines[idx].strip()
-        # Check if this line contains @ (role mention) or is empty
-        if '@' in role_line or role_line == "":
-            role_content = role_line
-            idx += 1
-
-    # Detect optional thumbnail on line idx
-    thumbnail_url = thumbnail  # Default thumbnail
-    if idx < len(lines):
-        thumb_line = lines[idx].strip().lower()
-        if thumb_line == "default":
-            thumbnail_url = thumbnail
-            idx += 1
-        elif thumb_line == "default-text":
-            thumbnail_url = thumbnail_text
-            idx += 1
-        elif thumb_line == "bot":
-            thumbnail_url = thumbnail_Bot
-            idx += 1
-        elif thumb_line == "event-team":
-            thumbnail_url = thumbnail_Event_Team
-            idx += 1
-        elif thumb_line == "media-team":
-            thumbnail_url = thumbnail_Media_Team
-            idx += 1
-        elif thumb_line == "":
-            # Empty line - skip to next
-            idx += 1
+    try:
+        link = re.fullmatch(r"https://(?:(?:canary|ptb)\.)?discord(?:app)?\.com/channels/(\d{17,20})/(\d{17,20})/(\d{17,20})/?", message_ref)
+        if link:
+            if int(link.group(1)) != ctx.guild.id:
+                raise ValueError("The message must belong to this server.")
+            channel_ref, message_id = link.group(2), int(link.group(3))
+        elif re.fullmatch(r"\d{17,20}", message_ref):
+            channel_ref, message_id = None, int(message_ref)
         else:
-            await ctx.send("Invalid thumbnail selection. Valid options are: Default, Default-text, Bot, Event-Team, Media-Team.")
-            return
+            raise ValueError("Provide a numeric message ID or a Discord message link.")
+        loading = not ctx.message.attachments and (message_content is None or re.fullmatch(r"(?:<#)?\d{17,20}>?", message_content.strip()))
+        if loading:
+            if message_content:
+                channel_ref = message_content.strip()
+            payload = None
+        else:
+            payload = await read_editor_payload(ctx, message_content)
+            content, embeds, mentions = validate_editor_payload(payload)
+            if not link:
+                channel_ref = payload.get("channel_id")
+        channel = await resolve_editor_channel(ctx, channel_ref, reading=True)
+        target = await channel.fetch_message(message_id)
+        if client.user is None or target.author.id != client.user.id:
+            raise ValueError("Only messages sent by this bot can be loaded or edited.")
+        if loading:
+            exported = {
+                "content": target.content,
+                "embeds": [embed.to_dict() for embed in target.embeds],
+                "channel_id": str(channel.id),
+                "message_id": str(target.id),
+                "mention_users": False,
+                "mention_roles": False,
+            }
+            data = io.BytesIO(json.dumps(exported, ensure_ascii=False, indent=2).encode("utf-8"))
+            await ctx.send("Message exported for the HTML editor. Existing attachments and buttons are not changed by edits.", file=discord.File(data, filename=f"message-{target.id}.json"))
+        else:
+            await target.edit(content=content or None, embeds=embeds, allowed_mentions=mentions)
+            await ctx.send(f"Message updated: {target.jump_url}", allowed_mentions=discord.AllowedMentions.none())
+    except (ValueError, UnicodeError, discord.HTTPException) as error:
+        await editor_command_error(ctx, error)
 
-    # Remaining lines are the message content
-    message_content_line = "\n".join(lines[idx:]).strip()
-
-    # Prepare all attachments BEFORE deleting the message, so CDN URLs are still valid
-    prepared_files = []
-    for attachment in ctx.message.attachments:
-        try:
-            file_obj = await attachment.to_file()
-            is_image_type = attachment.content_type is not None and attachment.content_type.startswith("image/")
-            is_image_name = attachment.filename.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"))
-            prepared_files.append((file_obj, is_image_type or is_image_name))
-        except Exception as e:
-            print(f"Failed to prepare attachment {attachment.filename}. Error: {e}")
-
-    if target_channel.id == ctx.channel.id:
-        await ctx.message.delete()
-
-    if not prepared_files:
-        embed = discord.Embed(title=title, description=message_content_line, color=color)
-        embed.set_thumbnail(url=f"{thumbnail_url}")
-        await target_channel.send(content=role_content, embed=embed)
-    else:
-        # One embed per attachment; only the first gets title, description, and thumbnail
-        for i, (file_obj, is_image) in enumerate(prepared_files):
-            if i == 0:
-                embed = discord.Embed(title=title, description=message_content_line, color=color)
-                embed.set_thumbnail(url=f"{thumbnail_url}")
-            else:
-                embed = discord.Embed(color=color)
-            if is_image:
-                embed.set_image(url=f"attachment://{file_obj.filename}")
-            send_content = role_content if i == 0 else ""
-            await target_channel.send(content=send_content, embed=embed, file=file_obj)
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# --------------------------------------------------------------------------------------------
