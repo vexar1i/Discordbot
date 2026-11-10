@@ -7,6 +7,8 @@ from datetime import date, datetime
 
 import discord
 
+from Bot.tickets.claims import ClaimButton, claim_owner, update_claim_topic
+
 
 DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
 DRIVE_DATE_LOCKS = {}
@@ -482,6 +484,7 @@ async def _create_drive_request_ticket(interaction, host_name, event_date, event
     )
     embed = _event_embed(host_name, event_date, event_time, invite_message)
     embed.title = f"Drive Request | {host_name} | {event_date.isoformat()}"
+    embed.add_field(name="Claimed by", value="Unclaimed", inline=False)
     mentions = ", ".join(f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None)
     await channel.send(content=f"{mentions}\nRequest from {interaction.user.mention}", embed=embed, view=DriveRequestReviewView())
     await interaction.followup.send(f"Your drive request ticket is ready: {channel.mention}", ephemeral=True)
@@ -557,8 +560,9 @@ class DriveRequestRetryView(discord.ui.View):
 
 
 class DriveRequestCloseView(discord.ui.View):
-    def __init__(self):
+    def __init__(self, claimed_by=None):
         super().__init__(timeout=None)
+        self.add_item(ClaimButton("drive_request", claimed_by))
 
     @discord.ui.button(label="Close Drive Request", style=discord.ButtonStyle.secondary, custom_id="drive_request_close")
     async def close_request(self, interaction, button):
@@ -606,8 +610,9 @@ class DriveRequestCloseView(discord.ui.View):
 
 
 class DriveRequestReviewView(discord.ui.View):
-    def __init__(self):
+    def __init__(self, claimed_by=None):
         super().__init__(timeout=None)
+        self.add_item(ClaimButton("drive_request", claimed_by, panel="review"))
 
     @discord.ui.button(label="Accept Drive Request", style=discord.ButtonStyle.success, custom_id="drive_request_accept")
     async def accept_request(self, interaction, button):
@@ -647,8 +652,8 @@ class DriveRequestReviewView(discord.ui.View):
                 if not host_name or not invite_message:
                     raise ValueError("The VTC/host name or invite message is missing from this ticket.")
                 post = await _create_event_post(interaction.guild, host_name, event_date, event_time, invite_message)
-                await interaction.channel.edit(topic=_request_topic(event_date, "accepted"), reason="Drive request accepted")
-                await request_message.edit(view=DriveRequestCloseView())
+                updated_channel = await update_claim_topic(interaction.channel, _request_topic(event_date, "accepted"), "Drive request accepted")
+                await request_message.edit(view=DriveRequestCloseView(claimed_by=claim_owner(updated_channel.topic)))
                 await interaction.channel.send(f"Drive request accepted and added to the events calendar: {post.mention}")
                 await interaction.followup.send("Drive request accepted and posted in the events calendar.", ephemeral=True)
             except Exception as error:
@@ -670,8 +675,8 @@ class DriveRequestReviewView(discord.ui.View):
             if marker is None or marker.group(2) != "pending":
                 await interaction.followup.send("This drive request has already been reviewed.", ephemeral=True)
                 return
-            await interaction.channel.edit(topic=_request_topic(event_date, "denied"), reason="Drive request denied")
-            await interaction.message.edit(view=DriveRequestCloseView())
+            updated_channel = await update_claim_topic(interaction.channel, _request_topic(event_date, "denied"), "Drive request denied")
+            await interaction.message.edit(view=DriveRequestCloseView(claimed_by=claim_owner(updated_channel.topic)))
             await interaction.channel.send("This drive request was denied. Please contact staff if you have questions.")
             await interaction.followup.send("Drive request denied.", ephemeral=True)
 

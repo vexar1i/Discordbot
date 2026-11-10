@@ -6,6 +6,22 @@ This folder contains the requested modular structure.
 - `main.py` is now a small launcher that calls `Bot.bot.run()`.
 - Feature files are prepared in subfolders for incremental migration.
 
+## Staff request claims
+
+New Support, Something else/Other, legacy ticket, and Drive Request panels include a **Claim** button and a **Claimed by** field. Restart the bot after updating to register the persistent button handlers. Panels posted before this update are not rewritten automatically.
+
+Ticket/contact claims use `TICKET_CHANNEL_ROLES_DEFAULT`; drive-request claims use `DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT`. Server administrators can also claim. Requesters without an eligible staff role cannot claim requests. Claiming records the staff member without changing channel access or preventing other staff from using the existing review/close actions.
+
+Only one staff member can own a request at a time. The owner can press **Release claim**; other staff cannot take or release that claim. Ownership is stored as a `[claimed-by=USER_ID]` marker in the channel topic and is checked against Discord when the button is pressed, so it survives restarts and concurrent clicks do not overwrite another staff member's claim. Closed requests cannot be claimed. Drive accept/deny actions preserve the claim and retain the correct review/close controls.
+
+The bot needs **Manage Channels** to update the topic, plus access to read and edit its request-panel message. Claiming never changes permission overwrites. If the panel cannot be refreshed after a claim is saved, the private response says so and the owner remains recorded in the topic.
+
+Run the isolated claim tests without logging in to Discord:
+
+```powershell
+py -m unittest discover -s Bot/tickets -p "test_*.py" -v
+```
+
 ## Discord Message Studio
 
 Open [Message Studio](comands/custom_message/message_editor.html) directly in a browser. All message sending, loading, and editing happens in the HTML through Discord's webhook API. No web server or browser-side bot token is required. The bot only provides the staff-only permanent webhook command described below; it no longer registers message send/edit prefix commands. The editor saves its current draft in local browser storage, but never saves the webhook URL. Fonts, icons, and the sanitized Markdown preview use CDN libraries; without internet access, composition and JSON backups still work with a plain-text preview.

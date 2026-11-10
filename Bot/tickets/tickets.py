@@ -1,3 +1,6 @@
+from Bot.tickets.claims import ClaimButton
+
+
 # region Ticket system & Ticket commands
 # --------------------------------------------------------------------------------------------
 async def _report_contact_error(interaction, error):
@@ -59,6 +62,7 @@ async def _create_contact_ticket(interaction: discord.Interaction, request_type:
         color=discord.Color.red(),
     )
     embed.set_thumbnail(url=f"{thumbnail}")
+    embed.add_field(name="Claimed by", value="Unclaimed", inline=False)
     await channel.send(
         content=', '.join(f"<@&{role_id}>" for role_id in TICKET_CHANNEL_ROLES_DEFAULT if role_id is not None),
         embed=embed,
@@ -146,6 +150,7 @@ class TicketButton(discord.ui.View):
             color=discord.Color.red()
             )
         embed.set_thumbnail(url=f"{thumbnail}")
+        embed.add_field(name="Claimed by", value="Unclaimed", inline=False)
         view = CloseTicketButton()
         await channel.send(content=', '.join([f"<@&{role_id}>" for role_id in TICKET_CHANNEL_ROLES_DEFAULT if role_id is not None]),embed=embed, view=view)
         await interaction.response.send_message("Ticket process started!", ephemeral=True)
@@ -155,8 +160,9 @@ class TicketButton(discord.ui.View):
 # --------------------------------------------------------------------------------------------
 # region Ticket close button class
 class CloseTicketButton(discord.ui.View):
-    def __init__(self)-> None:
+    def __init__(self, claimed_by=None)-> None:
         super().__init__(timeout=None)  # No timeout for the view
+        self.add_item(ClaimButton("ticket", claimed_by))
 
     @discord.ui.button(label="Close Ticket", style=discord.ButtonStyle.red, custom_id="close_ticket_approved")
     async def approve_application_button_callback(self, interaction, button):
