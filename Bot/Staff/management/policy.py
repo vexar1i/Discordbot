@@ -13,8 +13,6 @@ def allowed_ids(actor):
 
 
 def ensure_other(actor, member):
-    if actor.id == member.id:
-        raise ValueError("You cannot manage yourself. Ask another authorized staff manager.")
     if actor.guild.id != member.guild.id:
         raise ValueError("The sender and target must belong to the same server.")
 

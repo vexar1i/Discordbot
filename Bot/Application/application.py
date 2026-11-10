@@ -1,6 +1,7 @@
 # region Application system & Application commands
 # --------------------------------------------------------------------------------------------
 # region refreshing the curent slots by checking the how many members have the role and updating the curent value and message
+from Bot.config import TEAM_MAPPING
 from Bot.Staff.management.records import StaffRecords
 
 
@@ -301,17 +302,21 @@ async def _close_application_channel(interaction):
     )
     if target_category is None:
         target_category = channel.category
+    overwrites = channel.overwrites
     for role_id in dict.fromkeys(HEAD_ROLES_PLUSS_IDS):
         if role_id is None:
             continue
         role = interaction.guild.get_role(role_id)
         if role:
-            await channel.set_permissions(role, view_channel=True, read_messages=True, send_messages=False, read_message_history=True)
-    await channel.edit(name=f"closed-{channel.name}", reason="Application closed", category=target_category)
-    await channel.set_permissions(interaction.guild.default_role, view_channel=False, read_messages=False)
+            overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=False, read_message_history=True)
+    overwrites[interaction.guild.default_role] = discord.PermissionOverwrite(view_channel=False, read_messages=False)
     applicant = _application_applicant(interaction)
     if applicant is not None:
-        await channel.set_permissions(applicant, view_channel=False, read_messages=False, send_messages=False)
+        overwrites[applicant] = discord.PermissionOverwrite(view_channel=False, read_messages=False, send_messages=False)
+    await channel.edit(
+        name=f"closed-{channel.name}", reason="Application closed",
+        category=target_category, overwrites=overwrites,
+    )
     await interaction.followup.send("Application channel closed.", ephemeral=True)
 
 
@@ -379,6 +384,12 @@ class AplicationCreateChanel():
             max_slots_jr = JR_MEDIA_MAX_SLOTS
         else:
             await self._send_ephemeral("Invalid application type selected.")
+            return
+
+        team_role_ids = next(team for team in TEAM_MAPPING if role_id_jr in team)
+        member = await self.interaction.guild.fetch_member(self.interaction.user.id)
+        if any(role.id in team_role_ids for role in member.roles):
+            await self._send_ephemeral("You are already in that team.")
             return
 
         role = self.interaction.guild.get_role(role_id)

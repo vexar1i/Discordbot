@@ -12,9 +12,6 @@ def register(client):
     @app_commands.guild_only()
     async def staff_command(interaction: discord.Interaction, member: discord.Member):
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if interaction.user.id == member.id:
-            await interaction.followup.send("You cannot manage yourself. Ask another authorized staff manager.", ephemeral=True)
-            return
         if interaction.guild is None or interaction.guild_id != config.GUILD_ID.id:
             await interaction.followup.send("Use staff management in the configured production server.", ephemeral=True)
             return

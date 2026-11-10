@@ -34,8 +34,6 @@ class StaffService:
         self._locks = {}
 
     async def snapshot(self, guild, actor_id, member_id):
-        if actor_id == member_id:
-            raise ValueError("You cannot manage yourself. Ask another authorized staff manager.")
         if guild.id != config.GUILD_ID.id:
             raise ValueError("Use staff management in the configured production server.")
         actor = await guild.fetch_member(actor_id)
@@ -91,8 +89,6 @@ class StaffService:
     async def execute(self, action, guild, actor_id, member_id, reason="", sources=(), targets=(), tags=()):
         if action not in ACTIONS:
             raise ValueError("Unknown staff action.")
-        if actor_id == member_id:
-            raise ValueError("You cannot manage yourself. Ask another authorized staff manager.")
         lock = self._locks.setdefault(guild.id, asyncio.Lock())
         async with lock:
             snapshot = await self.snapshot(guild, actor_id, member_id)
