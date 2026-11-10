@@ -85,17 +85,12 @@ async def find_message_by_embed_title(channel: discord.abc.Messageable, title: s
     return None
 
 
-@client.tree.command(name="setup_application_slots", description="Sets up the application slots and autoupdates", guild=GUILD_ID)
-async def setup_application(interaction: discord.Interaction):
-    if not interaction.user.guild_permissions.administrator:
-        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-        return
+async def _setup_application_slots(channel, guild):
     global application_slots_refresh_task
     global slots_message_id
-    channel = interaction.channel
     embed = discord.Embed(
         title="Application Slots",
-        description=get_application_slots_text(interaction.guild),
+        description=get_application_slots_text(guild),
         color=discord.Color.green(),
     )
     embed.set_thumbnail(url=f"{thumbnail}")
@@ -107,7 +102,6 @@ async def setup_application(interaction: discord.Interaction):
     slots_message_id = slots_message.id
     if application_slots_refresh_task is None or application_slots_refresh_task.done():
         application_slots_refresh_task = asyncio.create_task(application_slots_refresh_loop())
-    await interaction.response.send_message("Application setup complete.", ephemeral=True)
 
 
 # Keep the application decision in the channel topic so old buttons stay one-shot after restarts.
@@ -320,10 +314,6 @@ async def _close_application_channel(interaction):
     await interaction.followup.send("Application channel closed.", ephemeral=True)
 
 
-@client.tree.command(name="close_application", description="Closes this application channel", guild=GUILD_ID)
-async def close_application(interaction: discord.Interaction):
-    await _close_application_channel(interaction)
-
 # region Application create chanel class
 class AplicationCreateChanel():
     def __init__(self, interaction: discord.Interaction, application_name: str):
@@ -346,7 +336,7 @@ class AplicationCreateChanel():
 
 # --------------------------------------------------------------------------------------------
 # region ckecking if sloot fulled and if the user already has an open application channel
-# # --------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------
         if self.application_name.lower() == "discord mod":
             role_id = DISCORD_MOD_ROLE_ID
             max_slots = DISCORD_MOD_MAX_SLOTS
@@ -612,7 +602,9 @@ async def refresh_application_dropdown():
 @client.tree.command(name="setup_application", description="Sets up the application process", guild=GUILD_ID)
 async def setup_application(interaction: discord.Interaction):
     if interaction.user.guild_permissions.administrator:
+        await interaction.response.defer(ephemeral=True, thinking=True)
         channel = interaction.channel # get current channel
+        await _setup_application_slots(channel, interaction.guild)
         embed = discord.Embed(
             title="Application",
             description="Please Select your application from the dropdown menu below to start the application process.",
@@ -621,7 +613,7 @@ async def setup_application(interaction: discord.Interaction):
         embed.set_thumbnail(url=f"{thumbnail}")
         view = ApplicationDropdown()
         await channel.send(embed=embed, view=view)
-        await interaction.response.send_message("Application setup complete.", ephemeral=True)
+        await interaction.followup.send("Application setup complete.", ephemeral=True)
     else:
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
