@@ -132,7 +132,7 @@ class Client(commands.Bot):
     async def on_ready(self):
         await self.wait_until_ready()
         global application_slots_refresh_task
-        global drive_request_calendar_refresh_task
+        global daily_event_archive_task
         await self.change_presence(status=discord.Status.idle, activity=discord.Game(name="Starting up... Please wait!"))
         try:
             if not self.synced:
@@ -157,18 +157,16 @@ class Client(commands.Bot):
                 try:
                     self.set_temp_unbans_on_startup()
                     await refresh_application_dropdown()
-                    await refresh_drive_request_dropdown()
                     self.add_view(RuleButton())
                     self.add_view(ApplicationDropdown())
+                    self.add_view(ContactUsView())
                     self.add_view(TicketButton())
                     self.add_view(CloseTicketButton())
                     self.add_view(ConfirmCloseTicketButton())
                     self.add_view(ApplicationDecisionView())
                     self.add_view(ApplicationCloseView())
-                    self.add_view(DriveDropdown())
-                    self.add_view(DenyDriveRequestButton())
-                    self.add_view(ApproveDriveRequestButton())
-                    self.add_view(CloseDriveRequestButton())
+                    self.add_view(DriveRequestReviewView())
+                    self.add_view(DriveRequestCloseView())
                     self.add_view(UnbanButton())
                     for message_index, role_entries in enumerate(self_role_number_layout):
                         style = get_self_role_button_style(message_index)
@@ -181,9 +179,9 @@ class Client(commands.Bot):
             if application_slots_refresh_task is None or application_slots_refresh_task.done():
                 application_slots_refresh_task = asyncio.create_task(application_slots_refresh_loop())
                 print('Application slots refresh loop started.')
-            if drive_request_calendar_refresh_task is None or drive_request_calendar_refresh_task.done():
-                drive_request_calendar_refresh_task = asyncio.create_task(drive_request_calendar_and_selection_refresh_loop())
-                print('Drive request calendar refresh loop started.')
+            if daily_event_archive_task is None or daily_event_archive_task.done():
+                daily_event_archive_task = asyncio.create_task(event_archive_loop())
+                print('Daily event archive loop started.')
 
             channel = self.get_channel(startup_log_channel_id)
             if channel:
@@ -206,7 +204,7 @@ class Client(commands.Bot):
 
 client = Client()
 application_slots_refresh_task = None
-drive_request_calendar_refresh_task = None
+daily_event_archive_task = None
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -234,7 +232,6 @@ _LOAD_ORDER = [
     "verify/verify.py",
     "comands/ping/ping.py",
     "Application/application.py",
-    "Driverequest/Calender/calendar.py",
     "Driverequest/Requste/request.py",
     "tickets/tickets.py",
     "selfrole/selfrole.py",
@@ -250,8 +247,6 @@ _LOAD_ORDER = [
     "logs/error_dm.py",
     "logs/logs.py",
     "comands/potm/potm.py",
-    "logs/reset_thumbnails.py",
-    "Staff/forum_handeling.py",
 ]
 
 for _feature in _LOAD_ORDER:

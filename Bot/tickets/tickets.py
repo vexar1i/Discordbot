@@ -1,7 +1,94 @@
 # region Ticket system & Ticket commands
 # --------------------------------------------------------------------------------------------
+async def _report_contact_error(interaction, error):
+    print(f"Contact Us interaction failed: {type(error).__name__}: {error}")
+    message = "Something went wrong while creating your contact channel. Please try again or contact staff."
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+    except Exception as report_error:
+        print(f"Could not report Contact Us error: {type(report_error).__name__}: {report_error}")
+
+
 # --------------------------------------------------------------------------------------------
 # region Ticket button class
+async def _create_contact_ticket(interaction: discord.Interaction, request_type: str):
+    import re
+
+    clean_username = re.sub(r'[^a-z0-9_-]', '', interaction.user.name.lower()) or str(interaction.user.id)
+    counter = 1
+    for channel in interaction.guild.text_channels:
+        if channel.name.startswith((f"ticket-{clean_username}-", f"closed-ticket-{clean_username}-")):
+            try:
+                counter = max(counter, int(channel.name.split('-')[-1]) + 1)
+            except ValueError:
+                pass
+
+    channel_name = f"ticket-{clean_username}-{request_type.lower().replace(' ', '-')}-{counter}"[:100]
+    overwrites = {
+        interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False),
+        interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True),
+        interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+    }
+    for role_id in TICKET_CHANNEL_ROLES_DEFAULT:
+        role = interaction.guild.get_role(role_id)
+        if role:
+            overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+
+    category = await get_or_create_overflow_category(
+        interaction.guild,
+        ticket_group_id,
+        "Tickets",
+        "Auto-create next ticket category because existing ones are full",
+    )
+    if category is None:
+        await interaction.followup.send("I couldn't create a ticket category because the server category config is invalid.", ephemeral=True)
+        return
+
+    channel = await interaction.guild.create_text_channel(
+        name=channel_name,
+        overwrites=overwrites,
+        reason=f"New {request_type.lower()} ticket for {interaction.user.name}",
+        category=category,
+    )
+    embed = discord.Embed(
+        title=request_type,
+        description=ticket_text.format(member=interaction.user),
+        color=discord.Color.red(),
+    )
+    embed.set_thumbnail(url=f"{thumbnail}")
+    await channel.send(
+        content=', '.join(f"<@&{role_id}>" for role_id in TICKET_CHANNEL_ROLES_DEFAULT if role_id is not None),
+        embed=embed,
+        view=CloseTicketButton(),
+    )
+    await interaction.followup.send(f"Your {request_type.lower()} channel is ready: {channel.mention}", ephemeral=True)
+
+
+class ContactUsView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Contact support", style=discord.ButtonStyle.primary, custom_id="contact_us_support")
+    async def contact_support(self, interaction, button):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await _create_contact_ticket(interaction, "Support")
+
+    @discord.ui.button(label="Drive request", style=discord.ButtonStyle.success, custom_id="contact_us_drive")
+    async def drive_request(self, interaction, button):
+        await interaction.response.send_modal(DriveRequestModal())
+
+    @discord.ui.button(label="Something else", style=discord.ButtonStyle.secondary, custom_id="contact_us_other")
+    async def something_else(self, interaction, button):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await _create_contact_ticket(interaction, "Other")
+
+    async def on_error(self, interaction, error, item):
+        await _report_contact_error(interaction, error)
+
+
 class TicketButton(discord.ui.View):
     def __init__(self)-> None:
         super().__init__(timeout=None)  # No timeout for the view
@@ -73,6 +160,13 @@ class CloseTicketButton(discord.ui.View):
 
     @discord.ui.button(label="Close Ticket", style=discord.ButtonStyle.red, custom_id="close_ticket_approved")
     async def approve_application_button_callback(self, interaction, button):
+        if interaction.channel.name.startswith("closed-"):
+            await interaction.response.send_message("This ticket is already closed.", ephemeral=True)
+            try:
+                await interaction.message.edit(view=None)
+            except discord.HTTPException:
+                pass
+            return
         embed = discord.Embed(
             title="are you sure you want to close this ticket?",
             color=discord.Color.red()
@@ -124,6 +218,19 @@ class ConfirmCloseTicketButton(discord.ui.View):
             overwrites=overwrites,
             category=target_category,
         )
+
+        try:
+            async for message in interaction.channel.history(limit=100):
+                has_close_button = any(
+                    getattr(component, "custom_id", None) == "close_ticket_approved"
+                    for row in message.components
+                    for component in getattr(row, "children", ())
+                )
+                if has_close_button:
+                    await message.edit(view=None)
+                    break
+        except Exception as error:
+            print(f"Could not remove close button from closed ticket: {type(error).__name__}: {error}")
         
         # Delete the confirmation message safely
         try:
@@ -135,69 +242,20 @@ class ConfirmCloseTicketButton(discord.ui.View):
 # endregion
 # --------------------------------------------------------------------------------------------
 # region Approve ticket command
-@client.tree.command(name="approve_ticket", description="Approves this ticket", guild=GUILD_ID)
-async def approve_ticket(interaction: discord.Interaction):
-    channel = interaction.channel # get current channel
-    if interaction.channel.name.startswith("ticket-"):
-        if interaction.user.guild_permissions.administrator or any(role.id in TICKET_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles):
-            embed = discord.Embed(
-                title="Ticket Approved",
-                description="Your ticket has been approved by the staff.",
-                color=discord.Color.green()
-            )
-            embed.set_thumbnail(url=f"{thumbnail}")
-            await interaction.channel.send(embed=embed)
-            view = ConfirmCloseTicketButton()
-            await interaction.response.send_message("Ticket approved.", view=view, ephemeral=True)
-        else:
-            await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-            return
-    else:
-        await interaction.response.send_message("This command can only be used in ticket channels.", ephemeral=True)
-        return
-
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Deny ticket command
-@client.tree.command(name="deny_ticket", description="Denies this ticket", guild=GUILD_ID)
-async def deny_ticket(interaction: discord.Interaction):
-    channel = interaction.channel # get current channel
-    if interaction.channel.name.startswith("ticket-"):
-        if interaction.user.guild_permissions.administrator or any(role.id in TICKET_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles):
-            embed = discord.Embed(
-                title="Ticket Denied",
-                description="Your ticket has been denied by the staff.",
-                color=discord.Color.red()
-            )
-            embed.set_thumbnail(url=f"{thumbnail}")
-            await interaction.channel.send(embed=embed)
-            view = ConfirmCloseTicketButton()
-            await interaction.response.send_message("Ticket denied.", view=view, ephemeral=True)
-        else:
-            await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-            return
-    else:
-        await interaction.response.send_message("This command can only be used in ticket channels.", ephemeral=True)
-        return
-
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
 # region Ticket system setup command
-@client.tree.command(name="setup_ticket", description="Sets up the ticket system", guild=GUILD_ID)
-async def setup_ticket(interaction: discord.Interaction):
+@client.tree.command(name="setup_contact_us", description="Sets up the Contact Us menu", guild=GUILD_ID)
+async def setup_contact_us(interaction: discord.Interaction):
     if interaction.user.guild_permissions.administrator:
         channel = interaction.channel # get current channel
         embed = discord.Embed(
-            title="Tickets",
-            description="Please click the button below to contact our staff and create a support ticket.",
+            title="Contact Us",
+            description="Choose an option below to contact our team.",
             color=discord.Color.red()
         )
         embed.set_thumbnail(url=f"{thumbnail}")
-        view = TicketButton()
+        view = ContactUsView()
         await channel.send(embed=embed, view=view)
-        await interaction.response.send_message("Ticket system setup complete.", ephemeral=True)
+        await interaction.response.send_message("Contact Us menu setup complete.", ephemeral=True)
     else:
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return

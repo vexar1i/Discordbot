@@ -3,6 +3,9 @@
 @client.tree.command(name="timeout_user", description="Timeouts a user for a specified duration", guild=GUILD_ID)
 async def timeout_user(interaction: discord.Interaction, user: discord.Member, duration: str, reason: str = "No reason provided"): # duration as str so we can use s for seconds, m for minutes, h for hours, d for days
     if interaction.user.guild_permissions.administrator or any(role.id in TIMEOUT_PERMISSION for role in interaction.user.roles if role.id is not None):
+        if not can_moderate_member(interaction.user, user):
+            await interaction.response.send_message("You cannot moderate a staff member with a higher rank than yours.", ephemeral=True)
+            return
         try:
             # Convert duration to seconds
             time_multiplier = {"s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -33,6 +36,9 @@ async def timeout_user(interaction: discord.Interaction, user: discord.Member, d
 @client.tree.command(name="remove_timeout", description="Removes timeout from a user", guild=GUILD_ID)
 async def remove_timeout(interaction: discord.Interaction, user: discord.Member, reason: str = "No reason provided"):
     if interaction.user.guild_permissions.administrator or any(role.id in REMOVE_TIMEOUT_PERMISSION for role in interaction.user.roles if role.id is not None):
+        if not can_moderate_member(interaction.user, user):
+            await interaction.response.send_message("You cannot moderate a staff member with a higher rank than yours.", ephemeral=True)
+            return
         try:
             await user.timeout(None, reason=reason)
             embed = discord.Embed(

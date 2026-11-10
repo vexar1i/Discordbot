@@ -282,6 +282,13 @@ class ApplicationCloseView(discord.ui.View):
 
 async def _close_application_channel(interaction):
     channel = interaction.channel
+    if channel.name.startswith("closed-application-"):
+        await interaction.response.send_message("This application is already closed.", ephemeral=True)
+        try:
+            await interaction.message.edit(view=None)
+        except discord.HTTPException:
+            pass
+        return
     if not channel.name.startswith("application-"):
         await interaction.response.send_message("This command can only be used in open application channels.", ephemeral=True)
         return
@@ -311,6 +318,10 @@ async def _close_application_channel(interaction):
         name=f"closed-{channel.name}", reason="Application closed",
         category=target_category, overwrites=overwrites,
     )
+    try:
+        await interaction.message.edit(view=None)
+    except discord.HTTPException:
+        pass
     await interaction.followup.send("Application channel closed.", ephemeral=True)
 
 

@@ -601,18 +601,9 @@ DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT = [
 MAX_DRIVES_PER_MONTH = 8
 # --------------------------------------------------------------------------------------------
 # endregion
-# region Drive calender message
-drive_calender_title = "📅 Drive Calendar"
-drive_calender_description = [
-    f"Here you can find the drive calendar for the current months. \n\n"
-]
-# endregion
 # region Drive request message
 drive_request_description = (
-"{member.mention} Please send your drive request announcement. (By that we mean the message which will get resend in the events channel) via \"!send_request_message\" with the format:\n\n"
-"⚠⚠ Template ⚠⚠\n"
-"» !send_request_message \"VTC Name\"\n"
-"» **NEW LINE** Drive Request Announcement (the message that will get resend in the events channel)\n"
+"{member.mention} Your drive request has been submitted for staff review.\n"
 )
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -790,7 +781,7 @@ application_channel_id = 1464698796792610817
 drive_request_channel_id = None # will be in importand.json once the calender is created
 event_channel_id = 1464698797279019100
 fom_event_channel_id = None # will be changed in importand via /set_fom_event channel
-pic_of_the_month_channel_id = None # will be changed in importand via /set_potm channel
+pic_of_the_month_channel_id = 1464698799942402395 # will be changed in importand via /set_potm channel
 staff_tracking_forum_id = 1567152477797613629
 # --------------------------------------------------------------------------------------------
 # endregion

@@ -1,595 +1,435 @@
-# region Drive request close button
-class CloseDriveRequestButton(discord.ui.View):
-    def __init__(self)-> None:
-        super().__init__(timeout=None)  # No timeout for the view
+import asyncio
+import re
+from datetime import date, datetime
 
-    @discord.ui.button(label="Close Drive Request", style=discord.ButtonStyle.gray, custom_id="close_drive_request_button")
-    async def close_drive_request_button_callback(self, interaction, button):
-        if not (interaction.user.guild_permissions.administrator or any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None)):
-            await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-            return
-
-        await interaction.response.defer(ephemeral=True)
-
-        try:
-            guild = interaction.guild
-            if guild is None:
-                await interaction.followup.send("This action can only be used in a server.", ephemeral=True)
-                return
-
-            channel = interaction.channel
-            me = guild.me
-            if me is None:
-                await interaction.followup.send("Bot member context is unavailable. Please try again.", ephemeral=True)
-                return
-
-            bot_permissions = channel.permissions_for(me)
-            if not bot_permissions.manage_channels:
-                await interaction.followup.send("I need the Manage Channels permission to close this channel.", ephemeral=True)
-                return
-
-            # Discord channel names are limited to 100 chars. Some drive-request channels
-            # are already near that limit, so prefixing with "closed-" can fail.
-            if channel.name.startswith("closed-"):
-                closed_name = channel.name[:100]
-            else:
-                closed_name = f"closed-{channel.name}"
-                if len(closed_name) > 100:
-                    closed_name = closed_name[:100]
-
-            closed_drive_category_base_name = "「 ✦ 𝐂𝐥𝐨𝐬𝐞𝐝 𝐃𝐫𝐢𝐯𝐞 𝐫𝐞𝐪𝐮𝐞𝐬𝐭𝐬✦ 」"
-            category_warning = None
-
-            def parse_closed_drive_category_index(category_name: str) -> int | None:
-                if category_name == closed_drive_category_base_name:
-                    return 1
-                prefix = f"{closed_drive_category_base_name} "
-                if category_name.startswith(prefix):
-                    suffix = category_name[len(prefix):].strip()
-                    if suffix.isdigit():
-                        return int(suffix)
-                return None
-
-            matching_closed_categories: list[tuple[int, discord.CategoryChannel]] = []
-            for category in guild.categories:
-                index = parse_closed_drive_category_index(category.name)
-                if index is not None:
-                    matching_closed_categories.append((index, category))
-            matching_closed_categories.sort(key=lambda item: item[0])
-
-            target_category = None
-            for _, category in matching_closed_categories:
-                if len(category.channels) < 50:
-                    target_category = category
-                    break
-
-            if target_category is None:
-                next_index = (max((index for index, _ in matching_closed_categories), default=0) + 1)
-                new_category_name = (
-                    closed_drive_category_base_name
-                    if next_index == 1
-                    else f"{closed_drive_category_base_name} {next_index}"
-                )
-
-                configured_category = (
-                    discord.utils.get(guild.categories, id=closed_drive_requests_group_id)
-                    if closed_drive_requests_group_id is not None
-                    else None
-                )
-                newest_matching_category = matching_closed_categories[-1][1] if matching_closed_categories else configured_category
-                template_category = configured_category if configured_category is not None else newest_matching_category
-
-                create_kwargs = {
-                    "name": new_category_name,
-                    "reason": "Auto-create next closed drive request category because existing ones are full",
-                }
-                if newest_matching_category is not None:
-                    create_kwargs["overwrites"] = newest_matching_category.overwrites
-                    create_kwargs["position"] = newest_matching_category.position + 1
-                elif template_category is not None:
-                    create_kwargs["overwrites"] = template_category.overwrites
-                    create_kwargs["position"] = template_category.position + 1
-
-                target_category = await guild.create_category(**create_kwargs)
-                category_warning = f"Created new category {target_category.name} because previous closed-drive categories were full."
-
-            overwrites = dict(channel.overwrites)
-            for target in list(overwrites.keys()):
-                if getattr(target, "id", None) == me.id:
-                    continue
-                overwrites[target].view_channel = False
-                overwrites[target].read_messages = False
-                overwrites[target].send_messages = False
-
-            drive_request_visible_role_ids = [
-                HEAD_EVENT_TEAM_ROLE_ID,
-                EVENT_TEAM_ROLE_ID,
-                JR_EVENT_TEAM_ROLE_ID,
-            ]
-            for role_id in dict.fromkeys(drive_request_visible_role_ids):
-                if role_id is None:
-                    continue
-                role = guild.get_role(role_id)
-                if role is not None:
-                    overwrites[role] = discord.PermissionOverwrite(
-                        view_channel=True,
-                        read_messages=True,
-                        send_messages=False,
-                        read_message_history=True,
-                    )
-
-            # Keep bot access so it can still moderate/log/manage the closed channel.
-            overwrites[me] = discord.PermissionOverwrite(
-                view_channel=True,
-                read_messages=True,
-                send_messages=True,
-                read_message_history=True,
-                manage_channels=True,
-            )
-
-            await channel.edit(
-                name=closed_name,
-                reason="Drive request closed",
-                category=target_category if target_category is not None else channel.category,
-                overwrites=overwrites,
-            )
-
-            if category_warning:
-                await interaction.followup.send(f"Drive request channel closed. {category_warning}", ephemeral=True)
-            else:
-                await interaction.followup.send("Drive request channel closed.", ephemeral=True)
-        except discord.errors.Forbidden:
-            await interaction.followup.send("I don't have permission to close this channel.", ephemeral=True)
-        except discord.errors.HTTPException as e:
-            error_text = getattr(e, "text", None) or str(e)
-            print(f"HTTP error closing drive request channel: status={getattr(e, 'status', None)} text={error_text}")
-            await interaction.followup.send(
-                f"Discord rejected the channel update (HTTP {getattr(e, 'status', 'unknown')}): {error_text}",
-                ephemeral=True,
-            )
-        except Exception as e:
-            print(f"Error closing drive request channel: {e}")
-            await interaction.followup.send("An error occurred while closing this drive request channel.", ephemeral=True)
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Drive request deny button class for staff to deny the drive request and close the channel
-class DenyDriveRequestButton(discord.ui.View):
-    def __init__(self)-> None:
-        super().__init__(timeout=None)  # No timeout for the view
-
-    @discord.ui.button(label="Deny Drive Request", style=discord.ButtonStyle.red, custom_id="deny_drive_request_button")
-    async def deny_drive_request_button_callback(self, interaction, button):
-        if interaction.user.guild_permissions.administrator or any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None):
-            embed = discord.Embed(
-                title="Drive Request Denied",
-                description="Your drive request has been denied by the staff. This channel will be deleted soon. If you have any questions, please contact the staff.",
-                color=discord.Color.red()
-            )
-            embed.set_thumbnail(url=f"{thumbnail}")
-            combined_view = discord.ui.View()
-            for item in CloseDriveRequestButton().children:
-                combined_view.add_item(item)
-            await interaction.response.send_message(embed=embed, view=combined_view)
-        else:
-            await interaction.response.send_message("You do not have permission to use this.", ephemeral=True)
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Drive request aprove approve button class for staff to aprove the drive request / also logic to update the calendar by adding 1 to the curent month and updating the message if the limmet is not full else sending a message that the slots are full, + denying other drive requests for this month by sending a message in the channel but not closing the channel so the user can ask for more info if needed
-# region update_drive_request_calendar
-def update_drive_request_calendar(description: str, month: int) -> str:
-    month_names = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-    ]
-
-    if month < 1 or month > 12:
-        return description
-
-    month_name = month_names[month - 1]
-    # adding 1 to the curent month drives if the limmet is not full else sending a message that the slots are full, + denying other drive requests for this month by sending a message in the channel but not closing the channel so the user can ask for more info if needed
-    def replace_match(match):
-        current_drives = int(match.group(1))
-        if current_drives >= MAX_DRIVES_PER_MONTH:
-            return match.group(0)
-        new_drives = current_drives + 1
-        return f"{month_name}: {new_drives}/{MAX_DRIVES_PER_MONTH} drives"
-    # using regex to find the line with the month name and update the number of drives for that month
-    updated_description = re.sub(rf"(?im)^\s*{re.escape(month_name)}\s*:\s*(\d+)\s*/\s*\d+\s*drives?\s*$", replace_match, description)
-    return updated_description
-# endregion
-# region close_other_drive_requests
-def close_other_drive_requests(guild: discord.Guild, month: int, curent_channel_id: int):
-    month_names = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-    ]
-
-    month_name = month_names[month - 1]
-
-    for channel in guild.text_channels:
-        if channel.id == curent_channel_id:
-            continue
-        if channel.name.startswith(f"drive-request-{month_name.lower()}-"):
-            embed = discord.Embed(
-                title="Drive Request Denied",
-                description="Sorry, the slots for this month drive requests are currently full. This drive request has been denied by the staff. If you have any questions, please contact the staff.",
-                color=discord.Color.red()
-            )
-            embed.set_thumbnail(url=f"{thumbnail}")
-            combined_view = discord.ui.View()
-            for item in CloseDriveRequestButton().children:
-                combined_view.add_item(item)
-            asyncio.create_task(channel.send(embed=embed, view=combined_view))
-# endregion
-# region Drive request aprove button class for staff to aprove the drive request and update the calendar
-class ApproveDriveRequestButton(discord.ui.View):
-    def __init__(self)-> None:
-        super().__init__(timeout=None)  # No timeout for the view
-
-    @discord.ui.button(label="Approve Drive Request", style=discord.ButtonStyle.green, custom_id="approve_drive_request_button")
-    async def approve_drive_request_button_callback(self, interaction, button):
-        if interaction.user.guild_permissions.administrator or any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None):
-            channel = interaction.channel
-            guild = interaction.guild
-            if guild is None:
-                await interaction.response.send_message("This action can only be used in a server.", ephemeral=True)
-                return
-
-            # Acknowledge quickly to avoid component interaction timeout while processing.
-            await interaction.response.defer(ephemeral=True)
-
-            month_name = channel.name.split("-")[2]
-            month_number = time.strptime(month_name, "%B").tm_mon
-            drive_request_channel = guild.get_channel(drive_request_channel_id) or client.get_channel(drive_request_channel_id)
-            if drive_request_channel is None or not hasattr(drive_request_channel, "history"):
-                await interaction.followup.send("Drive request channel not found. Please contact an administrator.", ephemeral=True)
-                return
-
-            calendar_title = globals().get("drive_request_calender_title") or globals().get("drive_calender_title")
-            if not calendar_title:
-                await interaction.followup.send("Calendar title not found in config. Please contact an administrator.", ephemeral=True)
-                return
-
-            message = await find_message_by_embed_title(drive_request_channel, calendar_title)
-            if message is None or not message.embeds:
-                await interaction.followup.send("Calendar message not found. Please contact an administrator.", ephemeral=True)
-                return
-
-            description = message.embeds[0].description or ""
-            updated_description = update_drive_request_calendar(description, month_number)
-
-            if description == updated_description:
-                await interaction.followup.send("Sorry, the slots for this month drive requests are currently full. Prefer to deny it", ephemeral=True)
-                return
-            
-            # searching for the drive request message in the channel and if found sending it in event chanel and if not spiting out an error that the need to send the drive request message via !send_request_message command
-            drive_request_message = None
-            # search if the embed contains "Drive Invitation for"
-            async for msg in channel.history(limit=100):
-                if msg.embeds and msg.embeds[0].title and "Drive Invitation for" in msg.embeds[0].title:
-                    drive_request_message = msg
-                    break
-
-            if drive_request_message is None:
-                await interaction.followup.send("Drive request message not found in the channel. Please make sure to send the drive request message using the `!send_request_message` command.", ephemeral=True)
-                return
-            else:
-                event_notifications_role = guild.get_role(event_notifications_role_id)
-                event_channel = guild.get_channel(event_channel_id)
-                if event_channel is None:
-                    await interaction.followup.send("Event channel not found. Please check the event channel ID in the config.", ephemeral=True)
-                    return
-                sent_message = await event_channel.send(content=event_notifications_role.mention if event_notifications_role else "@Event Notifications", embed=drive_request_message.embeds[0])
-                await sent_message.add_reaction("📢")
-
-            embed = discord.Embed(
-                title="Drive Request Approved",
-                description="Your drive request has been approved by the staff. This drive request will be announced in the events channel soon. If you have any questions, please contact the staff.",
-                color=discord.Color.green()
-            )
-            embed.set_thumbnail(url=f"{thumbnail}")
-            combined_view = discord.ui.View()
-            for item in CloseDriveRequestButton().children:
-                combined_view.add_item(item)
-            await channel.send(embed=embed, view=combined_view)
-            await interaction.followup.send("Drive request approved and posted in this request channel.", ephemeral=True)
-            updated_embed = discord.Embed(
-                title=message.embeds[0].title,
-                description=updated_description,
-                color=message.embeds[0].color,
-            )
-            updated_embed.set_thumbnail(url=f"{thumbnail}")
-            await message.edit(embed=updated_embed)
-            # checking if the slots are now full and if they are, sending a message in the channel and denying other drive requests for this month by sending a message in the channel but not closing the channel so the user can ask for more info if needed
-            current_drives = int(re.search(rf"(?im)^\s*{re.escape(month_name)}\s*:\s*(\d+)\s*/\s*\d+\s*drives?\s*$", updated_description).group(1))
-            if current_drives >= MAX_DRIVES_PER_MONTH:
-                close_other_drive_requests(guild, month_number, channel.id)
-                await interaction.followup.send("The slots for this month drive requests are now full. Other drive requests for this month got denied.", ephemeral=True)
-        else:
-            await interaction.response.send_message("You do not have permission to use this.", ephemeral=True)
-# endregion
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Drive request create chanel class only if slots are not full for this month
-class DriveRequestCreateChanel():
-    def __init__(self, interaction: discord.Interaction, month: str):
-        self.interaction = interaction
-        self.month = month
-
-    async def _send_ephemeral(self, content: str):
-        if self.interaction.response.is_done():
-            await self.interaction.followup.send(content, ephemeral=True)
-        else:
-            await self.interaction.response.send_message(content, ephemeral=True)
-
-    async def create_channel(self):
-        try:
-            month_number = int(self.month)
-        except ValueError:
-            await self._send_ephemeral("Invalid month selected.")
-            return
-
-        # ordering months with current month first
-        month_names = [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        ]
-
-        if month_number < 1 or month_number > 12:
-            await self._send_ephemeral("Invalid month selected.")
-            return
-
-        month_name = month_names[month_number-1]
-        current_drives = await get_drive_request_slots_text(self.interaction.guild, month_number)
-        slot_limit = globals().get("DRIVE_REQUEST_MAX_SLOTS") or globals().get("MAX_DRIVES_PER_MONTH") or 0
-        if slot_limit and current_drives >= slot_limit:
-            await self._send_ephemeral(f"Sorry, the slots for {month_name} drive requests are currently full. Please try again later.")
-            return
-
-        user_slug = re.sub(r"[^a-z0-9-]", "", self.interaction.user.name.lower().replace(" ", "-"))
-        if not user_slug:
-            user_slug = str(self.interaction.user.id)
-        channel_name = f"drive-request-{month_names[month_number-1].lower()}-{user_slug}"[:100]
-        existing_channel = discord.utils.get(
-            self.interaction.guild.text_channels,
-            name=channel_name
-        )
-        if existing_channel:
-            await self._send_ephemeral("You already have an open drive request channel for this month. Please use that channel for your drive request.")
-            return
-
-        overwrites = {
-            self.interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False),
-            self.interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
-            self.interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
-        }
-
-        for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT:
-            role = self.interaction.guild.get_role(role_id)
-            if role is not None:
-                overwrites[role] = discord.PermissionOverwrite(
-                    view_channel=True,
-                    read_messages=True,
-                    send_messages=True,
-                    read_message_history=True,
-                )
-
-        category = await get_or_create_overflow_category(
-            self.interaction.guild,
-            drive_request_group_id,
-            "Drive Requests",
-            "Auto-create next drive request category because existing ones are full",
-        )
-        if category is None:
-            await self._send_ephemeral("I couldn't create a drive request category because the server category config is invalid.")
-            return
-
-        channel = await self.interaction.guild.create_text_channel(
-            name=channel_name,
-            overwrites=overwrites,
-            reason=f"New drive request channel for {self.month} created by {self.interaction.user.name}",
-            category=category
-        )
-        embed = discord.Embed(
-            title=f"{month_name} Drive Request",
-            description=drive_request_description.format(member=self.interaction.user),
-            color=discord.Color.green()
-            )
-        embed.set_thumbnail(url=f"{thumbnail}")
-        mentions = [f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None]
-        combined_view = discord.ui.View()
-        for item in ApproveDriveRequestButton().children:
-            combined_view.add_item(item)
-        for item in DenyDriveRequestButton().children:
-            combined_view.add_item(item)
-        await channel.send(content=", ".join(mentions), embed=embed, view=combined_view)
-        await self._send_ephemeral("Drive request channel created successfully.")
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Drive request Dropdown class for drive request creation
-class DriveMonthSelect(discord.ui.Select):
-    def __init__(self):
-        options = []
-        # gets curent month
-        curent_month = time.localtime().tm_mon
-        start_month = curent_month
-        # creates options for the next 12 months starting from the curent month
-        months = [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-            ]
-        month_numbers = list(range(1, 13))
-        month_numbers = month_numbers[start_month - 1:] + month_numbers[:start_month - 1]
-        months = months[start_month - 1:] + months[:start_month - 1]
-        for month in range(1, 13):
-            options.append(discord.SelectOption(label=months[month - 1], description=f"Start drive request process for {months[month - 1]}", value=f"{month_numbers[month - 1]}"))
-        super().__init__(placeholder="Select the month of your drive request...", options=options, min_values=1, max_values=1, custom_id="drive_request_month_select")
-
-    async def callback(self, interaction: discord.Interaction):
-        selected_value = self.values[0]
-        await DriveRequestCreateChanel(interaction, selected_value).create_channel()
+import discord
+from discord import app_commands
 
 
-class DriveDropdown(discord.ui.View):
-    def __init__(self) -> None:
-        super().__init__(timeout=None)  # No timeout for the view
-        self.add_item(DriveMonthSelect())
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Refresh drive request dropdown on restart
-async def refresh_drive_request_dropdown():
-    """Edit the existing Drive Request embed message with a fresh view to update dropdown options."""
-    try:
-        channel = client.get_channel(drive_request_channel_id)
-        if channel is None or not hasattr(channel, "history"):
-            return
-        message = await find_message_by_embed_title(channel, "Drive Request")
-        if message is None:
-            return
-        await message.edit(view=DriveDropdown())
-        print("Drive request dropdown refreshed.")
-    except Exception as e:
-        print(f"Error refreshing drive request dropdown: {e}")
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region setting the refresh loop every month to update the calendar at the start of each month
-async def drive_request_calendar_and_selection_refresh_loop():
-    while True:
-        now = time.localtime()
-        next_month = (now.tm_mon % 12) + 1
-        next_year = now.tm_year + (now.tm_mon // 12)
-        next_refresh_time = time.mktime((next_year, next_month, 1, 0, 0, 0, 0, 0, -1))
-        sleep_duration = max(0, next_refresh_time - time.mktime(now))
-        await asyncio.sleep(sleep_duration)
-        await refresh_drive_request_calendar()
-        await refresh_drive_request_dropdown()
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Drive request setup command
-@client.tree.command(name="setup_drive_request", description="Sets up the drive request process", guild=GUILD_ID)
-async def setup_drive_request(interaction: discord.Interaction):
-    if interaction.user.guild_permissions.administrator:
-        channel = interaction.channel # get current channel
-        embed = discord.Embed(
-            title="Drive Request",
-            description="Please Select the month of your drive request from the dropdown menu below to start the drive request process.",
-            color=discord.Color.green()
-        )
-        embed.set_thumbnail(url=f"{thumbnail}")
-        view = DriveDropdown()
-        await channel.send(embed=embed, view=view)
-        await interaction.response.send_message("Drive request setup complete.", ephemeral=True)
-    else:
-        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-        return
-
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# region Edit drive count command
-@client.tree.command(name="edit_drive_count", description="Manually set the drive count for any month in the drive calendar", guild=GUILD_ID)
-@app_commands.describe(
-    month="The month to edit (e.g. January)",
-    count="The new drive count to set for that month"
+DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
+DRIVE_DATE_LOCKS = {}
+EVENT_DATE_PATTERNS = (
+    re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
+    re.compile(r"\b\d{1,2}\.\d{1,2}\.\d{4}\b"),
+    re.compile(r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b", re.IGNORECASE),
+    re.compile(r"\b\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b", re.IGNORECASE),
 )
-@app_commands.choices(month=[
-    app_commands.Choice(name="January", value="January"),
-    app_commands.Choice(name="February", value="February"),
-    app_commands.Choice(name="March", value="March"),
-    app_commands.Choice(name="April", value="April"),
-    app_commands.Choice(name="May", value="May"),
-    app_commands.Choice(name="June", value="June"),
-    app_commands.Choice(name="July", value="July"),
-    app_commands.Choice(name="August", value="August"),
-    app_commands.Choice(name="September", value="September"),
-    app_commands.Choice(name="October", value="October"),
-    app_commands.Choice(name="November", value="November"),
-    app_commands.Choice(name="December", value="December"),
-])
-async def edit_drive_count(interaction: discord.Interaction, month: str, count: int):
-    if not (interaction.user.guild_permissions.administrator or any(role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in interaction.user.roles if role.id is not None)):
-        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-        return
 
-    if count < 0:
-        await interaction.response.send_message("Drive count cannot be negative.", ephemeral=True)
-        return
 
-    await interaction.response.defer(ephemeral=True)
+async def _report_drive_error(interaction, error, retry=False):
+    print(f"Drive request interaction failed: {type(error).__name__}: {error}")
+    message = str(error) if isinstance(error, ValueError) else "Something went wrong while processing this drive request. Please try again or contact staff."
+    send_options = {"ephemeral": True}
+    if retry:
+        send_options["view"] = DriveRequestRetryView()
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(message, **send_options)
+        else:
+            await interaction.response.send_message(message, **send_options)
+    except Exception as report_error:
+        print(f"Could not report drive request error: {type(report_error).__name__}: {report_error}")
 
-    calendar_title = globals().get("drive_request_calender_title") or globals().get("drive_calender_title")
-    if not calendar_title:
-        await interaction.followup.send("Calendar title not set in config.", ephemeral=True)
-        return
 
-    channel = interaction.guild.get_channel(drive_request_channel_id) or client.get_channel(drive_request_channel_id)
-    if channel is None or not hasattr(channel, "history"):
-        await interaction.followup.send("Drive request channel not found.", ephemeral=True)
-        return
+def _parse_event_date(value):
+    try:
+        event_date = date.fromisoformat(value.strip())
+    except (AttributeError, ValueError):
+        raise ValueError("Enter the event date as YYYY-MM-DD.") from None
+    if event_date < date.today():
+        raise ValueError("The event date must be today or later.")
+    return event_date
 
-    message = await find_message_by_embed_title(channel, calendar_title)
-    if message is None or not message.embeds:
-        await interaction.followup.send("Calendar embed not found. Run `/setup_drive_request_calender` first.", ephemeral=True)
-        return
 
-    description = message.embeds[0].description or ""
+def _date_lock(event_date):
+    return DRIVE_DATE_LOCKS.setdefault(event_date.isoformat(), asyncio.Lock())
 
-    month_pattern = re.compile(
-        rf"(?im)^\s*({re.escape(month)})\s*:\s*(\d+)\s*/\s*(\d+)\s*drives?\s*$"
-    )
-    month_match = month_pattern.search(description)
-    if not month_match:
-        await interaction.followup.send(f"Could not find **{month}** in the calendar.", ephemeral=True)
-        return
 
-    current_count = int(month_match.group(2))
-    month_limit = month_match.group(3)
-    if current_count == count:
-        await interaction.followup.send(
-            f"**{month}** is already set to **{count}/{month_limit}** drives.",
-            ephemeral=True,
-        )
-        return
+def _text_has_event_date(text, event_date):
+    for pattern in EVENT_DATE_PATTERNS:
+        for match in pattern.finditer(text or ""):
+            value = match.group(0)
+            formats = ("%Y-%m-%d", "%d.%m.%Y", "%B %d, %Y", "%B %d %Y", "%d %B %Y")
+            for date_format in formats:
+                try:
+                    if datetime.strptime(value, date_format).date() == event_date:
+                        return True
+                except ValueError:
+                    continue
+    return False
 
-    updated_description = month_pattern.sub(
-        lambda m: f"{m.group(1)}: {count}/{m.group(3)} drives",
-        description,
-        count=1,
+
+def _event_date_in_text(text):
+    formats = ("%Y-%m-%d", "%d.%m.%Y", "%B %d, %Y", "%B %d %Y", "%d %B %Y")
+    for pattern in EVENT_DATE_PATTERNS:
+        for match in pattern.finditer(text or ""):
+            for date_format in formats:
+                try:
+                    return datetime.strptime(match.group(0), date_format).date()
+                except ValueError:
+                    continue
+    return None
+
+
+def _staff_can_review(member):
+    return member.guild_permissions.administrator or any(
+        role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in member.roles
     )
 
+
+async def _events_forum(guild):
+    forum = guild.get_channel(events_calender)
+    if forum is None:
+        forum = await client.fetch_channel(events_calender)
+    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != guild.id:
+        raise ValueError("The configured events calendar must be a forum in this server.")
+    return forum
+
+
+async def _forum_threads(forum):
+    seen = set()
+    for thread in forum.threads:
+        if thread.id not in seen:
+            seen.add(thread.id)
+            yield thread
+    async for thread in forum.archived_threads(limit=None):
+        if thread.id not in seen:
+            seen.add(thread.id)
+            yield thread
+
+
+async def _event_date_for_thread(thread):
+    for text in (thread.name, getattr(thread, "topic", None) or ""):
+        event_date = _event_date_in_text(text)
+        if event_date is not None:
+            return event_date
+    try:
+        message = await thread.fetch_message(thread.id)
+    except discord.NotFound:
+        return None
+    for embed in message.embeds:
+        event_date = _event_date_in_text(embed.title)
+        if event_date is not None:
+            return event_date
+    for embed in message.embeds:
+        for field in embed.fields:
+            event_date = _event_date_in_text(f"{field.name} {field.value}")
+            if event_date is not None:
+                return event_date
+    for text in [message.content or "", *(embed.description or "" for embed in message.embeds)]:
+        event_date = _event_date_in_text(text)
+        if event_date is not None:
+            return event_date
+    return None
+
+
+async def _date_is_booked(guild, event_date, exclude_channel_id=None):
+    expected = event_date.isoformat()
+    for channel in guild.text_channels:
+        if channel.id == exclude_channel_id:
+            continue
+        marker = DRIVE_DATE_MARKER.search(channel.topic or "")
+        if marker and marker.group(1) == expected and marker.group(2) == "pending":
+            return True
+
+    forum = await _events_forum(guild)
+    async for thread in _forum_threads(forum):
+        if await _event_date_for_thread(thread) == event_date:
+            return True
+    return False
+
+
+async def archive_past_events():
+    guild = client.get_guild(GUILD_ID.id)
+    if guild is None:
+        print("Could not resolve guild for daily event archive.")
+        return
+    try:
+        forum = await _events_forum(guild)
+        today = date.today()
+        async for thread in _forum_threads(forum):
+            if thread.archived:
+                continue
+            try:
+                event_date = await _event_date_for_thread(thread)
+                if event_date is not None and event_date < today:
+                    await thread.edit(archived=True, reason="Automatically archive past event")
+                    print(f"Archived past event: {thread.name}")
+            except Exception as error:
+                print(f"Could not archive event {thread.id}: {type(error).__name__}: {error}")
+    except Exception as error:
+        print(f"Daily event archive failed: {type(error).__name__}: {error}")
+
+
+async def event_archive_loop():
+    while True:
+        await archive_past_events()
+        await asyncio.sleep(86400)
+
+
+def _request_topic(event_date, status):
+    return f"[drive-date={event_date.isoformat()};status={status}]"
+
+
+def _event_embed(host_name, event_date, invite_message):
     embed = discord.Embed(
-        title=calendar_title,
-        description=updated_description,
-        color=discord.Color.green()
+        title=f"{host_name} Drive Event | {event_date.isoformat()}",
+        description=invite_message,
+        color=discord.Color.green(),
     )
     embed.set_thumbnail(url=f"{thumbnail}")
-    await message.edit(embed=embed)
+    return embed
 
-    log_channel = interaction.guild.get_channel(random_log_channel_id) or client.get_channel(random_log_channel_id)
-    if log_channel and hasattr(log_channel, "send"):
-        log_embed = discord.Embed(
-            title="Drive Count Edited",
-            description=(
-                f"Edited by: {interaction.user.mention}\n"
-                f"Month: **{month}**\n"
-                f"New count: **{count}/{MAX_DRIVES_PER_MONTH}**"
-            ),
-            color=discord.Color.blue(),
+
+async def _create_event_post(guild, host_name, event_date, invite_message, ours=False):
+    forum = await _events_forum(guild)
+    tags = []
+    if ours:
+        tag = discord.utils.get(forum.available_tags, id=ours_tag_id)
+        if tag is None:
+            raise ValueError("The configured ours_tag_id was not found in the events calendar forum.")
+        tags.append(tag)
+
+    post = await forum.create_thread(
+        name=f"{event_date.isoformat()} - {host_name}"[:100],
+        embed=_event_embed(host_name, event_date, invite_message),
+        applied_tags=tags,
+        reason="Add VTC drive event to the events calendar",
+    )
+    if ours:
+        await post.message.pin(reason="Pin VTC-hosted event in the events calendar")
+    return post.thread
+
+
+async def _create_drive_request_ticket(interaction, host_name, event_date, invite_message):
+    user_slug = re.sub(r"[^a-z0-9-]", "", interaction.user.name.lower().replace(" ", "-")) or str(interaction.user.id)
+    channel_name = f"drive-request-{event_date:%Y%m%d}-{user_slug}"[:100]
+    overwrites = {
+        interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False),
+        interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+        interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+    }
+    for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT:
+        role = interaction.guild.get_role(role_id)
+        if role is not None:
+            overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+
+    category = await get_or_create_overflow_category(
+        interaction.guild,
+        drive_request_group_id,
+        "Drive Requests",
+        "Auto-create next drive request category because existing ones are full",
+    )
+    if category is None:
+        raise ValueError("I couldn't create a drive request category because the server category config is invalid.")
+
+    channel = await interaction.guild.create_text_channel(
+        name=channel_name,
+        topic=_request_topic(event_date, "pending"),
+        overwrites=overwrites,
+        reason=f"Drive request for {event_date.isoformat()} submitted by {interaction.user}",
+        category=category,
+    )
+    embed = _event_embed(host_name, event_date, invite_message)
+    embed.title = f"Drive Request | {host_name} | {event_date.isoformat()}"
+    mentions = ", ".join(f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None)
+    await channel.send(content=f"{mentions}\nRequest from {interaction.user.mention}", embed=embed, view=DriveRequestReviewView())
+    await interaction.followup.send(f"Your drive request ticket is ready: {channel.mention}", ephemeral=True)
+
+
+class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
+    event_date = discord.ui.TextInput(
+        label="Event date (YYYY-MM-DD)",
+        placeholder="2026-12-31",
+        min_length=10,
+        max_length=10,
+    )
+    host_name = discord.ui.TextInput(
+        label="VTC / host name",
+        max_length=100,
+    )
+    invite_message = discord.ui.TextInput(
+        label="Invite message",
+        style=discord.TextStyle.paragraph,
+        max_length=4000,
+    )
+
+    async def on_submit(self, interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            event_date = _parse_event_date(self.event_date.value)
+            host_name = self.host_name.value.strip()
+            invite_message = self.invite_message.value.strip()
+            if not host_name or not invite_message:
+                raise ValueError("Enter both the VTC/host name and invite message.")
+            async with _date_lock(event_date):
+                if await _date_is_booked(interaction.guild, event_date):
+                    await interaction.followup.send(
+                        "That day is already booked. Choose another date to try again.",
+                        view=DriveRequestRetryView(),
+                        ephemeral=True,
+                    )
+                    return
+                await _create_drive_request_ticket(interaction, host_name, event_date, invite_message)
+        except Exception as error:
+            await _report_drive_error(interaction, error, retry=True)
+
+    async def on_error(self, interaction, error):
+        await _report_drive_error(interaction, error, retry=True)
+
+
+class DriveRequestRetryView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=600)
+
+    @discord.ui.button(label="Try again", style=discord.ButtonStyle.primary, custom_id="drive_request_try_again")
+    async def try_again(self, interaction, button):
+        await interaction.response.send_modal(DriveRequestModal())
+
+    async def on_error(self, interaction, error, item):
+        await _report_drive_error(interaction, error)
+
+
+class DriveRequestCloseView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Close Drive Request", style=discord.ButtonStyle.secondary, custom_id="drive_request_close")
+    async def close_request(self, interaction, button):
+        is_requester = any(
+            isinstance(target, discord.Member) and target.id == interaction.user.id
+            for target in interaction.channel.overwrites
         )
-        log_embed.set_thumbnail(url=f"{thumbnail}")
-        await log_channel.send(embed=log_embed)
+        if not (_staff_can_review(interaction.user) or is_requester):
+            await interaction.response.send_message("Only the requester or drive staff can close this ticket.", ephemeral=True)
+            return
 
-    await interaction.followup.send(f"Updated **{month}** to **{count}/{MAX_DRIVES_PER_MONTH}** drives.", ephemeral=True)
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# endregion
-# --------------------------------------------------------------------------------------------
-# --------------------------------------------------------------------------------------------
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            guild = interaction.guild
+            channel = interaction.channel
+            category = await get_or_create_overflow_category(
+                guild,
+                closed_drive_requests_group_id,
+                "Closed Drive Requests",
+                "Auto-create next closed drive request category because existing ones are full",
+            )
+            if category is None:
+                raise ValueError("I couldn't find or create a closed drive request category.")
+
+            overwrites = dict(channel.overwrites)
+            for target, overwrite in list(overwrites.items()):
+                if isinstance(target, discord.Member) and target.id != guild.me.id:
+                    locked = discord.PermissionOverwrite.from_pair(*overwrite.pair())
+                    locked.send_messages = False
+                    overwrites[target] = locked
+            closed_name = channel.name if channel.name.startswith("closed-") else f"closed-{channel.name}"
+            await channel.edit(
+                name=closed_name[:100],
+                category=category,
+                overwrites=overwrites,
+                reason="Drive request ticket closed",
+            )
+            await interaction.message.edit(view=None)
+            await interaction.followup.send("Drive request ticket closed.", ephemeral=True)
+        except Exception as error:
+            await _report_drive_error(interaction, error)
+
+    async def on_error(self, interaction, error, item):
+        await _report_drive_error(interaction, error)
+
+
+class DriveRequestReviewView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Accept Drive Request", style=discord.ButtonStyle.success, custom_id="drive_request_accept")
+    async def accept_request(self, interaction, button):
+        if not _staff_can_review(interaction.user):
+            await interaction.response.send_message("You do not have permission to review drive requests.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        marker = DRIVE_DATE_MARKER.search(interaction.channel.topic or "")
+        if marker is None:
+            await interaction.followup.send("This is not a date-based drive request ticket.", ephemeral=True)
+            return
+        event_date = date.fromisoformat(marker.group(1))
+        async with _date_lock(event_date):
+            marker = DRIVE_DATE_MARKER.search(interaction.channel.topic or "")
+            if marker is None or marker.group(2) != "pending":
+                await interaction.followup.send("This drive request has already been reviewed.", ephemeral=True)
+                return
+            try:
+                if await _date_is_booked(interaction.guild, event_date, exclude_channel_id=interaction.channel.id):
+                    await interaction.followup.send("That day is already booked; this request was not accepted.", ephemeral=True)
+                    return
+                messages = [message async for message in interaction.channel.history(limit=20)]
+                request_message = next((
+                    message for message in messages
+                    if message.embeds and message.embeds[0].title.startswith("Drive Request | ")
+                ), None)
+                if request_message is None:
+                    raise ValueError("The drive request details could not be found in this ticket.")
+                embed = request_message.embeds[0]
+                host_name = embed.title[len("Drive Request | "):].rsplit(" | ", 1)[0].strip()
+                invite_message = embed.description
+                if not host_name or not invite_message:
+                    raise ValueError("The VTC/host name or invite message is missing from this ticket.")
+                post = await _create_event_post(interaction.guild, host_name, event_date, invite_message)
+                await interaction.channel.edit(topic=_request_topic(event_date, "accepted"), reason="Drive request accepted")
+                await request_message.edit(view=DriveRequestCloseView())
+                await interaction.channel.send(f"Drive request accepted and added to the events calendar: {post.mention}")
+                await interaction.followup.send("Drive request accepted and posted in the events calendar.", ephemeral=True)
+            except Exception as error:
+                await _report_drive_error(interaction, error)
+
+    @discord.ui.button(label="Deny Drive Request", style=discord.ButtonStyle.danger, custom_id="drive_request_deny")
+    async def deny_request(self, interaction, button):
+        if not _staff_can_review(interaction.user):
+            await interaction.response.send_message("You do not have permission to review drive requests.", ephemeral=True)
+            return
+        marker = DRIVE_DATE_MARKER.search(interaction.channel.topic or "")
+        if marker is None or marker.group(2) != "pending":
+            await interaction.response.send_message("This drive request is not pending review.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        event_date = date.fromisoformat(marker.group(1))
+        async with _date_lock(event_date):
+            marker = DRIVE_DATE_MARKER.search(interaction.channel.topic or "")
+            if marker is None or marker.group(2) != "pending":
+                await interaction.followup.send("This drive request has already been reviewed.", ephemeral=True)
+                return
+            await interaction.channel.edit(topic=_request_topic(event_date, "denied"), reason="Drive request denied")
+            await interaction.message.edit(view=DriveRequestCloseView())
+            await interaction.channel.send("This drive request was denied. Please contact staff if you have questions.")
+            await interaction.followup.send("Drive request denied.", ephemeral=True)
+
+    async def on_error(self, interaction, error, item):
+        await _report_drive_error(interaction, error)
+
+
+@client.tree.command(name="add_our_event", description="Add and pin a VTC-hosted event in the events calendar", guild=GUILD_ID)
+@app_commands.describe(
+    event_date="Event date in YYYY-MM-DD format",
+    host_name="VTC or host name",
+    invite_message="The event invite message",
+)
+async def add_our_event(interaction: discord.Interaction, event_date: str, host_name: str, invite_message: str):
+    if not _staff_can_review(interaction.user):
+        await interaction.response.send_message("You do not have permission to add events.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        parsed_date = _parse_event_date(event_date)
+        host_name = host_name.strip()
+        invite_message = invite_message.strip()
+        if not host_name or not invite_message:
+            raise ValueError("Enter both the VTC/host name and invite message.")
+        async with _date_lock(parsed_date):
+            if await _date_is_booked(interaction.guild, parsed_date):
+                await interaction.followup.send("That day is already booked.", ephemeral=True)
+                return
+            post = await _create_event_post(interaction.guild, host_name, parsed_date, invite_message, ours=True)
+        await interaction.followup.send(f"Event added and pinned in the calendar: {post.mention}", ephemeral=True)
+    except Exception as error:
+        await _report_drive_error(interaction, error)

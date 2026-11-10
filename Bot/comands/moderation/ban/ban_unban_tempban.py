@@ -45,6 +45,9 @@ class UnbanButton(discord.ui.View):
 @client.tree.command(name="ban_user", description="Bans a user from the server", guild=GUILD_ID)
 async def ban_user(interaction: discord.Interaction, user: discord.Member, reason: str = "No reason provided"):
     if interaction.user.guild_permissions.administrator or any(role.id in BAN_PERMISSION for role in interaction.user.roles if role.id is not None):
+        if not can_moderate_member(interaction.user, user):
+            await interaction.response.send_message("You cannot moderate a staff member with a higher rank than yours.", ephemeral=True)
+            return
         try:
             await user.ban(reason=reason, delete_message_days=0)
             embed = discord.Embed(
@@ -69,6 +72,9 @@ async def ban_user(interaction: discord.Interaction, user: discord.Member, reaso
 @client.tree.command(name="temp_ban_user", description="Temporarily bans a user from the server for a specified duration", guild=GUILD_ID)
 async def temp_ban_user(interaction: discord.Interaction, user: discord.Member, duration: str, reason: str = "No reason provided"):
     if interaction.user.guild_permissions.administrator or any(role.id in TEMP_BAN_UPTO_2_WEEKS_PERMISSION for role in interaction.user.roles if role.id is not None):
+        if not can_moderate_member(interaction.user, user):
+            await interaction.response.send_message("You cannot moderate a staff member with a higher rank than yours.", ephemeral=True)
+            return
         try:
             # Convert duration to seconds
             time_multiplier = {"s": 1, "m": 60, "h": 3600, "d": 86400}
