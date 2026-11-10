@@ -24,15 +24,16 @@ class UnbanButton(discord.ui.View):
                     if "Unbanned" not in embed.title:
                         embed.title += " - Unbanned"
                         embed.color = discord.Color.green()
-                        await interaction.message.edit(embed=embed)
+                    await interaction.message.edit(embed=embed, view=None)
                 return
             try:
                 await interaction.guild.unban(discord.Object(id=user_id), reason=f"Unbanned by {interaction.user.name} via unban button")
                 # editing the embed to add unbanned at the end of the title and changing the color to green
                 embed = interaction.message.embeds[0]
-                embed.title += " - Unbanned"
+                if "Unbanned" not in embed.title:
+                    embed.title += " - Unbanned"
                 embed.color = discord.Color.green()
-                await interaction.message.edit(embed=embed)
+                await interaction.message.edit(embed=embed, view=None)
                 await interaction.response.send_message(f"User <@{user_id}> has been unbanned.", ephemeral=True)
             except Exception as e:
                 await interaction.response.send_message(f"Failed to unban user <@{user_id}>. Error: {str(e)}", ephemeral=True)

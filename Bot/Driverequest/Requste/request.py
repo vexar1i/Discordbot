@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 import discord
 
-from Bot.tickets.claims import ClaimButton, claim_owner, update_claim_topic
+from Bot.tickets.claims import ClaimButton, claim_lock, claim_owner, update_claim_topic, with_claim
 
 
 DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
@@ -290,6 +290,33 @@ def _request_topic(event_date, status):
     return f"[drive-date={event_date.isoformat()};status={status}]"
 
 
+async def _close_drive_request_channel(guild, channel, topic, reason):
+    category = await get_or_create_overflow_category(
+        guild,
+        closed_drive_requests_group_id,
+        "Closed Drive Requests",
+        "Auto-create next closed drive request category because existing ones are full",
+    )
+    if category is None:
+        raise ValueError("I couldn't find or create a closed drive request category.")
+
+    overwrites = dict(channel.overwrites)
+    for target, overwrite in list(overwrites.items()):
+        if isinstance(target, discord.Member) and target.id != guild.me.id:
+            locked = discord.PermissionOverwrite.from_pair(*overwrite.pair())
+            locked.send_messages = False
+            overwrites[target] = locked
+    closed_name = channel.name if channel.name.startswith("closed-") else f"closed-{channel.name}"
+    closed_topic = with_claim(topic, claim_owner(channel.topic))
+    return await channel.edit(
+        name=closed_name[:100],
+        topic=closed_topic,
+        category=category,
+        overwrites=overwrites,
+        reason=reason,
+    )
+
+
 def _event_embed(host_name, event_date, event_time, invite_message):
     embed = discord.Embed(
         title=f"{host_name} Drive Event | {event_date.isoformat()}",
@@ -305,28 +332,7 @@ async def _event_details_for_thread(thread):
     try:
         message = await thread.fetch_message(thread.id)
     except discord.NotFound:
-        return "00:00", ""
-    event_time = "00:00"
-    for embed in message.embeds:
-        for field in embed.fields:
-            if field.name.casefold() == "time":
-                try:
-                    event_time = _parse_event_time(field.value)
-                except ValueError:
-                    pass
-        if embed.description:
-            return event_time, embed.description
-    return event_time, message.content or ""
-
-
-async def _event_time_for_thread(thread):
-    event_time, _ = await _event_details_for_thread(thread)
-    return event_time
-
-
-async def _create_event_post(guild, host_name, event_date, event_time, invite_message, ours=False):
-    forum = await _events_forum(guild)
-    tags = []
+                await _close_drive_request_channel(guild, channel, channel.topic or "", "Drive request ticket closed")
     if ours:
         tag = discord.utils.get(forum.available_tags, id=ours_tag_id)
         if tag is None:
@@ -577,31 +583,35 @@ class DriveRequestCloseView(discord.ui.View):
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             guild = interaction.guild
-            channel = interaction.channel
-            category = await get_or_create_overflow_category(
-                guild,
-                closed_drive_requests_group_id,
-                "Closed Drive Requests",
-                "Auto-create next closed drive request category because existing ones are full",
-            )
-            if category is None:
-                raise ValueError("I couldn't find or create a closed drive request category.")
+            async with claim_lock(interaction.channel.id):
+                channel = await guild.fetch_channel(interaction.channel.id)
+                if channel.name.startswith("closed-"):
+                    await interaction.followup.send("This drive request is already closed.", ephemeral=True)
+                    return
+                category = await get_or_create_overflow_category(
+                    guild,
+                    closed_drive_requests_group_id,
+                    "Closed Drive Requests",
+                    "Auto-create next closed drive request category because existing ones are full",
+                )
+                if category is None:
+                    raise ValueError("I couldn't find or create a closed drive request category.")
 
-            overwrites = dict(channel.overwrites)
-            for target, overwrite in list(overwrites.items()):
-                if isinstance(target, discord.Member) and target.id != guild.me.id:
-                    locked = discord.PermissionOverwrite.from_pair(*overwrite.pair())
-                    locked.send_messages = False
-                    overwrites[target] = locked
-            closed_name = channel.name if channel.name.startswith("closed-") else f"closed-{channel.name}"
-            await channel.edit(
-                name=closed_name[:100],
-                category=category,
-                overwrites=overwrites,
-                reason="Drive request ticket closed",
-            )
-            await interaction.message.edit(view=None)
-            await interaction.followup.send("Drive request ticket closed.", ephemeral=True)
+                overwrites = dict(channel.overwrites)
+                for target, overwrite in list(overwrites.items()):
+                    if isinstance(target, discord.Member) and target.id != guild.me.id:
+                        locked = discord.PermissionOverwrite.from_pair(*overwrite.pair())
+                        locked.send_messages = False
+                        overwrites[target] = locked
+                closed_name = f"closed-{channel.name}"
+                await channel.edit(
+                    name=closed_name[:100],
+                    category=category,
+                    overwrites=overwrites,
+                    reason="Drive request ticket closed",
+                )
+                await interaction.message.edit(view=None)
+                await interaction.followup.send("Drive request ticket closed.", ephemeral=True)
         except Exception as error:
             await _report_drive_error(interaction, error)
 
@@ -675,10 +685,24 @@ class DriveRequestReviewView(discord.ui.View):
             if marker is None or marker.group(2) != "pending":
                 await interaction.followup.send("This drive request has already been reviewed.", ephemeral=True)
                 return
-            updated_channel = await update_claim_topic(interaction.channel, _request_topic(event_date, "denied"), "Drive request denied")
-            await interaction.message.edit(view=DriveRequestCloseView(claimed_by=claim_owner(updated_channel.topic)))
-            await interaction.channel.send("This drive request was denied. Please contact staff if you have questions.")
-            await interaction.followup.send("Drive request denied.", ephemeral=True)
+            try:
+                async with claim_lock(interaction.channel.id):
+                    channel = await interaction.guild.fetch_channel(interaction.channel.id)
+                    current_marker = DRIVE_DATE_MARKER.search(channel.topic or "")
+                    if channel.name.startswith("closed-") or current_marker is None or current_marker.group(2) != "pending":
+                        await interaction.followup.send("This drive request has already been reviewed or closed.", ephemeral=True)
+                        return
+                    closed_channel = await _close_drive_request_channel(
+                        interaction.guild,
+                        channel,
+                        _request_topic(event_date, "denied"),
+                        "Drive request denied and closed",
+                    )
+                await interaction.message.edit(view=None)
+                await closed_channel.send("This drive request was denied and closed. Please contact staff if you have questions.")
+                await interaction.followup.send("Drive request denied and closed.", ephemeral=True)
+            except Exception as error:
+                await _report_drive_error(interaction, error)
 
     async def on_error(self, interaction, error, item):
         await _report_drive_error(interaction, error)

@@ -30,8 +30,9 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
         self.channel = SimpleNamespace(id=2, guild=self.guild, name="ticket-member-support-1", mention="<#2>", topic="Original topic", fetch_message=AsyncMock(return_value=self.message))
 
         async def edit_channel(**kwargs):
-            if "topic" in kwargs:
-                self.channel.topic = kwargs["topic"]
+            for key, value in kwargs.items():
+                if key != "reason":
+                    setattr(self.channel, key, value)
             return self.channel
 
         self.channel.edit = AsyncMock(side_effect=edit_channel)
@@ -158,9 +159,14 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
     async def test_drive_review_keeps_owner_and_release_control(self):
         scope = self.feature_scope()
         scope["DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT"] = [10]
+        scope["get_or_create_overflow_category"] = AsyncMock(return_value=SimpleNamespace(id=4))
         event_date = date.today() + timedelta(days=30)
         self.channel.name = "drive-request-sample"
+        self.channel.overwrites = {}
+        self.channel.category = SimpleNamespace(id=3)
         self.channel.send = AsyncMock()
+        self.guild.me = SimpleNamespace(id=99)
+        self.guild.default_role = SimpleNamespace(id=1)
         self.message.embeds = [discord.Embed(title=f"Drive Request | Sample | {event_date}", description="Invite")]
         self.message.embeds[0].add_field(name="Time", value="19:00")
 
@@ -172,13 +178,32 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
         scope["_create_event_post"] = AsyncMock(return_value=SimpleNamespace(mention="<#999>"))
         for method, status in (("accept_request", "accepted"), ("deny_request", "denied")):
             self.channel.topic = f"[drive-date={event_date};status=pending] [claimed-by=55]"
+            self.channel.name = "drive-request-sample"
+            self.channel.edit.reset_mock()
+            self.message.edit.reset_mock()
             view = scope["DriveRequestReviewView"]()
-            await getattr(view, method).callback(self.interaction())
+            interaction = self.interaction()
+            if method == "deny_request":
+                self.channel.overwrites = {
+                    interaction.user: discord.PermissionOverwrite(view_channel=True, send_messages=True)
+                }
+            await getattr(view, method).callback(interaction)
             self.assertEqual(claim_owner(self.channel.topic), 55)
             self.assertIn(f"status={status}", self.channel.topic)
-            updated = self.message.edit.await_args.kwargs["view"]
-            button = next(item for item in updated.children if item.custom_id == "drive_request_claim")
-            self.assertEqual(button.label, "Release claim")
+            if method == "accept_request":
+                self.assertEqual(self.channel.edit.await_count, 1)
+                updated = self.message.edit.await_args.kwargs["view"]
+                button = next(item for item in updated.children if item.custom_id == "drive_request_claim")
+                self.assertEqual(button.label, "Release claim")
+            else:
+                self.assertEqual(self.channel.edit.await_count, 1)
+                self.assertTrue(self.channel.name.startswith("closed-"))
+                kwargs = self.channel.edit.await_args.kwargs
+                self.assertIn("topic", kwargs)
+                self.assertIn("category", kwargs)
+                self.assertIn("overwrites", kwargs)
+                self.assertFalse(self.channel.overwrites[interaction.user].send_messages)
+                self.assertIsNone(self.message.edit.await_args.kwargs["view"])
 
     async def test_drive_claim_restores_pending_decision_controls(self):
         scope = self.feature_scope()
@@ -194,6 +219,30 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("drive_request_deny", custom_ids)
         self.assertIn("drive_request_claim_review", custom_ids)
         self.assertNotIn("drive_request_claim", custom_ids)
+
+    async def test_concurrent_drive_close_clicks_edit_channel_once(self):
+        scope = self.feature_scope()
+        self.channel.name = "drive-request-sample"
+        self.channel.overwrites = {}
+        self.guild.default_role = SimpleNamespace(id=1)
+        self.guild.me = SimpleNamespace(id=99)
+        self.channel.category = SimpleNamespace(id=3)
+        scope["get_or_create_overflow_category"] = AsyncMock(return_value=SimpleNamespace(id=4))
+        staff_role = config.DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT[0]
+        first, second = self.interaction(55, staff_role), self.interaction(66, staff_role)
+
+        async def edit_channel(**kwargs):
+            self.channel.name = kwargs["name"]
+            self.channel.category = kwargs["category"]
+            self.channel.overwrites = kwargs["overwrites"]
+            return self.channel
+
+        self.channel.edit = AsyncMock(side_effect=edit_channel)
+        view = scope["DriveRequestCloseView"]()
+        close_button = next(item for item in view.children if item.custom_id == "drive_request_close")
+        await asyncio.gather(close_button.callback(first), close_button.callback(second))
+        self.channel.edit.assert_awaited_once()
+        self.assertTrue(any("already closed" in call.args[0] for call in second.followup.send.await_args_list + first.followup.send.await_args_list))
 
 
 if __name__ == "__main__":

@@ -6,6 +6,8 @@ This folder contains the requested modular structure.
 - `main.py` is now a small launcher that calls `Bot.bot.run()`.
 - Feature files are prepared in subfolders for incremental migration.
 
+For usage instructions for `/staff`, `/activity`, and the Contact Us, ticket, claim, and drive-request workflows, see the [Staff and Contact Guide](STAFF_AND_CONTACT_GUIDE.md).
+
 ## Staff request claims
 
 New Support, Something else/Other, legacy ticket, and Drive Request panels include a **Claim** button and a **Claimed by** field. Restart the bot after updating to register the persistent button handlers. Panels posted before this update are not rewritten automatically.
