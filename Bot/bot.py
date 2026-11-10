@@ -242,7 +242,6 @@ _LOAD_ORDER = [
     "comands/moderation/purge/purge.py",
     "comands/Admin/reloads/reloads.py",
     "comands/Admin/restart/restart.py",
-    "comands/custom_message/custom_message.py",
     "events/joinmessage/joinmessage.py",
     "logs/error_dm.py",
     "logs/logs.py",

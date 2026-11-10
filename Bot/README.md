@@ -8,7 +8,7 @@ This folder contains the requested modular structure.
 
 ## Discord Message Studio
 
-Open [Message Studio](comands/custom_message/message_editor.html) directly in a browser. No web server or browser-side bot token is required. Choose direct webhook sending/loading/editing, or export commands for this bot. The editor saves its current draft in local browser storage, but never saves the webhook URL. Fonts, icons, and the sanitized Markdown preview use CDN libraries; without internet access, composition and command export still work with a plain-text preview.
+Open [Message Studio](comands/custom_message/message_editor.html) directly in a browser. All message sending, loading, and editing happens in the HTML through Discord's webhook API. No web server or browser-side bot token is required. The bot only provides the staff-only temporary webhook command described below; it no longer registers message send/edit prefix commands. The editor saves its current draft in local browser storage, but never saves the webhook URL. Fonts, icons, and the sanitized Markdown preview use CDN libraries; without internet access, composition and JSON backups still work with a plain-text preview.
 
 ### Send, load, and edit through a webhook
 
@@ -17,11 +17,11 @@ Open [Message Studio](comands/custom_message/message_editor.html) directly in a 
 3. To edit an existing webhook message, paste its message link or ID and press **Load**. The editor fetches its content and all embeds. Change the message and press **Edit message**. Setting a message link automatically switches to editing; loading first is optional, but editing without loading replaces the existing content and embed list with the current draft.
 4. After a successful send, the editor fills in the new message link so subsequent submissions edit that message. Select **New message** to clear that target before posting another message.
 
-The webhook can only load or edit messages originally sent by that same webhook. It cannot edit ordinary user messages, messages from this bot, or messages sent by a different webhook. The **Channel ID** field only affects exported bot commands; direct sending uses the webhook's configured channel.
+The webhook can only load or edit messages originally sent by that same webhook. It cannot edit ordinary user messages, messages from this bot, or messages sent by a different webhook. The destination channel is determined by the webhook, not by an editable channel field.
 
 For existing threads, enter **Thread ID**; a thread message link also supplies its thread ID automatically. For a new post in a forum/media channel, enter **New thread name** instead. A numeric message ID alone needs the thread ID when the message is inside a thread.
 
-No bot token is needed, but the webhook URL itself contains a secret token: anyone with that URL can use the webhook. The URL stays in the current page's input, is sent only to Discord's API, and is omitted from saved drafts, command exports, and downloaded JSON. Clear it with the disconnect button when finished. Do not share screenshots with the URL revealed. Discord's API still requires this webhook credential; a message link alone cannot authorize an edit. Network failures are not retried automatically because retrying a send could create a duplicate message.
+No bot token is needed, but the webhook URL itself contains a secret token: anyone with that URL can use the webhook. The URL stays in the current page's input, is sent only to Discord's API, and is omitted from saved drafts and exported JSON. Clear it with the disconnect button when finished. Do not share screenshots with the URL revealed. Discord's API still requires this webhook credential; a message link alone cannot authorize an edit. Load and Send/Edit report a missing webhook rather than falling back to Discord commands. Network failures are not retried automatically because retrying a send could create a duplicate message.
 
 Discohook's right-click **Apps > Restore** feature belongs to its installed bot. This standalone webhook editor does not register a Discord context-menu command; its **Load** button provides direct restoration for messages owned by the supplied webhook.
 
@@ -37,23 +37,13 @@ Paste the returned URL into Message Studio. Staff-only creation does not make th
 
 Expiry metadata is saved under `Bot/infosaves/temp_webhooks.json`. Cleanup checks every 15 seconds while the bot is online, resumes after restarts, and retries failed deletions. If the bot is offline at expiry, deletion is delayed until it comes back. Discord has no built-in timed webhook expiry, so the bot must retain permission to delete the webhook; administrators can revoke it manually under the channel's Integrations settings if necessary.
 
-### Send a message through this bot
+### JSON backups and editing
 
-1. Select **New message**, optionally set a channel ID, and compose content and embeds.
-2. Select **Export command**, copy the generated `!send_message {...}` command, and paste it into Discord.
-3. If the command exceeds Discord's 2,000-character limit, select **Download JSON** and attach that file to a message containing only `!send_message`.
+Select **Export JSON** to view the current message backup, then **Copy JSON** or **Download JSON**. Select **Import JSON** to restore a backup from a file, or **JSON data** to edit the payload and **Apply JSON** to load it into the composer. Backups never include the webhook URL, and exporting or importing JSON does not send anything to Discord. Existing saved drafts and JSON backups remain compatible.
 
-### Load and edit a message from this bot
+A temporary webhook cannot be used after it is deleted, and a replacement webhook cannot edit its old messages. For long-term message editing, use a persistent webhook. Existing image URLs from Discord may expire. Newly added images use publicly accessible HTTP(S) URLs, not local image uploads. Existing message attachments and interactive buttons are preserved by updates, but are not editable in this tool. Updates replace message content and the full embed list. Components V2 messages cannot be loaded as regular embed messages through the webhook editor.
 
-1. Leave **Webhook URL** empty, select **Edit existing**, enter a message ID or Discord message link, and select **Load**. For an ID in another channel, also enter the channel ID. A message ID alone is looked up in the channel where the command is run.
-2. Run the generated `!edit_embed <message-id or link> [channel-id]` command in Discord. The bot returns a JSON file. Select **Import JSON** in the editor and open that file.
-3. Edit the message, then select **Export command**. Paste the generated `!edit_embed <message-id or link> {...}` command into Discord. For a large update, attach the downloaded JSON file to `!edit_embed <message-id or link>` instead.
-
-A standalone HTML page cannot directly read arbitrary private Discord messages. For this bot's messages, loading therefore goes through the bot's JSON export; never paste a bot token into the editor. Webhook-owned messages instead use the direct webhook workflow above. Existing image URLs from Discord may expire. Newly added images use publicly accessible HTTP(S) URLs, not local image uploads. Existing message attachments and interactive buttons are preserved by updates, but are not editable in this tool. Updates replace message content and the full embed list. Components V2 messages cannot be loaded as regular embed messages through the webhook editor.
-
-Both commands require Administrator or a configured `HEAD_ROLES_PLUSS_IDS` role, restrict targets to the current server and channels the sender can access, and only load/edit messages owned by this bot. User/role pings are opt-in; `@everyone` and `@here` are always suppressed. A bot export contains message text, so keep its JSON file private when appropriate.
-
-The editor supports up to 10 embeds, 25 fields per embed, author/footer icons, title links, thumbnails, images, timestamps, and JSON editing. Bot-side validation also enforces Discord's text limits, including the combined 6,000-character embed budget. These JSON-based commands replace the previous line-based send format and interactive `!edit_embed` session. Restart the bot after updating the feature file.
+The editor supports up to 10 embeds, 25 fields per embed, author/footer icons, title links, thumbnails, images, timestamps, and JSON editing. It validates Discord's text limits, including the combined 6,000-character embed budget. User/role pings are opt-in; `@everyone` and `@here` are always suppressed. Keep backups private when they contain private message content. Restart the bot after updating to stop registering the removed prefix commands.
 
 Run the isolated tests without logging the bot in:
 

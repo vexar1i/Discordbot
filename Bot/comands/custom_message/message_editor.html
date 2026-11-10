@@ -4,23 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Message Studio</title>
+  <title>Furry Services Message Studio</title>
+  <meta name="theme-color" content="#28262e">
+  <link rel="icon" type="image/png" href="furry-services-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    :root{color-scheme:light;--bg:#f4f5f6;--surface:#fff;--ink:#20282b;--muted:#697477;--line:#dce1e2;--accent:#136c56;--soft:#e7f2ed;--danger:#b43e3e;--mono:'IBM Plex Mono',monospace;--font:'Manrope',sans-serif}
+    :root{color-scheme:light;--bg:#f5f5f7;--surface:#fff;--ink:#28262e;--muted:#716d79;--line:#dfdde4;--accent:#28262e;--soft:#efedf3;--gold:#b6a170;--focus:#887641;--danger:#b43e3e;--mono:'IBM Plex Mono',monospace;--font:'Manrope',sans-serif}
     *{box-sizing:border-box;letter-spacing:0}body{margin:0;background:var(--bg);color:var(--ink);font:14px var(--font);line-height:1.55}button,input,textarea,select{font:inherit}button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border:1px solid var(--line);border-radius:6px;padding:8px 13px;background:var(--surface);color:var(--ink);font-weight:700}button:hover{background:#edf1f0}button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--accent);border-color:var(--accent);color:white}.primary:hover{background:#0d5543}.icon{width:32px;min-height:32px;padding:6px;flex-shrink:0}.icon svg{width:16px;height:16px}svg{width:17px;height:17px;flex-shrink:0}button:focus-visible,summary:focus-visible{outline:3px solid #5ba68e;outline-offset:3px}input,textarea{width:100%;border:1px solid var(--line);border-radius:5px;padding:10px 11px;background:white;color:var(--ink);min-width:0}textarea{resize:vertical;min-height:90px;line-height:1.6}input:focus,textarea:focus{outline:2px solid #71ab98;outline-offset:1px}input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}input[type=color]{width:42px;height:40px;padding:3px;flex-shrink:0}label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}label.check{display:flex;align-items:center;gap:8px;margin:0;font-weight:500}.header{background:white;border-bottom:1px solid var(--line);padding:19px 32px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:12px}.brandmark{background:var(--accent);color:white;width:38px;height:38px;border-radius:8px;display:grid;place-items:center}.brandmark svg{width:23px;height:23px}h1{font-size:20px;margin:0;font-weight:800}h2{font-size:15px;margin:0;font-weight:800}.brand small{font-size:11px;color:var(--muted)}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.save-status{font-size:11px;color:var(--muted);margin-right:12px}.workspace{max-width:1512px;margin:auto;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);min-height:calc(100vh - 83px)}.editor{padding:25px 32px 64px;border-right:1px solid var(--line);min-width:0}.section{border-bottom:1px solid var(--line);padding:0 0 23px;margin-bottom:23px}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}.eyebrow{font:11px var(--mono);text-transform:uppercase;color:var(--muted)}.mode{display:flex;gap:3px;padding:4px;background:#e6eaea;border-radius:6px;width:fit-content;margin-bottom:22px}.mode label{margin:0;cursor:pointer;position:relative}.mode input{position:absolute;opacity:0;width:1px}.mode span{display:block;padding:7px 17px;border-radius:4px;font-size:12px}.mode input:checked+span{background:white;box-shadow:0 1px 3px #0001}.mode input:focus-visible+span{outline:2px solid var(--accent)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.row{display:flex;align-items:center;gap:8px}.target-field{margin-top:14px}.target-field .row input{flex:1}.content-label{display:flex;justify-content:space-between}.count{font:11px var(--mono);font-weight:400;color:var(--muted)}.mentions{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px}.embed-editor{border:1px solid var(--line);border-radius:6px;background:var(--surface);margin-bottom:12px;overflow:hidden}.embed-editor>summary{list-style:none;padding:13px 15px;display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:800;min-height:58px}.embed-editor>summary::-webkit-details-marker{display:none}.embed-editor>summary::before{content:'+';font:18px var(--mono);color:var(--muted);width:12px;flex-shrink:0}.embed-editor[open]>summary::before{content:'-';}.swatch{width:10px;height:20px;border-radius:2px;background:var(--accent);flex-shrink:0}.embed-label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.embed-tools{display:flex;gap:2px}.embed-tools button{border:0}.embed-body{border-top:1px solid var(--line);padding:17px}.control{margin-bottom:14px}.subsection{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}.subsection>summary{cursor:pointer;font-size:12px;font-weight:800;padding:3px 0 10px}.field-editor{border-left:2px solid #c8d8d1;padding-left:12px;margin:10px 0 17px}.field-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.field-top label{margin:0}.wide{width:100%}.preview-pane{padding:25px 30px;background:radial-gradient(#bac3be55 .7px,transparent .7px) 0 0/9px 9px;min-width:0}.preview-sticky{position:sticky;top:24px}.live{font:10px var(--mono);color:var(--accent);display:flex;align-items:center;gap:6px}.live::before{content:'';width:6px;height:6px;background:#2c9c75;border-radius:50%}.discord{background:#313338;color:#dbdee1;border:1px solid #27292d;border-radius:6px;min-height:260px;overflow:hidden;box-shadow:0 10px 28px #182b2910}.channel-bar{border-bottom:1px solid #24262a;display:flex;align-items:center;gap:9px;padding:14px 18px;font-size:13px;color:#f2f3f5;font-weight:700}.channel-bar .hash{font-size:23px;color:#949ba4;line-height:1}.preview-message{padding:22px 18px 28px;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px}.avatar{width:36px;height:36px;border-radius:50%;background:#16745c;display:grid;place-items:center;color:white}.avatar svg{width:22px;height:22px}.message-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px}.bot-name{color:#f2f3f5;font-weight:800;font-size:14px}.bot-tag{font:9px var(--font);background:#5865f2;color:white;border-radius:3px;padding:1px 4px}.time{font-size:10px;color:#949ba4;margin-left:3px}.message-text{font-family:var(--font);font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap;margin-bottom:8px}.message-text:empty{display:none}.rendered-embed{background:#2b2d31;border-left:4px solid var(--accent);border-radius:4px;padding:14px;margin-top:8px;font-size:13px;overflow:hidden;overflow-wrap:anywhere;min-width:0}.embed-main{display:flow-root}.embed-thumb{float:right;width:70px;height:70px;object-fit:contain;border-radius:3px;margin:0 0 10px 12px}.embed-author{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#f2f3f5;margin-bottom:8px}.mini-image{width:20px;height:20px;object-fit:cover;border-radius:50%;flex-shrink:0}.embed-title{font-size:15px;font-weight:800;color:#f2f3f5;margin-bottom:7px}.discord a{color:#00a8fc;text-decoration:none}.discord a:hover{text-decoration:underline}.markdown{overflow-wrap:anywhere}.markdown p{margin:0 0 8px}.markdown p:last-child{margin-bottom:0}.markdown h1,.markdown h2,.markdown h3{font-size:15px;margin:8px 0 4px}.markdown pre{white-space:pre-wrap;background:#1e1f22;padding:8px;border-radius:4px}.markdown code{font-family:var(--mono);font-size:11px;background:#1e1f22}.markdown blockquote{margin:4px 0;padding-left:10px;border-left:3px solid #64676e}.markdown img{max-width:100%}.embed-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:12px;clear:both}.preview-field{grid-column:1/-1;min-width:0}.preview-field.inline{grid-column:auto}.preview-field strong{display:block;font-size:12px;color:#f2f3f5;margin-bottom:3px}.embed-image{max-width:100%;max-height:300px;display:block;object-fit:contain;border-radius:4px;margin-top:15px}.embed-footer{display:flex;align-items:center;gap:7px;font-size:10px;margin-top:14px;color:#c4c9ce}.preview-bottom{display:flex;justify-content:space-between;gap:10px;margin-top:15px;color:var(--muted);font:10px var(--mono)}.validation{margin-top:20px;font-size:12px;white-space:pre-line}.validation.error{color:var(--danger)}.empty-preview{color:#949ba4;font-size:12px;padding:15px 0}.notice{font-size:12px;color:var(--muted);margin:10px 0 0}.bottom-tools{display:flex;justify-content:space-between;gap:10px;margin-top:22px}dialog{border:1px solid var(--line);border-radius:8px;padding:24px;max-width:650px;width:calc(100% - 32px);max-height:90vh;color:var(--ink);box-shadow:0 24px 80px #0003}dialog::backdrop{background:#101b2280;backdrop-filter:blur(3px)}.dialog-heading{display:flex;justify-content:space-between;gap:15px;align-items:center;margin-bottom:18px}dialog textarea{font:12px/1.7 var(--mono);min-height:200px;background:#f6f8f7}dialog .actions{justify-content:flex-end;margin-top:18px}.dialog-status{font-size:12px;color:var(--muted);white-space:pre-line;margin-top:10px}.dialog-status.error{color:var(--danger)}#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;border-radius:6px;padding:10px 18px;max-width:calc(100% - 32px);font-size:12px;z-index:10}body:has(dialog[open]){overflow:hidden}[hidden]{display:none!important}.warning{color:var(--danger)}
-    .connection{padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--line)}.connection .grid{margin-top:14px}.request-status{font-size:12px;overflow-wrap:anywhere;margin-top:12px;min-height:19px}.request-status.error{color:var(--danger)}.request-status a{color:var(--accent)}.secret input{font-family:var(--mono);font-size:12px}.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+    .header{border-top:3px solid var(--gold);background:linear-gradient(110deg,#fff 70%,#f0eef4)}
+    .brand{min-width:0}.brand>div:last-child{min-width:0}.brand h1{line-height:1.35;overflow-wrap:anywhere}.brand h1 span{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-top:2px}.brand small{display:block;margin-top:4px;font:10px var(--mono)}
+    .brandmark{width:64px;height:64px;padding:3px;flex-shrink:0;background:#151419;border:1px solid #d5c69e}.brandmark img{display:block;width:100%;height:100%;object-fit:contain}
+    button:hover{background:var(--soft)}.primary:hover{background:#41404a}.primary{box-shadow:inset 0 -2px 0 #b6a17066}
+    button:focus-visible,summary:focus-visible{outline-color:var(--focus)}input:focus,textarea:focus{outline-color:var(--focus)}input[type=checkbox]{accent-color:var(--accent)}
+    .mode{background:#e8e6ed}.preview-pane{background:radial-gradient(#9991a333 .7px,transparent .7px) 0 0/9px 9px}.live{color:#73602f}.live::before{background:var(--gold)}
+    .swatch{background:var(--gold)}.field-editor{border-left-color:#d5c69e}.avatar{background:#151419}.avatar img{object-fit:contain}
+    .connection{padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--line)}.connection .grid{margin-top:14px}.request-status{font-size:12px;overflow-wrap:anywhere;margin-top:12px;min-height:19px}.request-status.error{color:var(--danger)}.request-status a{color:var(--accent)}.secret input{font-family:var(--mono);font-size:12px}.avatar img{width:100%;height:100%;object-fit:contain;border-radius:50%}
     @media(min-width:1500px){.header{padding-left:max(32px,calc((100vw - 1448px)/2));padding-right:max(32px,calc((100vw - 1448px)/2))}}
     @media(max-width:980px){.workspace{grid-template-columns:minmax(0,1fr) minmax(0,.9fr)}.editor,.preview-pane{padding-left:20px;padding-right:20px}.header{padding:16px 20px}.save-status{display:none}.embed-tools{gap:0}.embed-editor>summary{flex-wrap:wrap}.embed-tools{margin-left:auto}}
     @media(max-width:730px){.workspace{display:flex;flex-direction:column}.editor{border-right:0;padding:20px 16px 28px}.preview-pane{padding:24px 16px 40px;border-top:1px solid var(--line)}.preview-sticky{position:static}.header{padding:14px 16px;flex-wrap:wrap;gap:13px}.header>.actions{width:100%}.header>.actions button{flex:1}.brand small{display:none}.grid{grid-template-columns:1fr}.embed-editor>summary{padding:11px}.embed-tools .icon{width:28px}.preview-message{padding:18px 12px;grid-template-columns:30px minmax(0,1fr);gap:9px}.avatar{width:30px;height:30px}.embed-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.embed-thumb{width:55px;height:55px}.bottom-tools{flex-wrap:wrap}.mode{width:100%}.mode label{flex:1;text-align:center}dialog{padding:18px}.section-heading{gap:6px}.header h1{font-size:19px}}
+    .header{flex-wrap:wrap}.header>.actions{margin-left:auto}.appearance{display:flex;gap:6px;flex-shrink:0}.appearance button{width:38px;min-height:38px;flex:none!important}
+    .header{background:linear-gradient(110deg,var(--surface) 70%,var(--soft))}.mode{background:var(--soft)}.mode input:checked+span{background:var(--surface)}
+    input,textarea,select,dialog{background:var(--surface);color:var(--ink)}select{width:100%;padding:10px;border:1px solid var(--line);border-radius:5px;min-width:0}select:focus-visible{outline:2px solid var(--focus)}dialog textarea{background:var(--bg)}
+    .primary{color:var(--accent-ink,#ffffff)}.primary:hover{background:var(--accent);filter:brightness(1.12)}.primary:focus-visible{outline-color:var(--focus)}.live{color:var(--ink)}.field-editor{border-color:var(--gold)}
+    .preview-pane{background-color:var(--bg);background-image:radial-gradient(var(--line) .7px,transparent .7px)}.theme-colors{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}.theme-color label{margin-bottom:5px}.theme-color .row input[type=text]{font:12px var(--mono)}.theme-tabs{margin-top:18px}.theme-status{font-size:12px;min-height:20px;color:var(--muted);white-space:pre-line}.theme-status.error{color:var(--danger)}.theme-controls{display:flex;align-items:center;gap:8px}.theme-controls select{flex:1}#theme-dialog{max-width:680px}#theme-dialog .actions{justify-content:space-between}#theme-dialog .actions>div{display:flex;flex-wrap:wrap;gap:8px}
+    html[data-color-mode=light]{--discord-bg:#ffffff;--discord-panel:#f2f3f5;--discord-ink:#313338;--discord-heading:#060607;--discord-muted:#626873;--discord-line:#e3e5e8;--discord-code:#e3e5e8;--discord-link:#006ce7}
+    html[data-color-mode=dark]{--discord-bg:#313338;--discord-panel:#2b2d31;--discord-ink:#dbdee1;--discord-heading:#f2f3f5;--discord-muted:#949ba4;--discord-line:#24262a;--discord-code:#1e1f22;--discord-link:#00a8fc}
+    .discord{background:var(--discord-bg);color:var(--discord-ink);border-color:var(--discord-line)}.channel-bar{border-color:var(--discord-line);color:var(--discord-heading)}.channel-bar .hash,.time{color:var(--discord-muted)}.bot-name,.embed-title,.embed-author,.preview-field strong{color:var(--discord-heading)}.rendered-embed{background:var(--discord-panel)}.embed-footer{color:var(--discord-muted)}.discord a{color:var(--discord-link)}.markdown pre,.markdown code{background:var(--discord-code)}
+    @media(max-width:460px){.theme-colors{grid-template-columns:1fr}#theme-dialog .actions{gap:10px}.header>.actions{gap:6px}.appearance{margin-left:auto}.header>.actions>button{padding-left:9px;padding-right:9px;font-size:12px}}
     @media(prefers-reduced-motion:no-preference){.workspace{animation:appear .35s ease-out}@keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
   </style>
 </head>
 <body>
   <header class="header">
-    <div class="brand"><div class="brandmark"><i data-lucide="messages-square"></i></div><div><h1>Message Studio</h1><small>DISCORD / WEBHOOK &amp; BOT EDITOR</small></div></div>
-    <div class="actions"><span class="save-status" id="save-status" role="status">Local draft</span><button id="import"><i data-lucide="upload"></i>Import JSON</button><button id="export"><i data-lucide="terminal"></i>Export command</button><button class="primary" id="submit"><i data-lucide="send"></i><span id="submit-label">Send message</span></button></div>
+    <div class="brand"><div class="brandmark"><img src="furry-services-logo.png" alt="Furry Services logo" width="58" height="58"></div><div><h1>Furry Services <span>Message Studio</span></h1><small>DISCORD / WEBHOOK EDITOR</small></div></div>
+    <div class="actions"><span class="save-status" id="save-status" role="status">Local draft</span><div class="appearance"><button class="icon" id="theme-toggle" title="Switch to dark mode" aria-label="Switch to dark mode" aria-pressed="false"><i data-lucide="moon"></i></button><button class="icon" id="themes" title="Customize themes" aria-label="Customize themes"><i data-lucide="palette"></i></button></div><button id="import"><i data-lucide="upload"></i>Import JSON</button><button id="export"><i data-lucide="download"></i>Export JSON</button><button class="primary" id="submit"><i data-lucide="send"></i><span id="submit-label">Send message</span></button></div>
   </header>
   <main class="workspace">
     <section class="editor" aria-label="Message editor">
@@ -37,9 +55,7 @@
           <label><input type="radio" name="mode" value="send" checked><span>New message</span></label>
           <label><input type="radio" name="mode" value="edit"><span>Edit existing</span></label>
         </div>
-        <label for="channel">Channel ID <span class="count">/ bot commands only, optional</span></label>
-        <input id="channel" autocomplete="off" placeholder="123456789012345678" inputmode="numeric">
-        <div class="target-field" id="target-field"><label for="message-ref">Message ID or message link <span class="count">/ set to edit, leave empty to send</span></label><div class="row"><input id="message-ref" autocomplete="off" placeholder="Message ID or https://discord.com/channels/..."><button id="load" title="Load a webhook message, or export a bot load command"><i data-lucide="download"></i>Load</button></div></div>
+        <div class="target-field" id="target-field"><label for="message-ref">Message ID or message link <span class="count">/ set to edit, leave empty to send</span></label><div class="row"><input id="message-ref" autocomplete="off" placeholder="Message ID or https://discord.com/channels/..."><button id="load" title="Load a message sent by this webhook"><i data-lucide="download"></i>Load</button></div></div>
       </div>
       <div class="section">
         <div class="content-label"><label for="content">Message content</label><span class="count" id="content-count">0 / 2000</span></div>
@@ -55,7 +71,7 @@
         <div class="section-heading"><h2>Preview</h2><span class="live">LIVE</span></div>
         <div class="discord">
           <div class="channel-bar"><span class="hash">#</span><span id="preview-channel">announcements</span></div>
-          <div class="preview-message"><div class="avatar"><i data-lucide="bot"></i></div><div><div class="message-meta"><span class="bot-name">Your Bot</span><span class="bot-tag">APP</span><span class="time">Today at 12:00</span></div><div class="message-text markdown" id="preview-content"></div><div id="preview-embeds"></div></div></div>
+          <div class="preview-message"><div class="avatar"><img src="furry-services-logo.png" alt="Furry Services" width="36" height="36"></div><div><div class="message-meta"><span class="bot-name">Furry Services</span><span class="bot-tag">APP</span><span class="time">Today at 12:00</span></div><div class="message-text markdown" id="preview-content"></div><div id="preview-embeds"></div></div></div>
         </div>
         <div class="preview-bottom"><span id="preview-total">0 / 6000 embed characters</span><span id="preview-mode">NEW MESSAGE</span></div>
         <div id="validation" class="validation" role="status"></div>
@@ -63,11 +79,21 @@
     </aside>
   </main>
   <input type="file" id="file" accept=".json,application/json" hidden>
+  <input type="file" id="theme-file" accept=".json,application/json" hidden>
+  <dialog id="theme-dialog" aria-labelledby="theme-title">
+    <div class="dialog-heading"><h2 id="theme-title">Appearance</h2><button class="icon" id="close-themes" title="Cancel theme changes" aria-label="Cancel theme changes"><i data-lucide="x"></i></button></div>
+    <label for="saved-theme">Theme</label><div class="theme-controls"><select id="saved-theme"></select><button class="icon" id="new-theme" title="Create theme" aria-label="Create theme"><i data-lucide="plus"></i></button><button class="icon" id="delete-theme" title="Delete saved theme" aria-label="Delete saved theme"><i data-lucide="trash-2"></i></button></div>
+    <div class="control" style="margin-top:16px"><label for="theme-name">Theme name</label><input id="theme-name" maxlength="60" autocomplete="off"></div>
+    <div class="mode theme-tabs" role="group" aria-label="Theme palette"><label><input type="radio" name="theme-palette" value="light" checked><span>Light palette</span></label><label><input type="radio" name="theme-palette" value="dark"><span>Dark palette</span></label></div>
+    <div id="theme-colors" class="theme-colors"></div>
+    <div id="theme-status" class="theme-status" role="status"></div>
+    <div class="actions"><div><button id="import-theme"><i data-lucide="upload"></i>Import theme</button><button id="export-theme"><i data-lucide="download"></i>Export theme</button></div><div><button id="reset-palette" title="Reset current palette"><i data-lucide="rotate-ccw"></i>Reset palette</button><button class="primary" id="save-theme">Save theme</button></div></div>
+  </dialog>
   <dialog id="dialog" aria-labelledby="dialog-title">
-    <div class="dialog-heading"><h2 id="dialog-title">Export command</h2><button class="icon" id="close-dialog" title="Close" aria-label="Close"><i data-lucide="x"></i></button></div>
-    <label for="output" id="output-label">Discord command</label><textarea id="output" spellcheck="false" readonly></textarea>
+    <div class="dialog-heading"><h2 id="dialog-title">Export JSON</h2><button class="icon" id="close-dialog" title="Close" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <label for="output" id="output-label">Message JSON</label><textarea id="output" spellcheck="false" readonly></textarea>
     <div id="dialog-status" class="dialog-status" role="status"></div>
-    <div class="actions"><button id="download"><i data-lucide="download"></i>Download JSON</button><button id="apply" hidden>Apply JSON</button><button class="primary" id="copy"><i data-lucide="copy"></i>Copy command</button></div>
+    <div class="actions"><button id="download"><i data-lucide="download"></i>Download JSON</button><button id="apply" hidden>Apply JSON</button><button class="primary" id="copy"><i data-lucide="copy"></i>Copy JSON</button></div>
   </dialog>
   <dialog id="reset-dialog" aria-labelledby="reset-title"><div class="dialog-heading"><h2 id="reset-title">Reset this draft?</h2></div><p>The current message and its saved local draft will be cleared.</p><div class="actions"><button id="cancel-reset">Cancel</button><button class="primary" id="confirm-reset">Reset draft</button></div></dialog>
   <div id="toast" role="status" hidden></div>
@@ -78,14 +104,85 @@
     'use strict';
     const $ = id => document.getElementById(id);
     const draftKey = 'discord-message-studio-v1';
-    const fresh = () => ({content:'',embeds:[{title:'Your next announcement',description:'Something worth sharing starts here.',color:1272918}],channel_id:'',message_id:'',thread_id:'',thread_name:'',mention_users:false,mention_roles:false,mode:'send'});
+    const fresh = () => ({content:'',embeds:[{title:'Furry Services announcement',description:'The latest news and updates from Furry Services.',color:0xb6a170,footer:{text:'Furry Services'}}],channel_id:'',message_id:'',thread_id:'',thread_name:'',mention_users:false,mention_roles:false,mode:'send'});
     let state = fresh();
-    let dialogMode = 'export';
     let toastTimer;
     let requestBusy = false;
     const icons = () => globalThis.lucide?.createIcons();
     const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const safeURL = value => {try {const url = new URL(value);return ['http:','https:'].includes(url.protocol) ? url.href : '';} catch {return '';}};
+    const themeKey='furry-services-appearance-v1';
+    const themeTokens={bg:'Page background',surface:'Panels & inputs',ink:'Text',muted:'Secondary text',line:'Borders',accent:'Buttons',soft:'Hover & selected',gold:'Brand accent',focus:'Focus outline',danger:'Errors'};
+    const defaultTheme={format:'furry-services-theme',version:1,name:'Furry Services',palettes:{light:{bg:'#f5f5f7',surface:'#ffffff',ink:'#28262e',muted:'#716d79',line:'#dfdde4',accent:'#28262e',soft:'#efedf3',gold:'#b6a170',focus:'#887641',danger:'#b43e3e'},dark:{bg:'#17171c',surface:'#222228',ink:'#f0eff4',muted:'#b0adb9',line:'#3c3a45',accent:'#c9b57d',soft:'#303039',gold:'#c9b57d',focus:'#ddc98e',danger:'#ff9999'}}};
+    let appearance={mode:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',active:'default',custom:[]};
+    let themeDraft=structuredClone(defaultTheme),themeDraftId='default',paletteMode=appearance.mode,themeOriginalMode=appearance.mode;
+    function validateTheme(value) {
+      if(!value||value.format!=='furry-services-theme'||value.version!==1||typeof value.name!=='string'||!value.name.trim()||value.name.length>60)throw Error('Choose a valid Furry Services theme JSON file with a name of 1-60 characters.');
+      const clean={format:'furry-services-theme',version:1,name:value.name.trim(),palettes:{}};
+      for(const mode of ['light','dark']){
+        const colors=value.palettes?.[mode];if(!colors||typeof colors!=='object'||Array.isArray(colors))throw Error('Theme must contain both light and dark palettes.');
+        clean.palettes[mode]={};
+        for(const key of Object.keys(themeTokens)){if(typeof colors[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(colors[key]))throw Error(`${mode}: ${themeTokens[key]} must be a #RRGGBB color.`);clean.palettes[mode][key]=colors[key].toLowerCase();}
+      }
+      return clean;
+    }
+    function activeTheme(){return appearance.custom.find(entry=>entry.id===appearance.active)?.theme||defaultTheme;}
+    function applyTheme(theme=activeTheme(),mode=appearance.mode) {
+      const root=document.documentElement;root.dataset.colorMode=mode;root.style.colorScheme=mode;
+      for(const [key,value] of Object.entries(theme.palettes[mode]))root.style.setProperty('--'+key,value);
+      const hex=theme.palettes[mode].accent.slice(1);
+      const rgb=[0,2,4].map(position=>{const value=parseInt(hex.slice(position,position+2),16)/255;return value<=0.04045?value/12.92:((value+0.055)/1.055)**2.4;});
+      const luminance=rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
+      root.style.setProperty('--accent-ink',luminance>0.179?'#000000':'#ffffff');
+      document.querySelector('meta[name="theme-color"]').content=theme.palettes[mode].surface;
+      const toggle=$('theme-toggle');toggle.title=mode==='dark'?'Switch to light mode':'Switch to dark mode';toggle.setAttribute('aria-label',toggle.title);toggle.setAttribute('aria-pressed',String(mode==='dark'));toggle.innerHTML=`<i data-lucide="${mode==='dark'?'sun':'moon'}"></i>`;icons();
+    }
+    function saveAppearance(){try{localStorage.setItem(themeKey,JSON.stringify(appearance));return true;}catch{$('theme-status').textContent='Browser storage is unavailable. Export the theme to keep a copy.';return false;}}
+    function themeStatus(message,error=false){$('theme-status').textContent=message;$('theme-status').classList.toggle('error',error);}
+    function renderThemeEditor() {
+      $('saved-theme').innerHTML=`<option value="default">Furry Services</option>${appearance.custom.map(entry=>`<option value="${esc(entry.id)}">${esc(entry.theme.name)}</option>`).join('')}<option value="new">New theme</option>`;
+      $('saved-theme').value=themeDraftId;$('theme-name').value=themeDraft.name;$('delete-theme').disabled=!appearance.custom.some(entry=>entry.id===themeDraftId);
+      document.querySelectorAll('[name="theme-palette"]').forEach(node=>node.checked=node.value===paletteMode);
+      $('theme-colors').innerHTML=Object.entries(themeTokens).map(([key,label])=>`<div class="theme-color"><label for="theme-${key}">${label}</label><div class="row"><input id="theme-${key}" type="color" data-theme-token="${key}" value="${themeDraft.palettes[paletteMode][key]}"><input type="text" data-theme-hex="${key}" aria-label="${label} hex color" value="${themeDraft.palettes[paletteMode][key]}" maxlength="7" spellcheck="false" pattern="#[0-9A-Fa-f]{6}"></div></div>`).join('');
+      applyTheme(themeDraft,paletteMode);
+    }
+    function markCustomTheme(){if(themeDraftId==='default'){themeDraftId='new';themeDraft.name='My theme';$('theme-name').value=themeDraft.name;$('saved-theme').value='new';}}
+    function readThemeFile(raw){if(new TextEncoder().encode(raw).length>16384)throw Error('Theme files must be smaller than 16 KB.');return validateTheme(JSON.parse(raw));}
+    function exportThemeData(){const value={...themeDraft,name:$('theme-name').value};return validateTheme(value);}
+    $('theme-toggle').onclick=()=>{appearance.mode=appearance.mode==='dark'?'light':'dark';applyTheme();saveAppearance();};
+    $('themes').onclick=()=>{themeOriginalMode=appearance.mode;paletteMode=appearance.mode;themeDraftId=appearance.active;themeDraft=structuredClone(activeTheme());themeStatus('');renderThemeEditor();$('theme-dialog').showModal();};
+    $('close-themes').onclick=()=>$('theme-dialog').close();
+    $('theme-dialog').addEventListener('close',()=>{appearance.mode=themeOriginalMode;applyTheme();});
+    $('saved-theme').onchange=event=>{themeDraftId=event.target.value;themeDraft=structuredClone(themeDraftId==='new'?activeTheme():themeDraftId==='default'?defaultTheme:appearance.custom.find(entry=>entry.id===themeDraftId).theme);if(themeDraftId==='new')themeDraft.name='My theme';themeStatus('');renderThemeEditor();};
+    $('new-theme').onclick=()=>{themeDraftId='new';themeDraft=structuredClone(themeDraft);themeDraft.name='My theme';themeStatus('');renderThemeEditor();};
+    $('theme-name').oninput=event=>{const name=event.target.value;markCustomTheme();themeDraft.name=name;event.target.value=name;};
+    document.querySelectorAll('[name="theme-palette"]').forEach(node=>node.onchange=()=>{paletteMode=node.value;renderThemeEditor();});
+    $('theme-colors').oninput=event=>{
+      const node=event.target,key=node.dataset.themeToken||node.dataset.themeHex;if(!key)return;
+      if(!/^#[0-9a-f]{6}$/i.test(node.value)){node.setCustomValidity('Use #RRGGBB.');themeStatus('Use a six-digit hex color, such as #B6A170.',true);return;}
+      node.setCustomValidity('');markCustomTheme();themeDraft.palettes[paletteMode][key]=node.value.toLowerCase();
+      $('theme-colors').querySelectorAll(`[data-theme-token="${key}"],[data-theme-hex="${key}"]`).forEach(control=>{control.value=node.value;control.setCustomValidity('');});themeStatus('');applyTheme(themeDraft,paletteMode);
+    };
+    $('reset-palette').onclick=()=>{markCustomTheme();themeDraft.palettes[paletteMode]=structuredClone(defaultTheme.palettes[paletteMode]);themeStatus('');renderThemeEditor();};
+    $('save-theme').onclick=()=>{
+      try{
+        if(!$('theme-dialog').reportValidity())return;
+        const theme=exportThemeData();
+        if(appearance.custom.some(entry=>entry.id!==themeDraftId&&entry.theme.name.toLowerCase()===theme.name.toLowerCase())||(themeDraftId!=='default'&&theme.name.toLowerCase()===defaultTheme.name.toLowerCase()))throw Error('Choose a different theme name.');
+        if(themeDraftId==='new'){themeDraftId=crypto.randomUUID();appearance.custom.push({id:themeDraftId,theme});}
+        else if(themeDraftId!=='default')appearance.custom.find(entry=>entry.id===themeDraftId).theme=theme;
+        appearance.active=themeDraftId;appearance.mode=paletteMode;themeOriginalMode=paletteMode;const saved=saveAppearance();applyTheme();$('theme-dialog').close();toast(saved?'Theme saved':'Theme applied for this session; browser storage unavailable');
+      }catch(error){themeStatus(error.message,true);}
+    };
+    $('delete-theme').onclick=()=>{appearance.custom=appearance.custom.filter(entry=>entry.id!==themeDraftId);appearance.active='default';themeDraftId='default';themeDraft=structuredClone(defaultTheme);saveAppearance();renderThemeEditor();themeStatus('Theme deleted.');};
+    $('import-theme').onclick=()=>$('theme-file').click();
+    $('theme-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>16384)throw Error('Theme files must be smaller than 16 KB.');const imported=readThemeFile(await file.text());themeDraftId=appearance.custom.find(entry=>entry.theme.name.toLowerCase()===imported.name.toLowerCase())?.id||'new';if(imported.name.toLowerCase()===defaultTheme.name.toLowerCase())imported.name+=' (imported)';themeDraft=imported;renderThemeEditor();themeStatus('Theme imported. Save theme to keep it.');}catch(error){themeStatus(error.message,true);}event.target.value='';};
+    $('export-theme').onclick=()=>{try{if(!$('theme-dialog').reportValidity())return;const theme=exportThemeData();const url=URL.createObjectURL(new Blob([JSON.stringify(theme,null,2)],{type:'application/json'}));const anchor=document.createElement('a');anchor.href=url;anchor.download=theme.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-theme.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);themeStatus('Theme exported.');}catch(error){themeStatus(error.message,true);}};
+    try{
+      const saved=JSON.parse(localStorage.getItem(themeKey)||'null');
+      if(saved){if(!['light','dark'].includes(saved.mode)||!Array.isArray(saved.custom)||saved.custom.length>100)throw Error('Invalid appearance settings');const used=new Set();appearance={mode:saved.mode,active:typeof saved.active==='string'?saved.active:'default',custom:saved.custom.map(entry=>{if(typeof entry.id!=='string'||!entry.id||entry.id==='default'||entry.id==='new'||used.has(entry.id))throw Error('Invalid saved theme');used.add(entry.id);return {id:entry.id,theme:validateTheme(entry.theme)};})};if(!appearance.custom.some(entry=>entry.id===appearance.active))appearance.active='default';}
+    }catch{appearance={mode:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',active:'default',custom:[]};}
+    applyTheme();
     function markdown(node, value) {
       if (globalThis.marked && globalThis.DOMPurify) {
         node.innerHTML = DOMPurify.sanitize(marked.parse(value || '',{breaks:true,gfm:true}),{FORBID_TAGS:['img','style','input','video','audio','iframe','svg'],FORBID_ATTR:['style']});
@@ -111,12 +208,12 @@
       const opened = new Set([...$('embed-editors').children].map((node,index)=>node.open?index:-1));
       input.serial=0;
       $('embed-editors').innerHTML=state.embeds.map((embed,index)=>{
-        const color='#'+(embed.color ?? 1272918).toString(16).padStart(6,'0');
+        const color='#'+(embed.color ?? 0xb6a170).toString(16).padStart(6,'0');
         return `<details class="embed-editor" data-index="${index}" ${opened.has(index)||opened.size===0||index===state.embeds.length-1?'open':''}>
           <summary><span class="swatch" style="background:${color}"></span><span class="embed-label">${index+1}. ${esc(embed.title||'Untitled embed')}</span><span class="embed-tools">${tool('up','arrow-up','Move embed up',index===0)}${tool('down','arrow-down','Move embed down',index===state.embeds.length-1)}${tool('duplicate','copy','Duplicate embed',state.embeds.length>=10)}${tool('remove','trash-2','Remove embed')}</span></summary>
           <div class="embed-body">
             ${input('Title','title',embed.title,'text',256)}
-            <div class="grid">${input('Title URL','url',embed.url,'url')}<div class="control"><label for="color-${index}">Accent color</label><div class="row"><input id="color-${index}" aria-label="Embed ${index+1} color" type="color" data-path="color" value="${color}"><input aria-label="Embed ${index+1} hex color" data-path="colorHex" value="${embed.color===undefined?'':color}" placeholder="#136c56" pattern="#[0-9A-Fa-f]{6}">${tool('clear-color','eraser','Remove accent color')}</div></div></div>
+            <div class="grid">${input('Title URL','url',embed.url,'url')}<div class="control"><label for="color-${index}">Accent color</label><div class="row"><input id="color-${index}" aria-label="Embed ${index+1} color" type="color" data-path="color" value="${color}"><input aria-label="Embed ${index+1} hex color" data-path="colorHex" value="${embed.color===undefined?'':color}" placeholder="#B6A170" pattern="#[0-9A-Fa-f]{6}">${tool('clear-color','eraser','Remove accent color')}</div></div></div>
             ${area('Description','description',embed.description)}
             <details class="subsection" ${embed.author?.name?'open':''}><summary>Author</summary>${input('Author name','author.name',embed.author?.name,'text',256)}<div class="grid">${input('Author URL','author.url',embed.author?.url,'url')}${input('Author icon URL','author.icon_url',embed.author?.icon_url,'url')}</div></details>
             <details class="subsection" ${embed.image?.url||embed.thumbnail?.url?'open':''}><summary>Images</summary>${input('Thumbnail URL','thumbnail.url',embed.thumbnail?.url,'url')}${input('Image URL','image.url',embed.image?.url,'url')}</details>
@@ -152,12 +249,10 @@
       return data;
     }
     const validID = value => /^\d{17,20}$/.test(value);
-    const validChannel = value => /^(?:\d{17,20}|<#\d{17,20}>)$/.test(value);
     const validMessage = value => validID(value)||/^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/channels\/\d{17,20}\/\d{17,20}\/\d{17,20}\/?$/.test(value);
-    function errors(data=payload(),target=true) {
+    function errors(data=payload()) {
       const issues=[];
-      if (target&&state.mode==='edit'&&!validMessage(state.message_id.trim())) issues.push('Enter a valid message ID or Discord message link.');
-      if (data.channel_id&&!validChannel(data.channel_id)) issues.push('Enter a valid channel ID or channel mention.');
+      if (state.mode==='edit'&&!validMessage(state.message_id.trim())) issues.push('Enter a valid message ID or Discord message link.');
       if (data.content.length>2000) issues.push('Message content exceeds 2,000 characters.');
       if (!data.content.trim()&&!data.embeds.length) issues.push('Add message content or an embed.');
       if (data.embeds.length>10) issues.push('A message can have at most 10 embeds.');
@@ -198,7 +293,7 @@
       $('content-count').classList.toggle('warning',state.content.length>2000);
     }
     function sync() {
-      $('content').value=state.content;$('channel').value=state.channel_id;$('message-ref').value=state.message_id;
+      $('content').value=state.content;$('message-ref').value=state.message_id;
       $('mention-users').checked=state.mention_users;$('mention-roles').checked=state.mention_roles;
       document.querySelectorAll('[name="mode"]').forEach(node=>node.checked=node.value===state.mode);
       $('thread-id').value=state.thread_id;$('thread-name').value=state.thread_name;
@@ -232,13 +327,13 @@
       if(action.startsWith('field-')&&action!=='field-add') {const position=Number(button.closest('[data-field]').dataset.field);if(action==='field-remove')embed.fields.splice(position,1);if(action==='field-up'&&position>0)[embed.fields[position-1],embed.fields[position]]=[embed.fields[position],embed.fields[position-1]];if(action==='field-down'&&position<embed.fields.length-1)[embed.fields[position+1],embed.fields[position]]=[embed.fields[position],embed.fields[position+1]];}
       renderEditors();changed();
     });
-    for (const [id,key] of [['content','content'],['channel','channel_id'],['message-ref','message_id'],['thread-id','thread_id'],['thread-name','thread_name'],['mention-users','mention_users'],['mention-roles','mention_roles']])$(id).addEventListener('input',event=>{
+    for (const [id,key] of [['content','content'],['message-ref','message_id'],['thread-id','thread_id'],['thread-name','thread_name'],['mention-users','mention_users'],['mention-roles','mention_roles']])$(id).addEventListener('input',event=>{
       state[key]=event.target.type==='checkbox'?event.target.checked:event.target.value;
       if(key==='message_id'){state.mode=state.message_id.trim()?'edit':'send';document.querySelectorAll('[name="mode"]').forEach(node=>node.checked=node.value===state.mode);$('submit-label').textContent=state.mode==='edit'?'Edit message':'Send message';}
       changed();
     });
     document.querySelectorAll('[name="mode"]').forEach(node=>node.addEventListener('change',()=>{state.mode=node.value;if(state.mode==='send'){state.message_id='';$('message-ref').value='';}$('submit-label').textContent=state.mode==='edit'?'Edit message':'Send message';changed();}));
-    $('add-embed').onclick=()=>{if(state.embeds.length<10){state.embeds.push({title:'',description:'',color:1272918});renderEditors();changed();}};
+    $('add-embed').onclick=()=>{if(state.embeds.length<10){state.embeds.push({title:'',description:'',color:0xb6a170});renderEditors();changed();}};
     function normalize(data) {
       if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Message JSON must be an object.');
       if(typeof(data.content??'')!=='string'||!Array.isArray(data.embeds??[])||(data.embeds||[]).length>10)throw Error('Expected text content and an embeds array with at most 10 embeds.');
@@ -258,26 +353,11 @@
     function importData(raw) {if(new TextEncoder().encode(raw).length>128*1024)throw Error('JSON must be smaller than 128 KB.');const next=normalize(JSON.parse(raw));state=next;sync();save();toast('Message imported');}
     $('import').onclick=()=>$('file').click();
     $('file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>128*1024)throw Error('JSON must be smaller than 128 KB.');importData(await file.text());}catch(error){toast(error.message);}event.target.value='';};
-    function showDialog(mode) {
-      dialogMode=mode;
-      const status=$('dialog-status');status.classList.remove('error');
-      $('output').readOnly=mode!=='json';$('apply').hidden=mode!=='json';$('copy').hidden=mode==='json';$('download').hidden=mode==='load';
-      if(mode==='json'){$('dialog-title').textContent='JSON data';$('output-label').textContent='Message payload';$('output').value=JSON.stringify(payload(),null,2);status.textContent='';}
-      else if(mode==='load'){
-        const ref=state.message_id.trim(),channel=state.channel_id.trim();
-        if(!validMessage(ref)||(channel&&!validChannel(channel))){toast('Enter a valid message ID/link and optional channel ID.');return;}
-        $('dialog-title').textContent='Load bot message';$('output-label').textContent='Bot export command';
-        $('output').value=`!edit_embed ${ref}${channel&&!ref.startsWith('https:')?' '+channel:''}`;
-        status.textContent='Run this command in Discord, then import the JSON file returned by the bot. A message ID alone uses the command channel.';
-      }else{
-        const {issues}=errors();if(issues.length){toast(issues[0]);return;}
-        const base=state.mode==='edit'?`!edit_embed ${state.message_id.trim()}`:'!send_message';
-        const command=base+' '+JSON.stringify(payload());
-        const large=command.length>2000;
-        $('dialog-title').textContent=state.mode==='edit'?'Export message update':'Export new message';$('output-label').textContent='Discord command';
-        $('output').value=large?base:command;
-        status.textContent=large?'This payload exceeds Discord\'s 2,000-character command limit. Download JSON and attach message.json to this command.':`${command.length} / 2000 command characters. Ready to paste into Discord.`;
-      }
+    function showJSON(editable=false) {
+      $('dialog-title').textContent=editable?'JSON data':'Export JSON';
+      $('output').readOnly=!editable;$('apply').hidden=!editable;
+      $('output').value=JSON.stringify(payload(),null,2);
+      $('dialog-status').textContent='';$('dialog-status').classList.remove('error');
       if(!$('dialog').open)$('dialog').showModal();
     }
     function connection() {
@@ -378,12 +458,12 @@
     $('disconnect').onclick=()=>{$('webhook-url').value='';$('webhook-url').type='password';requestStatus('Webhook cleared.');};
     $('webhook-url').addEventListener('input',()=>requestStatus(''));
     $('submit').onclick=submitWebhook;
-    $('export').onclick=()=>showDialog('export');$('json').onclick=()=>showDialog('json');$('load').onclick=()=>$('webhook-url').value.trim()?loadWebhook():showDialog('load');
+    $('export').onclick=()=>showJSON();$('json').onclick=()=>showJSON(true);$('load').onclick=loadWebhook;
     $('close-dialog').onclick=()=>$('dialog').close();
     $('apply').onclick=()=>{try{importData($('output').value);$('dialog').close();}catch(error){$('dialog-status').textContent=error.message;$('dialog-status').classList.add('error');}};
-    $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('output').value);toast('Command copied');}catch{$('output').focus();$('output').select();toast('Clipboard unavailable. The command is selected for copying.');}};
+    $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('output').value);toast('JSON copied');}catch{$('output').focus();$('output').select();toast('Clipboard unavailable. The JSON is selected for copying.');}};
     $('download').onclick=()=>{
-      try {const data=dialogMode==='json'?normalize(JSON.parse($('output').value)):payload();delete data.mode;const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='message.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){$('dialog-status').textContent=error.message;}
+      try {const data=normalize(JSON.parse($('output').value));delete data.mode;const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='furry-services-message.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){$('dialog-status').textContent=error.message;}
     };
     $('clear').onclick=()=>$('reset-dialog').showModal();$('cancel-reset').onclick=()=>$('reset-dialog').close();
     $('confirm-reset').onclick=()=>{state={...fresh(),content:'',embeds:[]};sync();save();$('reset-dialog').close();toast('Draft reset');};
