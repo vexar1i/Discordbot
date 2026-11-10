@@ -7,6 +7,7 @@ import discord
 
 DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
 DRIVE_DATE_LOCKS = {}
+EVENT_INDEX_POST_NAME = "Upcoming Events"
 EVENT_DATE_PATTERNS = (
     re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
     re.compile(r"\b\d{1,2}\.\d{1,2}\.\d{4}\b"),
@@ -134,6 +135,8 @@ async def _date_is_booked(guild, event_date, exclude_channel_id=None):
 
     forum = await _events_forum(guild)
     async for thread in _forum_threads(forum):
+        if thread.name == EVENT_INDEX_POST_NAME:
+            continue
         if await _event_date_for_thread(thread) == event_date:
             return True
     return False
@@ -148,7 +151,7 @@ async def archive_past_events():
         forum = await _events_forum(guild)
         today = date.today()
         async for thread in _forum_threads(forum):
-            if thread.archived:
+            if thread.archived or thread.name == EVENT_INDEX_POST_NAME:
                 continue
             try:
                 event_date = await _event_date_for_thread(thread)
@@ -157,6 +160,7 @@ async def archive_past_events():
                     print(f"Archived past event: {thread.name}")
             except Exception as error:
                 print(f"Could not archive event {thread.id}: {type(error).__name__}: {error}")
+        await _update_event_index(forum)
     except Exception as error:
         print(f"Daily event archive failed: {type(error).__name__}: {error}")
 
@@ -196,9 +200,116 @@ async def _create_event_post(guild, host_name, event_date, invite_message, ours=
         applied_tags=tags,
         reason="Add VTC drive event to the events calendar",
     )
-    if ours:
-        await post.message.pin(reason="Pin VTC-hosted event in the events calendar")
-    return post.thread
+    thread = post.thread
+    await _update_event_index(forum)
+    return thread
+
+
+def _event_index_descriptions(entries, max_length=3900):
+    lines = [
+        f"- {event_date.isoformat()} | {'**Our event** | ' if not is_other else ''}[{host_name}]({jump_url})"
+        for is_other, event_date, host_name, jump_url in entries
+    ]
+    if not lines:
+        return ["No upcoming events."]
+
+    pages = []
+    page_lines = []
+    page_length = 0
+    for line in lines:
+        if page_lines and page_length + len(line) + 1 > max_length:
+            pages.append("\n".join(page_lines))
+            page_lines = []
+            page_length = 0
+        page_lines.append(line)
+        page_length += len(line) + (1 if len(page_lines) > 1 else 0)
+    if page_lines:
+        pages.append("\n".join(page_lines))
+    return pages
+
+
+async def _update_event_index(forum):
+    today = date.today()
+    entries = []
+    pinned_threads = []
+    async for thread in _forum_threads(forum):
+        if thread.name == EVENT_INDEX_POST_NAME:
+            continue
+        try:
+            if getattr(getattr(thread, "flags", None), "pinned", False):
+                pinned_threads.append(thread)
+            if thread.archived:
+                continue
+            event_date = await _event_date_for_thread(thread)
+            if event_date is None or event_date < today:
+                continue
+            ours = any(tag.id == ours_tag_id for tag in thread.applied_tags)
+            host_name = thread.name.split(" - ", 1)[-1]
+            entries.append((not ours, event_date, host_name, thread.jump_url))
+        except Exception as error:
+            print(f"Could not add event {thread.id} to index: {type(error).__name__}: {error}")
+
+    entries.sort(key=lambda entry: (entry[0], entry[1]))
+    descriptions = _event_index_descriptions(entries)
+    embeds = []
+    for page_number, description in enumerate(descriptions, start=1):
+        embed = discord.Embed(
+            title="Upcoming Events" if page_number == 1 else f"Upcoming Events ({page_number})",
+            description=description,
+            color=discord.Color.green(),
+        )
+        embed.set_footer(text=f"Event index page {page_number}")
+        embeds.append(embed)
+
+    index_thread = next((thread for thread in forum.threads if thread.name == EVENT_INDEX_POST_NAME), None)
+    if index_thread is None:
+        async for thread in forum.archived_threads(limit=None):
+            if thread.name == EVENT_INDEX_POST_NAME:
+                index_thread = thread
+                break
+    if index_thread is None:
+        created = await forum.create_thread(
+            name=EVENT_INDEX_POST_NAME,
+            embed=embeds[0],
+            reason="Create pinned upcoming events index",
+        )
+        index_thread = created.thread
+        starter = created.message
+    else:
+        if index_thread.archived:
+            index_thread = await index_thread.edit(archived=False)
+        starter = await index_thread.fetch_message(index_thread.id)
+        await starter.edit(embed=embeds[0])
+
+    existing_pages = []
+    async for message in index_thread.history(limit=None, oldest_first=True):
+        if message.id == starter.id:
+            continue
+        if any(
+            embed.footer and embed.footer.text.startswith("Event index page ")
+            for embed in message.embeds
+        ):
+            existing_pages.append(message)
+
+    for page_offset, embed in enumerate(embeds[1:]):
+        if page_offset < len(existing_pages):
+            await existing_pages[page_offset].edit(embed=embed)
+        else:
+            await index_thread.send(embed=embed)
+    for stale_page in existing_pages[len(embeds) - 1:]:
+        await stale_page.delete()
+
+    for thread in pinned_threads:
+        if thread.id == index_thread.id:
+            continue
+        was_archived = thread.archived
+        if was_archived:
+            thread = await thread.edit(archived=False)
+        await thread.edit(pinned=False, reason="Reserve the forum's single pin for the upcoming events index")
+        if was_archived:
+            await thread.edit(archived=True, reason="Restore archived event after updating forum pins")
+    if not getattr(getattr(index_thread, "flags", None), "pinned", False):
+        await index_thread.edit(pinned=True, reason="Keep upcoming events index at the top")
 
 
 async def _create_drive_request_ticket(interaction, host_name, event_date, invite_message):
