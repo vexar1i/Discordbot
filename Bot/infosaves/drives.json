@@ -4,8 +4,9 @@
     "time": "HH:MM",
     "message": "Drive announcement message",
     "post_id": "Discord Forum Post ID",
-    "tags": ["tag1", "tag2"]
-  },
-  "comming_up_drives": [],
-  "past_drives": []
+    "tags": [
+      "tag1",
+      "tag2"
+    ]
+  }
 }

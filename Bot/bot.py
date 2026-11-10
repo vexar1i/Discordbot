@@ -253,8 +253,10 @@ for _feature in _LOAD_ORDER:
     _load_feature(_feature)
 
 from Bot.Staff.management.commands import register as register_staff_commands
+from Bot.Staff.activity.commands import register as register_activity_commands
 
 staff_management_service = register_staff_commands(client)
+register_activity_commands(client)
 client.staff_management_service = staff_management_service
 
 

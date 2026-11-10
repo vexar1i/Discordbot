@@ -116,6 +116,8 @@ class StaffService:
             if len(target_ids) != 1 or whole_staff or not target_ids.issubset(policy.destinations(action, member)):
                 raise ValueError("Select one eligible destination rank in a team the member has not joined.")
             policy.authorize(actor, member, target_ids)
+            if veteran:
+                removed_ids = {config.veteran_role_id}
             added_ids = target_ids | ({config.STAFF_ROLE_ID} - held)
             status = "Current"
         elif action == "Add vet team":
@@ -217,12 +219,16 @@ class StaffService:
 
         removed_roles = [role for role in member.roles if role.id in removed_ids]
         added_roles = [snapshot.roles[role_id] for role_id in sorted(added_ids)]
-        if action == "Set veteran":
-            preserved = [role for role in member.roles if role.id not in removed_ids and not role.is_default()]
-            await member.edit(roles=[*preserved, *added_roles], reason=reason)
-        elif action in ("Promote", "Demote", "Special promote"):
-            preserved = [role for role in member.roles if role.id not in removed_ids and not role.is_default()]
-            await member.edit(roles=[*preserved, *added_roles], reason=reason)
+        if action in ("Set veteran", "Promote", "Demote", "Special promote") or (
+            action in ("Recruit", "Special recruit") and veteran
+        ):
+            resulting_roles = {
+                role.id: role
+                for role in member.roles
+                if role.id not in removed_ids and not role.is_default()
+            }
+            resulting_roles.update({role.id: role for role in added_roles})
+            await member.edit(roles=list(resulting_roles.values()), reason=reason)
         elif action in ("Recruit", "Special recruit", "Add vet team"):
             await member.add_roles(*added_roles, reason=reason or "Staff recruitment")
         elif removed_roles:
