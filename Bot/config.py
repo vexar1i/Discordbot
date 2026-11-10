@@ -209,6 +209,7 @@ STAFF_ROLE_ID = 1567171658626900011
 # region other roles
 veryfied_role_id = 1234503365581340678
 driver_role_id = 1234503365581340677
+veteran_role_id = 1569711400207515648
 # --------------------------------------------------------------------------------------------
 # region self roles
 # --------------------------------------------------------------------------------------------
@@ -909,13 +910,7 @@ SPECIAL_PROMOTION_REQUIREMENTS_MEMBER = {
 SPECIAL_PROMOTION_INTERACTION_USER_ROLES = list(MANAGEMENT_ROLES)
 REMOVE_BLACKLIST_INTERACTION_USER_ROLES = list(MANAGEMENT_ROLES)
 
-FORUM_TAG_IDS = {
-    "Current": 1567152793368793189,
-    "Kicked": 1567152736578052227,
-    "Blacklist": 1567152752151494757,
-    "Retired": 1567152707393822720,
-    "Veteran": 1567152803934380083,
-}
+FORUM_TAG_IDS = {}
 FORUM_TAG_NAMES = {
     "Current": ("Current",),
     "Kicked": ("Kicked", "kiked"),

@@ -11,9 +11,9 @@ from .records import StaffRecords
 
 ACTIONS = (
     "Recruit", "Promote", "Demote", "Special recruit", "Special promote", "Kick",
-    "Blacklist", "Remove blacklist", "Retire", "Set veteran", "Change tags",
+    "Blacklist", "Remove blacklist", "Retire", "Set veteran", "Add vet team", "Change tags",
 )
-ASSIGNMENT_ACTIONS = {"Recruit", "Promote", "Special recruit", "Special promote"}
+ASSIGNMENT_ACTIONS = {"Recruit", "Promote", "Special recruit", "Special promote", "Add vet team"}
 
 
 @dataclass
@@ -118,6 +118,14 @@ class StaffService:
             policy.authorize(actor, member, target_ids)
             added_ids = target_ids | ({config.STAFF_ROLE_ID} - held)
             status = "Current"
+        elif action == "Add vet team":
+            if not veteran:
+                raise ValueError("Set this member as a veteran before adding a veteran team.")
+            if len(target_ids) != 1 or whole_staff or not target_ids.issubset(policy.destinations(action, member)):
+                raise ValueError("Select one normal team rank in a team the veteran has not joined.")
+            policy.authorize(actor, member, target_ids)
+            added_ids = (target_ids | {config.STAFF_ROLE_ID, config.veteran_role_id}) - held
+            status = "Veteran"
         elif action == "Promote":
             if veteran:
                 added_ids = {config.STAFF_ROLE_ID}
@@ -168,10 +176,7 @@ class StaffService:
             policy.authorize(actor, member, removed_ids)
             status = {"Blacklist": "Blacklist", "Retire": "Retired", "Set veteran": "Veteran"}[action]
             if action == "Set veteran":
-                # Preserve each team membership while changing the rank to its normal role.
-                added_ids = {
-                    team[1] for team in config.TEAM_MAPPING if held.intersection(team)
-                }
+                added_ids = {config.veteran_role_id} - held
         elif action == "Remove blacklist":
             if not snapshot.banned:
                 raise ValueError("This member is not blacklisted from staff.")
@@ -193,11 +198,14 @@ class StaffService:
             raise ValueError("A destination rank or the staff role is missing from this server.")
         forum, post = await self.forum.resolve(member)
         if status is not None:
-            prepared_tags = self.forum.status_tags(forum, status, post)
+            prepared_tags = await self.forum.status_tags(forum, status, post)
         if action == "Change tags":
             if post is None:
                 raise ValueError("This member does not have a staff forum post.")
-            selected = {self.forum.status_tag(forum, name).id: self.forum.status_tag(forum, name) for name in tags}
+            selected = {}
+            for name in tags:
+                tag = await self.forum.status_tag(forum, name)
+                selected[tag.id] = tag
             await post.edit(applied_tags=list(selected.values()))
             return "Forum tags updated."
         if action == "Remove blacklist":
@@ -215,7 +223,7 @@ class StaffService:
         elif action in ("Promote", "Demote", "Special promote"):
             preserved = [role for role in member.roles if role.id not in removed_ids and not role.is_default()]
             await member.edit(roles=[*preserved, *added_roles], reason=reason)
-        elif action in ("Recruit", "Special recruit"):
+        elif action in ("Recruit", "Special recruit", "Add vet team"):
             await member.add_roles(*added_roles, reason=reason or "Staff recruitment")
         elif removed_roles:
             try:
@@ -237,12 +245,12 @@ class StaffService:
             "Recruit": "Recruitment", "Promote": "Promotion", "Demote": "Demotion",
             "Special recruit": "Special Recruitment", "Special promote": "Special Promotion",
             "Kick": "Staff Kick", "Blacklist": "Staff Ban", "Remove blacklist": "Staff Ban Removed",
-            "Retire": "Retirement", "Set veteran": "Veteran",
+            "Retire": "Retirement", "Set veteran": "Veteran", "Add vet team": "Veteran Team Added",
         }
         labels = {
             "Recruit": "Recruited by", "Special recruit": "Recruited by", "Promote": "Promoted by",
             "Special promote": "Promoted by", "Demote": "Demoted by", "Kick": "Kicked by",
-            "Blacklist": "Banned by", "Remove blacklist": "Unbanned by", "Retire": "Retired by", "Set veteran": "Set by",
+            "Blacklist": "Banned by", "Remove blacklist": "Unbanned by", "Retire": "Retired by", "Set veteran": "Set by", "Add vet team": "Added by",
         }
         actor_roles = {role.id: role for role in actor.roles}
         actor_role = next((actor_roles[role_id] for role_id in config.ROLE_HIERARCHY if role_id in actor_roles), None)
@@ -252,15 +260,22 @@ class StaffService:
         lines = [f"{labels[action]}: {actor_label}"]
         if action in ("Promote", "Demote", "Special promote"):
             lines.append(f"Previous and new rank: {previous} \N{RIGHTWARDS ARROW} {destination}")
-        elif action in ("Recruit", "Special recruit"):
+        elif action in ("Recruit", "Special recruit", "Add vet team"):
             lines.append(f"Recruited to team: {destination}")
         elif action == "Set veteran":
-            lines.append(f"Retained as normal team member: {destination or 'No team roles retained'}")
+            lines.append("Veteran status granted; no team assigned.")
             lines.append(f"Previous ranks: {previous}")
         elif action != "Remove blacklist":
             lines.append(f"Removed ranks: {previous}")
         lines.append(f"Date: {discord.utils.format_dt(discord.utils.utcnow())}")
         if reason:
             lines.append(f"Reason: {reason}")
-        color = discord.Color.red() if action in ("Kick", "Blacklist") else discord.Color.green()
+        if action in ("Kick", "Blacklist", "Demote", "Retire"):
+            color = discord.Color.red()
+        elif action in ("Set veteran", "Add vet team"):
+            color = discord.Color.from_rgb(255, 105, 180)
+        elif action in ("Special recruit", "Special promote"):
+            color = discord.Color.yellow()
+        else:
+            color = discord.Color.green()
         return discord.Embed(title=f"**{titles[action]}**", description="\n".join(lines), color=color)

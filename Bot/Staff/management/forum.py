@@ -7,18 +7,26 @@ class StaffForum:
     def __init__(self, client):
         self.client = client
 
-    def status_tag(self, forum, status):
+    async def status_tag(self, forum, status):
         tag_id = config.FORUM_TAG_IDS.get(status)
         names = {name.casefold() for name in config.FORUM_TAG_NAMES[status]}
         tag = next((tag for tag in forum.available_tags if tag.id == tag_id), None) if tag_id is not None else next(
             (tag for tag in forum.available_tags if tag.name.casefold() in names), None,
         )
         if tag is None:
-            raise ValueError(f"Create the {status} tag in the production staff forum, or configure FORUM_TAG_IDS/FORUM_TAG_NAMES.")
+            if tag_id is not None:
+                raise ValueError(f"The configured {status} forum tag ID was not found. Correct FORUM_TAG_IDS for this server.")
+            name = config.FORUM_TAG_NAMES[status][0]
+            try:
+                tag = await forum.create_tag(name=name, reason=f"Create missing staff status tag: {status}")
+            except discord.Forbidden as error:
+                raise ValueError(f"Create the {name} tag in the staff forum, or grant the bot Manage Channels to create it.") from error
+            except discord.HTTPException as error:
+                raise ValueError(f"Could not create the {name} staff forum tag. Check the forum tag limit and try again.") from error
         return tag
 
-    def status_tags(self, forum, status, post=None):
-        destination = self.status_tag(forum, status)
+    async def status_tags(self, forum, status, post=None):
+        destination = await self.status_tag(forum, status)
         status_names = {name.casefold() for names in config.FORUM_TAG_NAMES.values() for name in names}
         status_ids = set(config.FORUM_TAG_IDS.values())
         status_ids.update(tag.id for tag in forum.available_tags if tag.name.casefold() in status_names)
@@ -43,7 +51,7 @@ class StaffForum:
         return forum, post
 
     async def send(self, forum, post, member, embed, status=None):
-        tags = self.status_tags(forum, status, post) if status is not None else None
+        tags = await self.status_tags(forum, status, post) if status is not None else None
         if post is None:
             kwargs = {"name": str(member), "embed": embed}
             if tags is not None:

@@ -109,13 +109,15 @@ class StaffPanel(discord.ui.View):
             return values
         if self.data.banned and action in ASSIGNMENT_ACTIONS:
             return set()
+        if action == "Add vet team" and not self.service.records.is_veteran(self.data.member):
+            return set()
         source_ids = {int(value) for value in (self.sources if sources is None else sources)}
         possible = policy.destinations(action, self.data.member, source_ids)
         if enforce_permissions:
             possible.intersection_update(allowed)
         return {
             str(role_id) for role_id in possible
-            if role_id in self.data.roles and policy.has_space(role_id, self.data.counts)
+            if role_id in self.data.roles and (action == "Add vet team" or policy.has_space(role_id, self.data.counts))
         }
 
     def status_allowed(self, action):
@@ -145,7 +147,7 @@ class StaffPanel(discord.ui.View):
                 self.target_choices(action, sources={str(source_id)}) for source_id in self.source_choices(action)
             ):
                 actions.append(action)
-            elif action in ("Promote", "Kick") and self.target_choices(action):
+            elif action in ("Promote", "Kick", "Add vet team") and self.target_choices(action):
                 actions.append(action)
             elif self.status_allowed(action):
                 actions.append(action)
@@ -167,7 +169,7 @@ class StaffPanel(discord.ui.View):
                 return policy.special_selection_valid(self.data.member, sources, targets)
             result = (policy.held_ids(self.data.member) - sources) | targets
             return len(sources) == 1 and len(result.intersection(config.MANAGEMENT_ROLES)) <= 1
-        if self.action in ("Recruit", "Promote", "Special recruit", "Kick"):
+        if self.action in ("Recruit", "Promote", "Special recruit", "Kick", "Add vet team"):
             return len(self.targets) == 1 and self.targets.issubset(self.target_choices(self.action))
         return self.status_allowed(self.action)
 
@@ -199,8 +201,8 @@ class StaffPanel(discord.ui.View):
         target_ids = self.target_choices(self.action, enforce_permissions=self.action not in ("Recruit", "Special recruit"))
         self.targets.intersection_update(target_ids)
         if target_ids:
-            items.append(StaffSelect(self, "targets", self.role_options(target_ids, self.targets, capacity=self.action != "Kick"), 2, multiple=self.action in ("Demote", "Special promote"), optional=self.action == "Demote"))
-        elif self.action in ("Recruit", "Promote", "Special recruit", "Kick"):
+            items.append(StaffSelect(self, "targets", self.role_options(target_ids, self.targets, capacity=self.action not in ("Kick", "Add vet team")), 2, multiple=self.action in ("Demote", "Special promote"), optional=self.action == "Demote"))
+        elif self.action in ("Recruit", "Promote", "Special recruit", "Kick", "Add vet team"):
             items.append(discord.ui.Select(
                 placeholder="Member is banned from staff" if self.data.banned and self.action in ASSIGNMENT_ACTIONS else "No eligible ranks with free slots",
                 options=[discord.SelectOption(label="No eligible rank", value="unavailable")], disabled=True, row=2, custom_id="staff:unavailable",
@@ -241,7 +243,7 @@ class StaffPanel(discord.ui.View):
         embed.add_field(name="Member", value=self.data.member.mention, inline=False)
         embed.add_field(name="Action", value=action_label(self.action) if self.action else "No action selected", inline=False)
         if self.service.records.is_veteran(self.data.member):
-            embed.add_field(name="Status", value="Veteran; normal team member, excluded from staff slots", inline=False)
+            embed.add_field(name="Status", value="Veteran; excluded from staff slots", inline=False)
         if not policy.allowed_ids(self.data.actor):
             embed.add_field(name="Staff permissions required", value="Your Discord roles do not match a configured staff management role. Administrator permission alone only grants tag editing.", inline=False)
         if self.data.banned and self.action in ASSIGNMENT_ACTIONS | {"Set veteran"}:

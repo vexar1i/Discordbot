@@ -83,6 +83,8 @@ def special_selection_valid(member, sources, targets):
 
 def destinations(action, member, sources=()):
     held = held_ids(member)
+    if action == "Add vet team":
+        return {team[1] for team in config.TEAM_MAPPING if not held.intersection(team)}
     if action == "Recruit":
         return {role_id for role_id, blocked in config.RECRUIT_REQUIREMENTS_MEMBER.items() if not held.intersection(blocked)}
     if action == "Special recruit":
