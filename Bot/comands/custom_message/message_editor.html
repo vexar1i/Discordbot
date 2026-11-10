@@ -10,6 +10,7 @@
   <style>
     :root{color-scheme:light;--bg:#f4f5f6;--surface:#fff;--ink:#20282b;--muted:#697477;--line:#dce1e2;--accent:#136c56;--soft:#e7f2ed;--danger:#b43e3e;--mono:'IBM Plex Mono',monospace;--font:'Manrope',sans-serif}
     *{box-sizing:border-box;letter-spacing:0}body{margin:0;background:var(--bg);color:var(--ink);font:14px var(--font);line-height:1.55}button,input,textarea,select{font:inherit}button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border:1px solid var(--line);border-radius:6px;padding:8px 13px;background:var(--surface);color:var(--ink);font-weight:700}button:hover{background:#edf1f0}button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--accent);border-color:var(--accent);color:white}.primary:hover{background:#0d5543}.icon{width:32px;min-height:32px;padding:6px;flex-shrink:0}.icon svg{width:16px;height:16px}svg{width:17px;height:17px;flex-shrink:0}button:focus-visible,summary:focus-visible{outline:3px solid #5ba68e;outline-offset:3px}input,textarea{width:100%;border:1px solid var(--line);border-radius:5px;padding:10px 11px;background:white;color:var(--ink);min-width:0}textarea{resize:vertical;min-height:90px;line-height:1.6}input:focus,textarea:focus{outline:2px solid #71ab98;outline-offset:1px}input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}input[type=color]{width:42px;height:40px;padding:3px;flex-shrink:0}label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}label.check{display:flex;align-items:center;gap:8px;margin:0;font-weight:500}.header{background:white;border-bottom:1px solid var(--line);padding:19px 32px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:12px}.brandmark{background:var(--accent);color:white;width:38px;height:38px;border-radius:8px;display:grid;place-items:center}.brandmark svg{width:23px;height:23px}h1{font-size:20px;margin:0;font-weight:800}h2{font-size:15px;margin:0;font-weight:800}.brand small{font-size:11px;color:var(--muted)}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.save-status{font-size:11px;color:var(--muted);margin-right:12px}.workspace{max-width:1512px;margin:auto;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);min-height:calc(100vh - 83px)}.editor{padding:25px 32px 64px;border-right:1px solid var(--line);min-width:0}.section{border-bottom:1px solid var(--line);padding:0 0 23px;margin-bottom:23px}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}.eyebrow{font:11px var(--mono);text-transform:uppercase;color:var(--muted)}.mode{display:flex;gap:3px;padding:4px;background:#e6eaea;border-radius:6px;width:fit-content;margin-bottom:22px}.mode label{margin:0;cursor:pointer;position:relative}.mode input{position:absolute;opacity:0;width:1px}.mode span{display:block;padding:7px 17px;border-radius:4px;font-size:12px}.mode input:checked+span{background:white;box-shadow:0 1px 3px #0001}.mode input:focus-visible+span{outline:2px solid var(--accent)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.row{display:flex;align-items:center;gap:8px}.target-field{margin-top:14px}.target-field .row input{flex:1}.content-label{display:flex;justify-content:space-between}.count{font:11px var(--mono);font-weight:400;color:var(--muted)}.mentions{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px}.embed-editor{border:1px solid var(--line);border-radius:6px;background:var(--surface);margin-bottom:12px;overflow:hidden}.embed-editor>summary{list-style:none;padding:13px 15px;display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:800;min-height:58px}.embed-editor>summary::-webkit-details-marker{display:none}.embed-editor>summary::before{content:'+';font:18px var(--mono);color:var(--muted);width:12px;flex-shrink:0}.embed-editor[open]>summary::before{content:'-';}.swatch{width:10px;height:20px;border-radius:2px;background:var(--accent);flex-shrink:0}.embed-label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.embed-tools{display:flex;gap:2px}.embed-tools button{border:0}.embed-body{border-top:1px solid var(--line);padding:17px}.control{margin-bottom:14px}.subsection{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}.subsection>summary{cursor:pointer;font-size:12px;font-weight:800;padding:3px 0 10px}.field-editor{border-left:2px solid #c8d8d1;padding-left:12px;margin:10px 0 17px}.field-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.field-top label{margin:0}.wide{width:100%}.preview-pane{padding:25px 30px;background:radial-gradient(#bac3be55 .7px,transparent .7px) 0 0/9px 9px;min-width:0}.preview-sticky{position:sticky;top:24px}.live{font:10px var(--mono);color:var(--accent);display:flex;align-items:center;gap:6px}.live::before{content:'';width:6px;height:6px;background:#2c9c75;border-radius:50%}.discord{background:#313338;color:#dbdee1;border:1px solid #27292d;border-radius:6px;min-height:260px;overflow:hidden;box-shadow:0 10px 28px #182b2910}.channel-bar{border-bottom:1px solid #24262a;display:flex;align-items:center;gap:9px;padding:14px 18px;font-size:13px;color:#f2f3f5;font-weight:700}.channel-bar .hash{font-size:23px;color:#949ba4;line-height:1}.preview-message{padding:22px 18px 28px;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px}.avatar{width:36px;height:36px;border-radius:50%;background:#16745c;display:grid;place-items:center;color:white}.avatar svg{width:22px;height:22px}.message-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px}.bot-name{color:#f2f3f5;font-weight:800;font-size:14px}.bot-tag{font:9px var(--font);background:#5865f2;color:white;border-radius:3px;padding:1px 4px}.time{font-size:10px;color:#949ba4;margin-left:3px}.message-text{font-family:var(--font);font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap;margin-bottom:8px}.message-text:empty{display:none}.rendered-embed{background:#2b2d31;border-left:4px solid var(--accent);border-radius:4px;padding:14px;margin-top:8px;font-size:13px;overflow:hidden;overflow-wrap:anywhere;min-width:0}.embed-main{display:flow-root}.embed-thumb{float:right;width:70px;height:70px;object-fit:contain;border-radius:3px;margin:0 0 10px 12px}.embed-author{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#f2f3f5;margin-bottom:8px}.mini-image{width:20px;height:20px;object-fit:cover;border-radius:50%;flex-shrink:0}.embed-title{font-size:15px;font-weight:800;color:#f2f3f5;margin-bottom:7px}.discord a{color:#00a8fc;text-decoration:none}.discord a:hover{text-decoration:underline}.markdown{overflow-wrap:anywhere}.markdown p{margin:0 0 8px}.markdown p:last-child{margin-bottom:0}.markdown h1,.markdown h2,.markdown h3{font-size:15px;margin:8px 0 4px}.markdown pre{white-space:pre-wrap;background:#1e1f22;padding:8px;border-radius:4px}.markdown code{font-family:var(--mono);font-size:11px;background:#1e1f22}.markdown blockquote{margin:4px 0;padding-left:10px;border-left:3px solid #64676e}.markdown img{max-width:100%}.embed-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:12px;clear:both}.preview-field{grid-column:1/-1;min-width:0}.preview-field.inline{grid-column:auto}.preview-field strong{display:block;font-size:12px;color:#f2f3f5;margin-bottom:3px}.embed-image{max-width:100%;max-height:300px;display:block;object-fit:contain;border-radius:4px;margin-top:15px}.embed-footer{display:flex;align-items:center;gap:7px;font-size:10px;margin-top:14px;color:#c4c9ce}.preview-bottom{display:flex;justify-content:space-between;gap:10px;margin-top:15px;color:var(--muted);font:10px var(--mono)}.validation{margin-top:20px;font-size:12px;white-space:pre-line}.validation.error{color:var(--danger)}.empty-preview{color:#949ba4;font-size:12px;padding:15px 0}.notice{font-size:12px;color:var(--muted);margin:10px 0 0}.bottom-tools{display:flex;justify-content:space-between;gap:10px;margin-top:22px}dialog{border:1px solid var(--line);border-radius:8px;padding:24px;max-width:650px;width:calc(100% - 32px);max-height:90vh;color:var(--ink);box-shadow:0 24px 80px #0003}dialog::backdrop{background:#101b2280;backdrop-filter:blur(3px)}.dialog-heading{display:flex;justify-content:space-between;gap:15px;align-items:center;margin-bottom:18px}dialog textarea{font:12px/1.7 var(--mono);min-height:200px;background:#f6f8f7}dialog .actions{justify-content:flex-end;margin-top:18px}.dialog-status{font-size:12px;color:var(--muted);white-space:pre-line;margin-top:10px}.dialog-status.error{color:var(--danger)}#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;border-radius:6px;padding:10px 18px;max-width:calc(100% - 32px);font-size:12px;z-index:10}body:has(dialog[open]){overflow:hidden}[hidden]{display:none!important}.warning{color:var(--danger)}
+    .connection{padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--line)}.connection .grid{margin-top:14px}.request-status{font-size:12px;overflow-wrap:anywhere;margin-top:12px;min-height:19px}.request-status.error{color:var(--danger)}.request-status a{color:var(--accent)}.secret input{font-family:var(--mono);font-size:12px}.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
     @media(min-width:1500px){.header{padding-left:max(32px,calc((100vw - 1448px)/2));padding-right:max(32px,calc((100vw - 1448px)/2))}}
     @media(max-width:980px){.workspace{grid-template-columns:minmax(0,1fr) minmax(0,.9fr)}.editor,.preview-pane{padding-left:20px;padding-right:20px}.header{padding:16px 20px}.save-status{display:none}.embed-tools{gap:0}.embed-editor>summary{flex-wrap:wrap}.embed-tools{margin-left:auto}}
     @media(max-width:730px){.workspace{display:flex;flex-direction:column}.editor{border-right:0;padding:20px 16px 28px}.preview-pane{padding:24px 16px 40px;border-top:1px solid var(--line)}.preview-sticky{position:static}.header{padding:14px 16px;flex-wrap:wrap;gap:13px}.header>.actions{width:100%}.header>.actions button{flex:1}.brand small{display:none}.grid{grid-template-columns:1fr}.embed-editor>summary{padding:11px}.embed-tools .icon{width:28px}.preview-message{padding:18px 12px;grid-template-columns:30px minmax(0,1fr);gap:9px}.avatar{width:30px;height:30px}.embed-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.embed-thumb{width:55px;height:55px}.bottom-tools{flex-wrap:wrap}.mode{width:100%}.mode label{flex:1;text-align:center}dialog{padding:18px}.section-heading{gap:6px}.header h1{font-size:19px}}
@@ -18,20 +19,27 @@
 </head>
 <body>
   <header class="header">
-    <div class="brand"><div class="brandmark"><i data-lucide="messages-square"></i></div><div><h1>Message Studio</h1><small>DISCORD BOT / MESSAGE EDITOR</small></div></div>
-    <div class="actions"><span class="save-status" id="save-status" role="status">Local draft</span><button id="import"><i data-lucide="upload"></i>Import JSON</button><button class="primary" id="export"><i data-lucide="terminal"></i>Export command</button></div>
+    <div class="brand"><div class="brandmark"><i data-lucide="messages-square"></i></div><div><h1>Message Studio</h1><small>DISCORD / WEBHOOK &amp; BOT EDITOR</small></div></div>
+    <div class="actions"><span class="save-status" id="save-status" role="status">Local draft</span><button id="import"><i data-lucide="upload"></i>Import JSON</button><button id="export"><i data-lucide="terminal"></i>Export command</button><button class="primary" id="submit"><i data-lucide="send"></i><span id="submit-label">Send message</span></button></div>
   </header>
   <main class="workspace">
     <section class="editor" aria-label="Message editor">
+      <div class="connection">
+        <div class="section-heading"><h2>Webhook connection</h2><span class="eyebrow">DIRECT TO DISCORD</span></div>
+        <label for="webhook-url">Webhook URL <span class="count">/ secret, never saved</span></label>
+        <div class="row secret"><input id="webhook-url" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..." aria-describedby="request-status"><button class="icon" id="reveal-webhook" title="Show webhook URL" aria-label="Show webhook URL"><i data-lucide="eye"></i></button><button class="icon" id="disconnect" title="Clear webhook URL" aria-label="Clear webhook URL"><i data-lucide="unplug"></i></button></div>
+        <div class="grid"><div><label for="thread-id">Thread ID <span class="count">/ optional</span></label><input id="thread-id" inputmode="numeric" autocomplete="off" placeholder="Thread ID"></div><div><label for="thread-name">New thread name <span class="count">/ forum posts</span></label><input id="thread-name" maxlength="100" placeholder="Optional new forum post"></div></div>
+        <div id="request-status" class="request-status" role="status"></div>
+      </div>
       <div class="section">
         <div class="section-heading"><h2>Message</h2><span class="eyebrow">01 / Compose</span></div>
         <div class="mode" role="group" aria-label="Message mode">
           <label><input type="radio" name="mode" value="send" checked><span>New message</span></label>
           <label><input type="radio" name="mode" value="edit"><span>Edit existing</span></label>
         </div>
-        <label for="channel">Channel ID <span class="count">/ optional, defaults to command channel</span></label>
+        <label for="channel">Channel ID <span class="count">/ bot commands only, optional</span></label>
         <input id="channel" autocomplete="off" placeholder="123456789012345678" inputmode="numeric">
-        <div class="target-field" id="target-field" hidden><label for="message-ref">Message ID or message link</label><div class="row"><input id="message-ref" autocomplete="off" placeholder="Message ID or https://discord.com/channels/..."><button id="load" title="Export a bot-message load command"><i data-lucide="download"></i>Load</button></div></div>
+        <div class="target-field" id="target-field"><label for="message-ref">Message ID or message link <span class="count">/ set to edit, leave empty to send</span></label><div class="row"><input id="message-ref" autocomplete="off" placeholder="Message ID or https://discord.com/channels/..."><button id="load" title="Load a webhook message, or export a bot load command"><i data-lucide="download"></i>Load</button></div></div>
       </div>
       <div class="section">
         <div class="content-label"><label for="content">Message content</label><span class="count" id="content-count">0 / 2000</span></div>
@@ -70,10 +78,11 @@
     'use strict';
     const $ = id => document.getElementById(id);
     const draftKey = 'discord-message-studio-v1';
-    const fresh = () => ({content:'',embeds:[{title:'Your next announcement',description:'Something worth sharing starts here.',color:1272918}],channel_id:'',message_id:'',mention_users:false,mention_roles:false,mode:'send'});
+    const fresh = () => ({content:'',embeds:[{title:'Your next announcement',description:'Something worth sharing starts here.',color:1272918}],channel_id:'',message_id:'',thread_id:'',thread_name:'',mention_users:false,mention_roles:false,mode:'send'});
     let state = fresh();
     let dialogMode = 'export';
     let toastTimer;
+    let requestBusy = false;
     const icons = () => globalThis.lucide?.createIcons();
     const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const safeURL = value => {try {const url = new URL(value);return ['http:','https:'].includes(url.protocol) ? url.href : '';} catch {return '';}};
@@ -138,6 +147,8 @@
       const data={content:state.content,embeds:state.embeds.map(cleanEmbed),mention_users:state.mention_users,mention_roles:state.mention_roles};
       if (state.channel_id.trim()) data.channel_id=state.channel_id.trim();
       if (state.mode==='edit') data.message_id=state.message_id.trim();
+      if (state.thread_id) data.thread_id=state.thread_id;
+      if (state.thread_name) data.thread_name=state.thread_name;
       return data;
     }
     const validID = value => /^\d{17,20}$/.test(value);
@@ -190,7 +201,8 @@
       $('content').value=state.content;$('channel').value=state.channel_id;$('message-ref').value=state.message_id;
       $('mention-users').checked=state.mention_users;$('mention-roles').checked=state.mention_roles;
       document.querySelectorAll('[name="mode"]').forEach(node=>node.checked=node.value===state.mode);
-      $('target-field').hidden=state.mode!=='edit';renderEditors();renderPreview();
+      $('thread-id').value=state.thread_id;$('thread-name').value=state.thread_name;
+      $('submit-label').textContent=state.message_id.trim()?'Edit message':'Send message';renderEditors();renderPreview();
     }
     function changed() {save();renderPreview();}
     $('embed-editors').addEventListener('input',event=>{
@@ -220,8 +232,12 @@
       if(action.startsWith('field-')&&action!=='field-add') {const position=Number(button.closest('[data-field]').dataset.field);if(action==='field-remove')embed.fields.splice(position,1);if(action==='field-up'&&position>0)[embed.fields[position-1],embed.fields[position]]=[embed.fields[position],embed.fields[position-1]];if(action==='field-down'&&position<embed.fields.length-1)[embed.fields[position+1],embed.fields[position]]=[embed.fields[position],embed.fields[position+1]];}
       renderEditors();changed();
     });
-    for (const [id,key] of [['content','content'],['channel','channel_id'],['message-ref','message_id'],['mention-users','mention_users'],['mention-roles','mention_roles']])$(id).addEventListener('input',event=>{state[key]=event.target.type==='checkbox'?event.target.checked:event.target.value;changed();});
-    document.querySelectorAll('[name="mode"]').forEach(node=>node.addEventListener('change',()=>{state.mode=node.value;$('target-field').hidden=state.mode!=='edit';changed();}));
+    for (const [id,key] of [['content','content'],['channel','channel_id'],['message-ref','message_id'],['thread-id','thread_id'],['thread-name','thread_name'],['mention-users','mention_users'],['mention-roles','mention_roles']])$(id).addEventListener('input',event=>{
+      state[key]=event.target.type==='checkbox'?event.target.checked:event.target.value;
+      if(key==='message_id'){state.mode=state.message_id.trim()?'edit':'send';document.querySelectorAll('[name="mode"]').forEach(node=>node.checked=node.value===state.mode);$('submit-label').textContent=state.mode==='edit'?'Edit message':'Send message';}
+      changed();
+    });
+    document.querySelectorAll('[name="mode"]').forEach(node=>node.addEventListener('change',()=>{state.mode=node.value;if(state.mode==='send'){state.message_id='';$('message-ref').value='';}$('submit-label').textContent=state.mode==='edit'?'Edit message':'Send message';changed();}));
     $('add-embed').onclick=()=>{if(state.embeds.length<10){state.embeds.push({title:'',description:'',color:1272918});renderEditors();changed();}};
     function normalize(data) {
       if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Message JSON must be an object.');
@@ -235,9 +251,9 @@
         if(embed.fields!==undefined){if(!Array.isArray(embed.fields)||embed.fields.length>25)throw Error('At most 25 fields per embed.');for(const field of embed.fields){if(!field||typeof field!=='object')throw Error('Invalid field.');text(field,'name');text(field,'value');if(field.inline!==undefined&&typeof field.inline!=='boolean')throw Error('Field inline must be a boolean.');}}
         return cleanEmbed(embed);
       });
-      for(const key of ['channel_id','message_id'])if(data[key]!==undefined&&typeof data[key]!=='string')throw Error(`${key} must be a quoted string to preserve Discord ID precision.`);
+      for(const key of ['channel_id','message_id','thread_id','thread_name'])if(data[key]!==undefined&&typeof data[key]!=='string')throw Error(`${key} must be a quoted string.`);
       for(const key of ['mention_users','mention_roles'])if(data[key]!==undefined&&typeof data[key]!=='boolean')throw Error('Mention settings must be booleans.');
-      return {content:data.content||'',embeds,channel_id:data.channel_id||'',message_id:data.message_id||'',mention_users:data.mention_users===true,mention_roles:data.mention_roles===true,mode:data.message_id?'edit':'send'};
+      return {content:data.content||'',embeds,channel_id:data.channel_id||'',message_id:data.message_id||'',thread_id:data.thread_id||'',thread_name:data.thread_name||'',mention_users:data.mention_users===true,mention_roles:data.mention_roles===true,mode:data.message_id?'edit':'send'};
     }
     function importData(raw) {if(new TextEncoder().encode(raw).length>128*1024)throw Error('JSON must be smaller than 128 KB.');const next=normalize(JSON.parse(raw));state=next;sync();save();toast('Message imported');}
     $('import').onclick=()=>$('file').click();
@@ -264,7 +280,105 @@
       }
       if(!$('dialog').open)$('dialog').showModal();
     }
-    $('export').onclick=()=>showDialog('export');$('json').onclick=()=>showDialog('json');$('load').onclick=()=>showDialog('load');
+    function connection() {
+      let url;
+      try {url=new URL($('webhook-url').value.trim());}catch {throw Error('Enter a Discord webhook URL. No bot token is needed.');}
+      const path=url.pathname.match(/^\/api(?:\/v\d+)?\/webhooks\/(\d{17,20})\/([A-Za-z0-9._-]{20,})\/?$/);
+      if(url.protocol!=='https:'||!['discord.com','discordapp.com','canary.discord.com','ptb.discord.com'].includes(url.hostname)||url.port||url.username||url.password||!path)throw Error('Use an incoming Discord webhook URL, not a bot token or message link.');
+      const thread=state.thread_id.trim()||url.searchParams.get('thread_id')||'';
+      if(thread&&!validID(thread))throw Error('Enter a valid thread ID.');
+      if(state.thread_name.length>100)throw Error('Thread names must be at most 100 characters.');
+      return {base:`https://discord.com/api/v10/webhooks/${path[1]}/${path[2]}`,id:path[1],thread};
+    }
+    function messageTarget(reference) {
+      if(!reference)return null;
+      if(!validMessage(reference))throw Error('Enter a valid message ID or Discord message link.');
+      if(validID(reference))return {id:reference};
+      const parts=new URL(reference).pathname.split('/');
+      return {id:parts[4],channel:parts[3],guild:parts[2]};
+    }
+    async function webhookRequest(url, method='GET', body) {
+      let response;
+      try {response=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(20000)});}
+      catch {throw Error('Could not reach Discord. Check your connection and try again. A send may have completed; check the channel before sending again.');}
+      let data;
+      try {data=await response.json();}catch {throw Error('Discord returned an unexpected response. Check the channel before retrying a send.');}
+      if(!response.ok){
+        if(response.status===429)throw Error(`Discord rate limit. Retry after ${Number.isFinite(data.retry_after)?Math.ceil(data.retry_after):'a few'} seconds.`);
+        if(response.status===404)throw Error('Webhook or message not found. Only messages sent by this webhook can be loaded or edited; check the message link and thread.');
+        if(response.status===401||response.status===403)throw Error('Discord denied access. Check the webhook URL and channel permissions.');
+        throw Error('Discord rejected the request. Check message limits, image URLs, and the target channel or thread.');
+      }
+      return data;
+    }
+    async function webhookContext(target) {
+      const context=connection();
+      const meta=await webhookRequest(context.base);
+      if(meta.type!==1||meta.id!==context.id||!validID(meta.channel_id))throw Error('Use a regular incoming channel webhook. Application and follower webhooks are not supported.');
+      if(target?.guild&&target.guild!==meta.guild_id)throw Error('The message link belongs to a different server than this webhook.');
+      if(target?.channel){
+        if(context.thread&&context.thread!==target.channel)throw Error('The message link and thread ID point to different channels.');
+        if(target.channel!==meta.channel_id)context.thread=target.channel;
+      }
+      if(context.thread&&state.thread_name.trim()&&!target)throw Error('Choose an existing thread ID or a new thread name, not both.');
+      context.meta=meta;
+      return context;
+    }
+    function messageEndpoint(context, target) {
+      const url=new URL(context.base+(target?'/messages/'+target.id:''));
+      if(context.thread)url.searchParams.set('thread_id',context.thread);
+      if(!target)url.searchParams.set('wait','true');
+      return url.href;
+    }
+    function requestStatus(message,failed=false,link='') {
+      const node=$('request-status');node.textContent=message;node.classList.toggle('error',failed);
+      if(link){const anchor=document.createElement('a');anchor.href=link;anchor.textContent=' Open in Discord';anchor.target='_blank';anchor.rel='noopener noreferrer';node.append(anchor);}
+    }
+    function requestLock(busy) {
+      requestBusy=busy;
+      document.querySelectorAll('main input,main textarea,main button,.header button,[name="mode"]').forEach(node=>node.disabled=busy);
+      if(!busy)renderEditors();
+    }
+    function restoredMessage(data,context) {
+      if(data.webhook_id!==context.id)throw Error('That message was not sent by this webhook.');
+      if((data.flags||0)&32768)throw Error('This message uses Components V2, which cannot be edited as a regular embed message.');
+      if(!validID(data.id)||!validID(data.channel_id))throw Error('Discord returned an invalid message.');
+      const link=`https://discord.com/channels/${context.meta.guild_id}/${data.channel_id}/${data.id}`;
+      return {link,draft:normalize({content:data.content||'',embeds:data.embeds||[],channel_id:data.channel_id,message_id:link,thread_id:context.thread,mention_users:false,mention_roles:false})};
+    }
+    async function loadWebhook() {
+      if(requestBusy)return;
+      try {
+        const target=messageTarget(state.message_id.trim());if(!target)throw Error('Enter a message ID or link to load.');
+        connection();requestLock(true);requestStatus('Loading from Discord...');
+        const context=await webhookContext(target);
+        const restored=restoredMessage(await webhookRequest(messageEndpoint(context,target)),context);
+        state=restored.draft;sync();save();requestStatus('Message loaded.',false,restored.link);
+      }catch(error){requestStatus(error.message,true);}
+      finally{requestLock(false);}
+    }
+    async function submitWebhook() {
+      if(requestBusy)return;
+      try {
+        const target=messageTarget(state.message_id.trim());
+        if(state.mode==='edit'&&!target)throw Error('Enter a message ID/link, or select New message.');
+        const check=errors();if(check.issues.length)throw Error(check.issues[0]);
+        connection();requestLock(true);requestStatus(target?'Updating message...':'Sending message...');
+        const context=await webhookContext(target);
+        const body={content:state.content,embeds:state.embeds.map(cleanEmbed),allowed_mentions:{parse:[...(state.mention_users?['users']:[]),...(state.mention_roles?['roles']:[])],replied_user:false}};
+        if(!target&&state.thread_name.trim())body.thread_name=state.thread_name.trim();
+        const response=await webhookRequest(messageEndpoint(context,target),target?'PATCH':'POST',body);
+        const restored=restoredMessage(response,context);
+        state.message_id=restored.link;state.channel_id=response.channel_id;state.thread_id=response.channel_id!==context.meta.channel_id?response.channel_id:'';state.thread_name='';state.mode='edit';sync();save();
+        requestStatus(target?'Message updated.':'Message sent.',false,restored.link);
+      }catch(error){requestStatus(error.message,true);}
+      finally{requestLock(false);}
+    }
+    $('reveal-webhook').onclick=()=>{const reveal=$('webhook-url').type==='password';$('webhook-url').type=reveal?'text':'password';$('reveal-webhook').title=reveal?'Hide webhook URL':'Show webhook URL';$('reveal-webhook').setAttribute('aria-label',$('reveal-webhook').title);$('reveal-webhook').innerHTML=`<i data-lucide="${reveal?'eye-off':'eye'}"></i>`;icons();};
+    $('disconnect').onclick=()=>{$('webhook-url').value='';$('webhook-url').type='password';requestStatus('Webhook cleared.');};
+    $('webhook-url').addEventListener('input',()=>requestStatus(''));
+    $('submit').onclick=submitWebhook;
+    $('export').onclick=()=>showDialog('export');$('json').onclick=()=>showDialog('json');$('load').onclick=()=>$('webhook-url').value.trim()?loadWebhook():showDialog('load');
     $('close-dialog').onclick=()=>$('dialog').close();
     $('apply').onclick=()=>{try{importData($('output').value);$('dialog').close();}catch(error){$('dialog-status').textContent=error.message;$('dialog-status').classList.add('error');}};
     $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('output').value);toast('Command copied');}catch{$('output').focus();$('output').select();toast('Clipboard unavailable. The command is selected for copying.');}};
@@ -273,7 +387,7 @@
     };
     $('clear').onclick=()=>$('reset-dialog').showModal();$('cancel-reset').onclick=()=>$('reset-dialog').close();
     $('confirm-reset').onclick=()=>{state={...fresh(),content:'',embeds:[]};sync();save();$('reset-dialog').close();toast('Draft reset');};
-    try {const saved=localStorage.getItem(draftKey);if(saved){const data=JSON.parse(saved);state=normalize(data);if(data.mode==='send'||data.mode==='edit')state.mode=data.mode;}}catch{$('save-status').textContent='Could not restore local draft';}
+    try {const saved=localStorage.getItem(draftKey);if(saved){const data=JSON.parse(saved);state=normalize(data);if(!state.message_id&&(data.mode==='send'||data.mode==='edit'))state.mode=data.mode;}}catch{$('save-status').textContent='Could not restore local draft';}
     sync();
   </script>
 </body>
