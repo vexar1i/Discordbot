@@ -2,8 +2,11 @@
 @client.tree.command(name="kick_user", description="Kicks a user from the server", guild=GUILD_ID)
 async def kick_user(interaction: discord.Interaction, user: discord.Member, reason: str = "No reason provided"):
     if interaction.user.guild_permissions.administrator or any(role.id in KICK_PERMISSION for role in interaction.user.roles if role.id is not None):
+        if interaction.user.id == user.id:
+            await interaction.response.send_message("You cannot kick yourself.", ephemeral=True)
+            return
         if not can_moderate_member(interaction.user, user):
-            await interaction.response.send_message("You cannot moderate a staff member with a higher rank than yours.", ephemeral=True)
+            await interaction.response.send_message("You cannot kick the server owner or a staff member with an equal or higher rank than yours.", ephemeral=True)
             return
         try:
             await user.kick(reason=reason)

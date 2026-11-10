@@ -1,18 +1,19 @@
 import asyncio
 import json
 import logging
+import math
 import tempfile
-from datetime import datetime, timedelta
 from pathlib import Path
 
 import discord
 from discord import app_commands
-from discord.ext import tasks
 
 from Bot import config
 
 
 logger = logging.getLogger(__name__)
+WEBHOOK_NAME = "Furry Services"
+WEBHOOK_AVATAR_PATH = Path(__file__).with_name("furry-services-logo.png")
 
 
 class TemporaryWebhooks:
@@ -24,15 +25,14 @@ class TemporaryWebhooks:
     def read(self):
         records = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
         if not isinstance(records, dict):
-            raise ValueError("Invalid temporary webhook records.")
+            raise ValueError("Invalid webhook records.")
         for webhook_id, record in records.items():
             if not webhook_id.isdigit() or not isinstance(record, dict):
-                raise ValueError("Invalid temporary webhook record.")
+                raise ValueError("Invalid webhook record.")
             for key in ("guild_id", "channel_id", "creator_id"):
                 if type(record.get(key)) is not int:
-                    raise ValueError("Invalid temporary webhook IDs.")
-            if datetime.fromisoformat(record["expires_at"]).tzinfo is None:
-                raise ValueError("Temporary webhook expiry needs a timezone.")
+                    raise ValueError("Invalid webhook IDs.")
+            record.pop("expires_at", None)
         return records
 
     def write(self, records):
@@ -57,19 +57,19 @@ class TemporaryWebhooks:
         return channel
 
     async def audit(self, channel, webhook_id, record, title):
-        expiry = datetime.fromisoformat(record["expires_at"])
         embed = discord.Embed(title=title, color=discord.Color.teal(), timestamp=discord.utils.utcnow())
         embed.add_field(name="Staff member", value=f"<@{record['creator_id']}> (`{record['creator_id']}`)", inline=False)
         embed.add_field(name="Channel", value=f"<#{record['channel_id']}>")
         embed.add_field(name="Webhook ID", value=str(webhook_id))
-        embed.add_field(name="Expires", value=discord.utils.format_dt(expiry), inline=False)
+        embed.add_field(name="Expires", value="Never (manual deletion only)", inline=False)
         await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
     async def create(self, interaction, channel):
         guild = interaction.guild
-        staff_roles = {config.STAFF_ROLE_ID, *config.ROLE_HIERARCHY}
-        if guild is None or not isinstance(interaction.user, discord.Member) or not any(role.id in staff_roles for role in interaction.user.roles):
-            await interaction.response.send_message("Only members with a configured staff role can create temporary webhooks.", ephemeral=True)
+        allowed_roles = {role_id for role_id in config.WEBHOOK_PERMISSIONS if role_id is not None}
+        allowed_users = {user_id for user_id in getattr(config, "WEBHOOK_PERMISSIONS_USER_ID", []) if user_id is not None}
+        if guild is None or not isinstance(interaction.user, discord.Member) or (interaction.user.id not in allowed_users and not any(role.id in allowed_roles for role in interaction.user.roles)):
+            await interaction.response.send_message("You need a role listed in WEBHOOK_PERMISSIONS or your user ID listed in WEBHOOK_PERMISSIONS_USER_ID to get or create webhooks.", ephemeral=True)
             return
         if channel.guild.id != guild.id:
             await interaction.response.send_message("Choose a channel in this server.", ephemeral=True)
@@ -86,92 +86,97 @@ class TemporaryWebhooks:
             log_channel = await self.log_channel(guild)
             async with self.lock:
                 records = self.read()
-                now = discord.utils.utcnow()
-                if any(record["creator_id"] == interaction.user.id and record["channel_id"] == channel.id for record in records.values()):
-                    await interaction.followup.send("You already have a tracked temporary webhook in that channel. Wait for its expiry and cleanup before creating another.", ephemeral=True)
+                for webhook_id, existing_record in list(records.items()):
+                    if existing_record["guild_id"] != guild.id or existing_record["creator_id"] != interaction.user.id or existing_record["channel_id"] != channel.id:
+                        continue
+                    try:
+                        existing = await self.client.fetch_webhook(int(webhook_id))
+                    except discord.NotFound:
+                        records.pop(webhook_id)
+                        self.write(records)
+                        continue
+                    except discord.HTTPException:
+                        await interaction.followup.send("Could not verify the previously tracked webhook with Discord. Check Manage Webhooks permission and try again. No duplicate was created.", ephemeral=True)
+                        return
+                    if existing.guild_id != guild.id or type(existing.channel_id) is not int:
+                        await interaction.followup.send("Could not verify that the tracked webhook belongs to this server. Contact an administrator; no duplicate was created.", ephemeral=True)
+                        return
+                    if existing.channel_id != channel.id:
+                        existing_record["channel_id"] = existing.channel_id
+                        self.write(records)
+                        continue
+                    if getattr(existing, "token", None):
+                        self.write(records)
+                        await self.audit(log_channel, webhook_id, existing_record, "Webhook URL Retrieved")
+                        await interaction.followup.send(
+                            f"Your Furry Services webhook for {channel.mention} does not expire.\n"
+                            f"`{existing.url}`\nKeep this URL private.",
+                            ephemeral=True, allowed_mentions=discord.AllowedMentions.none(),
+                        )
+                        return
+                    self.write(records)
+                    await interaction.followup.send(
+                        f"Discord confirmed webhook `{webhook_id}` is still active in {channel.mention} and does not expire. "
+                        "Its URL could not be recovered. Copy its URL from channel Integrations. It was not deleted or replaced, so its existing messages remain editable with the same webhook.",
+                        ephemeral=True, allowed_mentions=discord.AllowedMentions.none(),
+                    )
                     return
-                webhook = await channel.create_webhook(name="Message Studio (temporary)", reason=f"One-hour editor webhook requested by staff member {interaction.user.id}")
-                record = {"guild_id": guild.id, "channel_id": channel.id, "creator_id": interaction.user.id, "expires_at": (now + timedelta(hours=1)).isoformat()}
+                now = discord.utils.utcnow()
+                avatar = WEBHOOK_AVATAR_PATH.read_bytes()
+                webhook = await channel.create_webhook(name=WEBHOOK_NAME, avatar=avatar, reason=f"Permanent editor webhook requested by staff member {interaction.user.id}")
+                record = {"guild_id": guild.id, "channel_id": channel.id, "creator_id": interaction.user.id, "created_at": now.isoformat()}
                 records[str(webhook.id)] = record
                 try:
                     self.write(records)
-                    await self.audit(log_channel, webhook.id, record, "Temporary Webhook Created")
+                    await self.audit(log_channel, webhook.id, record, "Webhook Created")
                 except (OSError, discord.HTTPException):
                     try:
-                        await webhook.delete(reason="Temporary webhook creation could not be persisted or logged")
+                        await webhook.delete(reason="Webhook creation could not be persisted or logged")
                     except discord.NotFound:
                         pass
                     except discord.HTTPException:
-                        logger.error("Could not revoke undisclosed temporary webhook %s; check the channel's integrations.", webhook.id)
+                        logger.error("Could not revoke undisclosed webhook %s; check the channel's integrations.", webhook.id)
                         raise
                     records.pop(str(webhook.id))
                     self.write(records)
                     raise
-            expiry = datetime.fromisoformat(record["expires_at"])
             await interaction.followup.send(
-                f"Temporary webhook for {channel.mention}; expires {discord.utils.format_dt(expiry, 'R')} ({discord.utils.format_dt(expiry)}).\n"
+                f"Furry Services webhook for {channel.mention}. This webhook does not expire.\n"
                 f"`{webhook.url}`\n"
-                "Paste this into Message Studio. Keep it private: anyone with this URL can use it until the webhook is deleted. Posted messages remain after expiry.",
+                "Paste this into Message Studio. Keep it private: anyone with this URL can use it. Keep the same webhook to edit its older messages; deleting it removes that access.",
                 ephemeral=True, allowed_mentions=discord.AllowedMentions.none(),
             )
         except (OSError, ValueError, KeyError, TypeError, discord.HTTPException):
-            await interaction.followup.send("Could not create or deliver the temporary webhook. Check the bot's permissions, Random Logs, and expiry-record storage. No webhook URL has been posted publicly.", ephemeral=True)
-
-    async def expire_due(self):
-        async with self.lock:
-            records = self.read()
-            for webhook_id, record in list(records.items()):
-                if datetime.fromisoformat(record["expires_at"]) > discord.utils.utcnow():
-                    continue
-                try:
-                    webhook = await self.client.fetch_webhook(int(webhook_id))
-                    if webhook.guild_id != record["guild_id"]:
-                        logger.error("Temporary webhook %s no longer matches its recorded server; cleanup requires attention.", webhook_id)
-                        continue
-                    await webhook.delete(reason="Temporary Message Studio webhook expired after one hour")
-                except discord.NotFound:
-                    pass
-                except discord.HTTPException:
-                    logger.warning("Could not delete expired temporary webhook %s; retrying on the next cleanup.", webhook_id)
-                    continue
-                records.pop(webhook_id)
-                self.write(records)
-                guild = self.client.get_guild(record["guild_id"])
-                if guild is not None:
-                    try:
-                        await self.audit(await self.log_channel(guild), webhook_id, record, "Temporary Webhook Expired")
-                    except (ValueError, discord.HTTPException):
-                        logger.warning("Could not log expiry of temporary webhook %s.", webhook_id)
-
-    @tasks.loop(seconds=15)
-    async def cleanup(self):
-        try:
-            await self.expire_due()
-        except (OSError, ValueError, KeyError, TypeError):
-            logger.error("Could not read or update temporary webhook expiry records; cleanup will retry.")
+            await interaction.followup.send("Could not create or deliver the webhook. Check the bot's permissions, Random Logs, the Furry Services logo file, and webhook-record storage. No webhook URL has been posted publicly.", ephemeral=True)
 
     async def start(self):
-        if not self.cleanup.is_running():
-            self.cleanup.start()
+        try:
+            async with self.lock:
+                if self.path.exists():
+                    self.write(self.read())
+        except (OSError, ValueError, KeyError, TypeError):
+            logger.error("Could not migrate webhook records to non-expiring storage. No webhooks were deleted.")
 
 
 def register(client):
     service = TemporaryWebhooks(client)
 
-    @client.tree.command(name="creat_temp_webhook", description="Create a private webhook for a channel that expires after one hour", guild=config.GUILD_ID)
     @app_commands.guild_only()
-    @app_commands.describe(channel="Channel where the temporary webhook can post")
+    @app_commands.describe(channel="Channel where the permanent webhook can post")
     @app_commands.checks.cooldown(1, 60, key=lambda interaction: (interaction.guild_id, interaction.user.id))
-    async def creat_temp_webhook(interaction: discord.Interaction, channel: discord.TextChannel):
+    async def get_webhook(interaction: discord.Interaction, channel: discord.TextChannel):
         await service.create(interaction, channel)
 
-    @creat_temp_webhook.error
     async def temporary_webhook_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
-        message = "Wait one minute between temporary webhook requests." if isinstance(error, app_commands.CommandOnCooldown) else "The temporary webhook command failed. Contact an administrator."
+        message = f"Please wait {max(1, math.ceil(error.retry_after))} seconds before requesting a webhook again." if isinstance(error, app_commands.CommandOnCooldown) else "The webhook command failed. Contact an administrator."
         if interaction.response.is_done():
             await interaction.followup.send(message, ephemeral=True)
         else:
             await interaction.response.send_message(message, ephemeral=True)
+
+    for name in ("get_webhook", "creat_temp_webhook"):
+        command = client.tree.command(name=name, description="Get or create a permanent Furry Services webhook for a channel", guild=config.GUILD_ID)(get_webhook)
+        command.error(temporary_webhook_error)
 
     client.add_listener(service.start, "on_ready")
     return service

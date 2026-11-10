@@ -609,6 +609,26 @@ drive_request_description = (
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# region Webhook permissions
+WEBHOOK_PERMISSIONS = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_TRACKERS_MANAGER_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+WEBHOOK_PERMISSIONS_USER_ID = [
+    496722557454778368
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
 # region mod comand permissions
 # region timeout command permissions
 TIMEOUT_PERMISSION = [

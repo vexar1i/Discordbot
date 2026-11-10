@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <title>Furry Services Message Studio</title>
   <meta name="theme-color" content="#28262e">
-  <link rel="icon" type="image/png" href="furry-services-logo.png">
+  <link rel="icon" type="image/png" href="https://i.postimg.cc/B6LTHtX9/Default-no-text.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -37,7 +37,7 @@
 </head>
 <body>
   <header class="header">
-    <div class="brand"><div class="brandmark"><img src="furry-services-logo.png" alt="Furry Services logo" width="58" height="58"></div><div><h1>Furry Services <span>Message Studio</span></h1><small>DISCORD / WEBHOOK EDITOR</small></div></div>
+    <div class="brand"><div class="brandmark"><img src="https://i.postimg.cc/B6LTHtX9/Default-no-text.png" onerror="this.onerror=null;this.src='furry-services-logo.png';" alt="Furry Services logo" width="58" height="58"></div><div><h1>Furry Services <span>Message Studio</span></h1><small>DISCORD / WEBHOOK EDITOR</small></div></div>
     <div class="actions"><span class="save-status" id="save-status" role="status">Local draft</span><div class="appearance"><button class="icon" id="theme-toggle" title="Switch to dark mode" aria-label="Switch to dark mode" aria-pressed="false"><i data-lucide="moon"></i></button><button class="icon" id="themes" title="Customize themes" aria-label="Customize themes"><i data-lucide="palette"></i></button></div><button id="import"><i data-lucide="upload"></i>Import JSON</button><button id="export"><i data-lucide="download"></i>Export JSON</button><button class="primary" id="submit"><i data-lucide="send"></i><span id="submit-label">Send message</span></button></div>
   </header>
   <main class="workspace">
@@ -64,14 +64,14 @@
       </div>
       <div class="section-heading"><h2>Embeds <span class="count" id="embed-count"></span></h2><button id="add-embed"><i data-lucide="plus"></i>Add embed</button></div>
       <div id="embed-editors"></div>
-      <div class="bottom-tools"><button id="json"><i data-lucide="braces"></i>JSON data</button><button id="clear"><i data-lucide="rotate-ccw"></i>Reset draft</button></div>
+      <div class="bottom-tools"><button id="json"><i data-lucide="braces"></i>JSON data</button><button id="default-message"><i data-lucide="file-text"></i>Default message</button><button id="clear"><i data-lucide="rotate-ccw"></i>Reset draft</button></div>
     </section>
     <aside class="preview-pane" aria-label="Message preview">
       <div class="preview-sticky">
         <div class="section-heading"><h2>Preview</h2><span class="live">LIVE</span></div>
         <div class="discord">
           <div class="channel-bar"><span class="hash">#</span><span id="preview-channel">announcements</span></div>
-          <div class="preview-message"><div class="avatar"><img src="furry-services-logo.png" alt="Furry Services" width="36" height="36"></div><div><div class="message-meta"><span class="bot-name">Furry Services</span><span class="bot-tag">APP</span><span class="time">Today at 12:00</span></div><div class="message-text markdown" id="preview-content"></div><div id="preview-embeds"></div></div></div>
+          <div class="preview-message"><div class="avatar"><img src="https://i.postimg.cc/B6LTHtX9/Default-no-text.png" onerror="this.onerror=null;this.src='furry-services-logo.png';" alt="Furry Services" width="36" height="36"></div><div><div class="message-meta"><span class="bot-name">Furry Services</span><span class="bot-tag">APP</span><span class="time">Today at 12:00</span></div><div id="preview-content" class="message-text markdown"></div><div id="preview-embeds"></div></div></div>
         </div>
         <div class="preview-bottom"><span id="preview-total">0 / 6000 embed characters</span><span id="preview-mode">NEW MESSAGE</span></div>
         <div id="validation" class="validation" role="status"></div>
@@ -95,7 +95,7 @@
     <div id="dialog-status" class="dialog-status" role="status"></div>
     <div class="actions"><button id="download"><i data-lucide="download"></i>Download JSON</button><button id="apply" hidden>Apply JSON</button><button class="primary" id="copy"><i data-lucide="copy"></i>Copy JSON</button></div>
   </dialog>
-  <dialog id="reset-dialog" aria-labelledby="reset-title"><div class="dialog-heading"><h2 id="reset-title">Reset this draft?</h2></div><p>The current message and its saved local draft will be cleared.</p><div class="actions"><button id="cancel-reset">Cancel</button><button class="primary" id="confirm-reset">Reset draft</button></div></dialog>
+  <dialog id="reset-dialog" aria-labelledby="reset-title"><div class="dialog-heading"><h2 id="reset-title">Reset this draft?</h2></div><p id="reset-description">The current message and its saved local draft will be cleared.</p><div class="actions"><button id="cancel-reset">Cancel</button><button class="primary" id="confirm-reset">Reset draft</button></div></dialog>
   <div id="toast" role="status" hidden></div>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
@@ -104,10 +104,11 @@
     'use strict';
     const $ = id => document.getElementById(id);
     const draftKey = 'discord-message-studio-v1';
-    const fresh = () => ({content:'',embeds:[{title:'Furry Services announcement',description:'The latest news and updates from Furry Services.',color:0xb6a170,footer:{text:'Furry Services'}}],channel_id:'',message_id:'',thread_id:'',thread_name:'',mention_users:false,mention_roles:false,mode:'send'});
+    const fresh = () => ({content:'Importand comand:\n`/get_webhook channel:`',embeds:[{title:'UwU',description:'You can use the right field to edit the message and get the webhook with\n`/get_webhook channel:`',color:0xb6a170}],channel_id:'',message_id:'',thread_id:'',thread_name:'',mention_users:false,mention_roles:false,mode:'send'});
     let state = fresh();
     let toastTimer;
     let requestBusy = false;
+    let resetToDefault = false;
     const icons = () => globalThis.lucide?.createIcons();
     const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const safeURL = value => {try {const url = new URL(value);return ['http:','https:'].includes(url.protocol) ? url.href : '';} catch {return '';}};
@@ -149,9 +150,12 @@
     function markCustomTheme(){if(themeDraftId==='default'){themeDraftId='new';themeDraft.name='My theme';$('theme-name').value=themeDraft.name;$('saved-theme').value='new';}}
     function readThemeFile(raw){if(new TextEncoder().encode(raw).length>16384)throw Error('Theme files must be smaller than 16 KB.');return validateTheme(JSON.parse(raw));}
     function exportThemeData(){const value={...themeDraft,name:$('theme-name').value};return validateTheme(value);}
+    function themeInputsValid(){return [...$('theme-dialog').querySelectorAll('input')].every(node=>node.reportValidity());}
+    function closeThemes(){appearance.mode=themeOriginalMode;applyTheme();$('theme-dialog').close();}
     $('theme-toggle').onclick=()=>{appearance.mode=appearance.mode==='dark'?'light':'dark';applyTheme();saveAppearance();};
     $('themes').onclick=()=>{themeOriginalMode=appearance.mode;paletteMode=appearance.mode;themeDraftId=appearance.active;themeDraft=structuredClone(activeTheme());themeStatus('');renderThemeEditor();$('theme-dialog').showModal();};
-    $('close-themes').onclick=()=>$('theme-dialog').close();
+    $('close-themes').onclick=closeThemes;
+    $('theme-dialog').addEventListener('cancel',event=>{event.preventDefault();closeThemes();});
     $('theme-dialog').addEventListener('close',()=>{appearance.mode=themeOriginalMode;applyTheme();});
     $('saved-theme').onchange=event=>{themeDraftId=event.target.value;themeDraft=structuredClone(themeDraftId==='new'?activeTheme():themeDraftId==='default'?defaultTheme:appearance.custom.find(entry=>entry.id===themeDraftId).theme);if(themeDraftId==='new')themeDraft.name='My theme';themeStatus('');renderThemeEditor();};
     $('new-theme').onclick=()=>{themeDraftId='new';themeDraft=structuredClone(themeDraft);themeDraft.name='My theme';themeStatus('');renderThemeEditor();};
@@ -166,18 +170,18 @@
     $('reset-palette').onclick=()=>{markCustomTheme();themeDraft.palettes[paletteMode]=structuredClone(defaultTheme.palettes[paletteMode]);themeStatus('');renderThemeEditor();};
     $('save-theme').onclick=()=>{
       try{
-        if(!$('theme-dialog').reportValidity())return;
+        if(!themeInputsValid())return;
         const theme=exportThemeData();
         if(appearance.custom.some(entry=>entry.id!==themeDraftId&&entry.theme.name.toLowerCase()===theme.name.toLowerCase())||(themeDraftId!=='default'&&theme.name.toLowerCase()===defaultTheme.name.toLowerCase()))throw Error('Choose a different theme name.');
-        if(themeDraftId==='new'){themeDraftId=crypto.randomUUID();appearance.custom.push({id:themeDraftId,theme});}
+        if(themeDraftId==='new'){if(appearance.custom.length>=100)throw Error('At most 100 themes can be saved. Delete a theme before adding another.');themeDraftId=crypto.randomUUID();appearance.custom.push({id:themeDraftId,theme});}
         else if(themeDraftId!=='default')appearance.custom.find(entry=>entry.id===themeDraftId).theme=theme;
-        appearance.active=themeDraftId;appearance.mode=paletteMode;themeOriginalMode=paletteMode;const saved=saveAppearance();applyTheme();$('theme-dialog').close();toast(saved?'Theme saved':'Theme applied for this session; browser storage unavailable');
+        appearance.active=themeDraftId;appearance.mode=paletteMode;themeOriginalMode=paletteMode;const saved=saveAppearance();closeThemes();toast(saved?'Theme saved':'Theme applied for this session; browser storage unavailable');
       }catch(error){themeStatus(error.message,true);}
     };
     $('delete-theme').onclick=()=>{appearance.custom=appearance.custom.filter(entry=>entry.id!==themeDraftId);appearance.active='default';themeDraftId='default';themeDraft=structuredClone(defaultTheme);saveAppearance();renderThemeEditor();themeStatus('Theme deleted.');};
     $('import-theme').onclick=()=>$('theme-file').click();
     $('theme-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>16384)throw Error('Theme files must be smaller than 16 KB.');const imported=readThemeFile(await file.text());themeDraftId=appearance.custom.find(entry=>entry.theme.name.toLowerCase()===imported.name.toLowerCase())?.id||'new';if(imported.name.toLowerCase()===defaultTheme.name.toLowerCase())imported.name+=' (imported)';themeDraft=imported;renderThemeEditor();themeStatus('Theme imported. Save theme to keep it.');}catch(error){themeStatus(error.message,true);}event.target.value='';};
-    $('export-theme').onclick=()=>{try{if(!$('theme-dialog').reportValidity())return;const theme=exportThemeData();const url=URL.createObjectURL(new Blob([JSON.stringify(theme,null,2)],{type:'application/json'}));const anchor=document.createElement('a');anchor.href=url;anchor.download=theme.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-theme.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);themeStatus('Theme exported.');}catch(error){themeStatus(error.message,true);}};
+    $('export-theme').onclick=()=>{try{if(!themeInputsValid())return;const theme=exportThemeData();const url=URL.createObjectURL(new Blob([JSON.stringify(theme,null,2)],{type:'application/json'}));const anchor=document.createElement('a');anchor.href=url;anchor.download=theme.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-theme.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);themeStatus('Theme exported.');}catch(error){themeStatus(error.message,true);}};
     try{
       const saved=JSON.parse(localStorage.getItem(themeKey)||'null');
       if(saved){if(!['light','dark'].includes(saved.mode)||!Array.isArray(saved.custom)||saved.custom.length>100)throw Error('Invalid appearance settings');const used=new Set();appearance={mode:saved.mode,active:typeof saved.active==='string'?saved.active:'default',custom:saved.custom.map(entry=>{if(typeof entry.id!=='string'||!entry.id||entry.id==='default'||entry.id==='new'||used.has(entry.id))throw Error('Invalid saved theme');used.add(entry.id);return {id:entry.id,theme:validateTheme(entry.theme)};})};if(!appearance.custom.some(entry=>entry.id===appearance.active))appearance.active='default';}
@@ -465,9 +469,25 @@
     $('download').onclick=()=>{
       try {const data=normalize(JSON.parse($('output').value));delete data.mode;const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='furry-services-message.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){$('dialog-status').textContent=error.message;}
     };
-    $('clear').onclick=()=>$('reset-dialog').showModal();$('cancel-reset').onclick=()=>$('reset-dialog').close();
-    $('confirm-reset').onclick=()=>{state={...fresh(),content:'',embeds:[]};sync();save();$('reset-dialog').close();toast('Draft reset');};
-    try {const saved=localStorage.getItem(draftKey);if(saved){const data=JSON.parse(saved);state=normalize(data);if(!state.message_id&&(data.mode==='send'||data.mode==='edit'))state.mode=data.mode;}}catch{$('save-status').textContent='Could not restore local draft';}
+    function confirmDraftReset(useDefault) {
+      resetToDefault=useDefault;
+      $('reset-title').textContent=useDefault?'Load default message?':'Reset this draft?';
+      $('reset-description').textContent=useDefault?'Replace the current draft with the Furry Services default message?':'The current message and its saved local draft will be cleared.';
+      $('confirm-reset').textContent=useDefault?'Load default':'Reset draft';
+      $('reset-dialog').showModal();
+    }
+    $('default-message').onclick=()=>confirmDraftReset(true);
+    $('clear').onclick=()=>confirmDraftReset(false);$('cancel-reset').onclick=()=>$('reset-dialog').close();
+    $('confirm-reset').onclick=()=>{state=resetToDefault?fresh():{...fresh(),content:'',embeds:[]};sync();save();$('reset-dialog').close();toast(resetToDefault?'Default message loaded':'Draft reset');};
+    function isOldStarterDraft(draft) {
+      if(draft.mode!=='send'||draft.content||draft.message_id||draft.channel_id||draft.thread_id||draft.thread_name||draft.mention_users||draft.mention_roles)return false;
+      if(draft.embeds.length===0)return true;
+      if(draft.embeds.length!==1)return false;
+      const starters=[{title:'Your next announcement',description:'Something worth sharing starts here.',color:1272918},{title:'Furry Services announcement',description:'The latest news and updates from Furry Services.',color:0xb6a170,footer:{text:'Furry Services'}}];
+      const embed=cleanEmbed(draft.embeds[0]);
+      return starters.some(starter=>Object.keys(embed).length===Object.keys(starter).length&&Object.entries(starter).every(([key,value])=>JSON.stringify(embed[key])===JSON.stringify(value)));
+    }
+    try {const saved=localStorage.getItem(draftKey);if(saved){const data=JSON.parse(saved);state=normalize(data);if(!state.message_id&&(data.mode==='send'||data.mode==='edit'))state.mode=data.mode;if(isOldStarterDraft(state)){state=fresh();save();}}}catch{$('save-status').textContent='Could not restore local draft';}
     sync();
   </script>
 </body>

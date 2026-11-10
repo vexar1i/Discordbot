@@ -612,6 +612,26 @@ drive_request_description = (
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# region Webhook permissions
+WEBHOOK_PERMISSIONS = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_TRACKERS_MANAGER_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+WEBHOOK_PERMISSIONS_USER_ID = [
+    496722557454778368
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
 # region mod comand permissions
 # region timeout command permissions
 TIMEOUT_PERMISSION = [
@@ -808,8 +828,6 @@ closed_drive_requests_group_id = 1486804348846473326
 # region log channel IDs
 startup_log_channel_id = 1486805269684945066
 random_log_channel_id = 1499910086670291116
-application_log_channel_id = None
-ticket_log_channel_id = None
 
 timeout_log_channel_id = 1486806321473786077
 warn_log_channel_id = 1486805750193061958

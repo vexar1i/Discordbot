@@ -1,3 +1,4 @@
+import math
 import sys
 import traceback
 import discord
@@ -51,26 +52,26 @@ async def on_command_error(ctx, error):
 
 @client.tree.error
 async def on_app_command_error(interaction: discord.Interaction, error):
+    if isinstance(error, (discord.app_commands.MissingPermissions, discord.app_commands.CommandOnCooldown)):
+        if interaction.response.is_done():
+            return
+        if isinstance(error, discord.app_commands.CommandOnCooldown):
+            seconds = max(1, math.ceil(error.retry_after))
+            message = f"Please wait {seconds} seconds before using this command again."
+        else:
+            message = "You do not have permission to use this command."
+        try:
+            await interaction.response.send_message(message, ephemeral=True)
+        except Exception:
+            pass
+        return
+
     location = (
         f"slash_command:{interaction.data.get('name') if interaction.data else 'unknown'} "
         f"guild:{interaction.guild.name if interaction.guild else 'DM'} "
         f"channel:{interaction.channel.name if interaction.channel else 'unknown'}"
     )
     await dm_error_report(error, location)
-
-    if isinstance(error, discord.app_commands.MissingPermissions):
-        try:
-            await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
-        except Exception:
-            pass
-        return
-
-    if isinstance(error, discord.app_commands.CommandOnCooldown):
-        try:
-            await interaction.response.send_message("Please wait before using this again.", ephemeral=True)
-        except Exception:
-            pass
-        return
 
     try:
         await interaction.response.send_message("An unexpected error occurred. The error was reported.", ephemeral=True)

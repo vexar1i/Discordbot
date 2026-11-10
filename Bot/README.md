@@ -8,7 +8,7 @@ This folder contains the requested modular structure.
 
 ## Discord Message Studio
 
-Open [Message Studio](comands/custom_message/message_editor.html) directly in a browser. All message sending, loading, and editing happens in the HTML through Discord's webhook API. No web server or browser-side bot token is required. The bot only provides the staff-only temporary webhook command described below; it no longer registers message send/edit prefix commands. The editor saves its current draft in local browser storage, but never saves the webhook URL. Fonts, icons, and the sanitized Markdown preview use CDN libraries; without internet access, composition and JSON backups still work with a plain-text preview.
+Open [Message Studio](comands/custom_message/message_editor.html) directly in a browser. All message sending, loading, and editing happens in the HTML through Discord's webhook API. No web server or browser-side bot token is required. The bot only provides the staff-only permanent webhook command described below; it no longer registers message send/edit prefix commands. The editor saves its current draft in local browser storage, but never saves the webhook URL. Fonts, icons, and the sanitized Markdown preview use CDN libraries; without internet access, composition and JSON backups still work with a plain-text preview.
 
 ### Send, load, and edit through a webhook
 
@@ -25,25 +25,35 @@ No bot token is needed, but the webhook URL itself contains a secret token: anyo
 
 Discohook's right-click **Apps > Restore** feature belongs to its installed bot. This standalone webhook editor does not register a Discord context-menu command; its **Load** button provides direct restoration for messages owned by the supplied webhook.
 
-### Temporary staff webhooks
+### Permanent staff webhooks
 
-Run `/creat_temp_webhook channel:#announcements` to create a webhook for the selected text channel with a one-hour lifetime. The command name intentionally matches `creat_temp_webhook`. Restart the bot to register and synchronize the new slash command.
+Run `/get_webhook channel:#announcements` to get your permanent webhook for the selected text channel. If one already exists and its URL is available, the bot privately returns the same URL. Otherwise, when no webhook exists, it creates a new **Furry Services** webhook with the logo avatar. Webhooks do not expire and are never deleted automatically for being old. `/creat_temp_webhook` remains available as a compatibility alias, but also creates permanent webhooks. Fully restart the bot after updating to stop the previous expiry worker and synchronize the command descriptions; reloading config alone is not enough.
 
-Only members with the configured `STAFF_ROLE_ID` or a rank in `ROLE_HIERARCHY` can use this command; Administrator alone does not bypass this staff-role requirement. The sender must be able to view and send messages in the selected channel. The bot needs **Manage Webhooks** there, plus **View Channel**, **Send Messages**, and **Embed Links** in the configured `random_log_channel_id` channel.
+Members can use both webhook commands if they have any role in `WEBHOOK_PERMISSIONS` **or** their user ID is in `WEBHOOK_PERMISSIONS_USER_ID`. These lists live in the active [config.py](config.py); the user-ID list is optional and can be empty. Administrator and general staff roles do not bypass the lists. Authorization is checked before creating a webhook or returning an existing URL. The sender must still be able to view and send messages in the selected channel. The bot needs **Manage Webhooks** there, plus **View Channel**, **Send Messages**, and **Embed Links** in the configured `random_log_channel_id` channel.
 
-The webhook URL is delivered only in an ephemeral response. Creation and expiry are logged in Random Logs with the requesting staff member, destination channel, webhook ID, and expiry time. Logs and expiry records never contain the secret URL. Creation is rolled back if its expiry cannot be saved or its creation cannot be logged. Requests are limited to one per minute per user, with at most one tracked webhook per user and channel at a time.
+The webhook URL is delivered only in an ephemeral response. Creation and URL retrieval are logged in Random Logs with the requesting staff member, destination channel, webhook ID, and **Expires: Never (manual deletion only)**. Logs and records never contain the secret URL. A newly created webhook is revoked only if its creation cannot be saved or logged, before its URL is delivered. Retrieval failures never delete existing webhooks. Both command names share a one-request-per-minute cooldown per user, with at most one tracked webhook per user and channel at a time.
 
-Paste the returned URL into Message Studio. Staff-only creation does not make the URL itself staff-only: anyone who obtains it can use the webhook until it is deleted. Keep it private. When the webhook expires, messages already posted remain in Discord, but that webhook can no longer load, send, or edit messages. Export a JSON backup before expiry if needed.
+Run the command again for the same channel if you lose the private response. The bot checks the saved webhook against Discord and returns the existing URL when available. Confirmed-deleted records are removed and replaced, and moved webhooks no longer block their original channel. If an existing webhook's URL cannot be recovered, it is left unchanged to preserve access to its old messages; copy the URL from channel Integrations instead. Permission or network errors do not erase tracking or create a duplicate; check Manage Webhooks permission and retry instead.
 
-Expiry metadata is saved under `Bot/infosaves/temp_webhooks.json`. Cleanup checks every 15 seconds while the bot is online, resumes after restarts, and retries failed deletions. If the bot is offline at expiry, deletion is delayed until it comes back. Discord has no built-in timed webhook expiry, so the bot must retain permission to delete the webhook; administrators can revoke it manually under the channel's Integrations settings if necessary.
+Paste the returned URL into Message Studio. Staff-only creation does not make the URL itself staff-only: anyone who obtains it can use the webhook until an administrator deletes or revokes it. Keep it private. Preserve the same webhook to keep loading and editing its older messages. A replacement webhook cannot edit messages created by a deleted webhook, and deleting the webhook does not remove its posted messages.
+
+Tracking metadata remains in `Bot/infosaves/temp_webhooks.json` for compatibility with existing installations; the filename is historical, not an expiry policy. On startup, existing records are migrated by removing their old `expires_at` fields without deleting or replacing any webhooks, including those whose old deadline has already passed. There is no cleanup timer. Already-deleted webhooks and their original message-editing access cannot be restored by this migration.
 
 ### JSON backups and editing
 
 Select **Export JSON** to view the current message backup, then **Copy JSON** or **Download JSON**. Select **Import JSON** to restore a backup from a file, or **JSON data** to edit the payload and **Apply JSON** to load it into the composer. Backups never include the webhook URL, and exporting or importing JSON does not send anything to Discord. Existing saved drafts and JSON backups remain compatible.
 
-A temporary webhook cannot be used after it is deleted, and a replacement webhook cannot edit its old messages. For long-term message editing, use a persistent webhook. Existing image URLs from Discord may expire. Newly added images use publicly accessible HTTP(S) URLs, not local image uploads. Existing message attachments and interactive buttons are preserved by updates, but are not editable in this tool. Updates replace message content and the full embed list. Components V2 messages cannot be loaded as regular embed messages through the webhook editor.
+Keep the permanent webhook intact for long-term message editing. Existing image URLs from Discord may expire independently of the webhook. Newly added images use publicly accessible HTTP(S) URLs, not local image uploads. Existing message attachments and interactive buttons are preserved by updates, but are not editable in this tool. Updates replace message content and the full embed list. Components V2 messages cannot be loaded as regular embed messages through the webhook editor.
 
 The editor supports up to 10 embeds, 25 fields per embed, author/footer icons, title links, thumbnails, images, timestamps, and JSON editing. It validates Discord's text limits, including the combined 6,000-character embed budget. User/role pings are opt-in; `@everyone` and `@here` are always suppressed. Keep backups private when they contain private message content. Restart the bot after updating to stop registering the removed prefix commands.
+
+### Appearance and custom themes
+
+Use the sun/moon icon in the header to switch between light and dark mode. The first visit follows the browser's preferred color scheme; later visits remember your selection.
+
+Open the palette icon (**Customize themes**) to select a saved theme or create one with **Create theme**. Name the theme, choose **Light palette** or **Dark palette**, and edit the color swatches or hex values. Changes preview immediately; **Save theme** keeps them locally, while Close or Escape discards the preview. Each theme includes both palettes, so the mode switch also works with custom themes. Up to 100 custom themes can be saved; the trash icon deletes the selected custom theme. The built-in Furry Services theme is always available.
+
+Use **Export theme** to download a theme JSON file and **Import theme** to preview a theme from a file, then save it. Theme imports accept only named, versioned Furry Services theme files containing six-digit hex colors for both palettes, with a 16 KB file limit. Files cannot supply arbitrary CSS or scripts. Theme files are separate from message backups and contain neither message content nor webhook credentials. Appearance changes never modify embed colors or message payloads; the Discord preview follows the selected light/dark mode.
 
 Run the isolated tests without logging the bot in:
 

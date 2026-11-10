@@ -3,8 +3,11 @@
 @client.tree.command(name="warn_user", description="Warns a user with a specified reason", guild=GUILD_ID)
 async def warn_user(interaction: discord.Interaction, user: discord.Member, reason: str):
     if interaction.user.guild_permissions.administrator or any(role.id in WARN_PERMISSION for role in interaction.user.roles if role.id is not None):
+        if interaction.user.id == user.id:
+            await interaction.response.send_message("You cannot warn yourself.", ephemeral=True)
+            return
         if not can_moderate_member(interaction.user, user):
-            await interaction.response.send_message("You cannot moderate a staff member with a higher rank than yours.", ephemeral=True)
+            await interaction.response.send_message("You cannot warn the server owner or a staff member with an equal or higher rank than yours.", ephemeral=True)
             return
         # getting curent warns of user by looking at the warn log
         curentwarn_nr = 0
@@ -38,8 +41,11 @@ async def warn_user(interaction: discord.Interaction, user: discord.Member, reas
 @client.tree.command(name="remove_warn", description="Removes a warn from a user", guild=GUILD_ID)
 async def remove_warn(interaction: discord.Interaction, user: discord.Member, warn_number: int):
     if interaction.user.guild_permissions.administrator or any(role.id in REMOVE_WARN_PERMISSION for role in interaction.user.roles if role.id is not None):
+        if interaction.user.id == user.id:
+            await interaction.response.send_message("You cannot remove your own warnings.", ephemeral=True)
+            return
         if not can_moderate_member(interaction.user, user):
-            await interaction.response.send_message("You cannot moderate a staff member with a higher rank than yours.", ephemeral=True)
+            await interaction.response.send_message("You cannot remove warnings from the server owner or a staff member with an equal or higher rank than yours.", ephemeral=True)
             return
         warn_log_channel = interaction.guild.get_channel(warn_log_channel_id) or client.get_channel(warn_log_channel_id)
         if warn_log_channel and hasattr(warn_log_channel, "history"):

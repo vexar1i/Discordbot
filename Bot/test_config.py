@@ -303,6 +303,9 @@ self_role_button_style = [self_role_button_style_1, self_role_button_style_2, se
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
+# endregion
 # region Role hierarchy list
 ROLE_HIERARCHY = [
     CEO_ROLE_ID,
@@ -609,6 +612,26 @@ drive_request_description = (
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
+# region Webhook permissions
+WEBHOOK_PERMISSIONS = [
+    CEO_ROLE_ID,
+    COO_ROLE_ID,
+    MANAGER_ROLE_ID,
+    JUNIOR_MANAGER_ROLE_ID,
+    HEAD_DISCORD_MOD_ROLE_ID,
+    HEAD_EVENT_TEAM_ROLE_ID,
+    HEAD_DRIVE_MOD_ROLE_ID,
+    HEAD_TRACKERS_MANAGER_ROLE_ID,
+    HEAD_RECRUITER_ROLE_ID,
+    HEAD_WEBSITE_ROLE_ID,
+    HEAD_MEDIA_ROLE_ID
+]
+WEBHOOK_PERMISSIONS_USER_ID = [
+    496722557454778368
+]
+# --------------------------------------------------------------------------------------------
+# endregion
+# --------------------------------------------------------------------------------------------
 # region mod comand permissions
 # region timeout command permissions
 TIMEOUT_PERMISSION = [
@@ -847,6 +870,8 @@ max_pic_of_the_month = 15 # changable via /set_max_potm command (changes in impo
 # --------------------------------------------------------------------------------------------
 # region Staff management
 RECORDS_PATH = Path(__file__).resolve().parent / "infosaves" / "staff.json"
+ACTIVITY_PATH = Path(__file__).resolve().parent / "infosaves" / "activity.json"
+DRIVES_PATH = Path(__file__).resolve().parent / "infosaves" / "drives.json"
 MANAGEMENT_ROLES = [CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID]
 TEAM_MAPPING = [
     [JR_DISCORD_MOD_ROLE_ID, DISCORD_MOD_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID],

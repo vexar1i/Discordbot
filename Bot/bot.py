@@ -55,6 +55,20 @@ def reload_config():
             globals()[name] = value
 
 
+def can_moderate_member(actor: discord.Member, member: discord.Member) -> bool:
+    if actor.guild.id != member.guild.id or actor.id == member.id:
+        return False
+    if member.id == member.guild.owner_id:
+        return False
+    if actor.id == actor.guild.owner_id:
+        return True
+    ranks = {role_id: index for index, role_id in enumerate(config.ROLE_HIERARCHY) if role_id is not None}
+    unranked = len(config.ROLE_HIERARCHY)
+    actor_rank = min((ranks[role.id] for role in actor.roles if role.id in ranks), default=unranked)
+    member_rank = min((ranks[role.id] for role in member.roles if role.id in ranks), default=unranked)
+    return member_rank == unranked or actor_rank < member_rank
+
+
 async def get_or_create_overflow_category(
     guild: discord.Guild,
     category_group_id: int | None,
