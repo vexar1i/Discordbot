@@ -205,7 +205,7 @@ class Client(commands.Bot):
                     color=discord.Color.green()
                 )
                 embed.set_thumbnail(url=f"{thumbnail}")
-                embed.set_footer(text=f"Bot started at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} MET Thanks to Cutie Ashien")
+                embed.set_footer(text=f"Bot started at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} MET Thanks to  Vexari")
                 await channel.send(embed=embed)
             else:
                 print("Bot log channel not found. Cannot send startup message.")
