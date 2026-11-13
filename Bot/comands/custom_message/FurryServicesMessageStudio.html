@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Furry Services Message Studio</title>
+  <meta name="theme-color" content="#28262e">
+  <link rel="icon" type="image/png" href="https://i.postimg.cc/B6LTHtX9/Default-no-text.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:light;--bg:#f5f5f7;--surface:#fff;--ink:#28262e;--muted:#716d79;--line:#dfdde4;--accent:#28262e;--soft:#efedf3;--gold:#b6a170;--focus:#887641;--danger:#b43e3e;--mono:'IBM Plex Mono',monospace;--font:'Manrope',sans-serif}
+    *{box-sizing:border-box;letter-spacing:0}body{margin:0;background:var(--bg);color:var(--ink);font:14px var(--font);line-height:1.55}button,input,textarea,select{font:inherit}button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border:1px solid var(--line);border-radius:6px;padding:8px 13px;background:var(--surface);color:var(--ink);font-weight:700}button:hover{background:#edf1f0}button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--accent);border-color:var(--accent);color:white}.primary:hover{background:#0d5543}.icon{width:32px;min-height:32px;padding:6px;flex-shrink:0}.icon svg{width:16px;height:16px}svg{width:17px;height:17px;flex-shrink:0}button:focus-visible,summary:focus-visible{outline:3px solid #5ba68e;outline-offset:3px}input,textarea{width:100%;border:1px solid var(--line);border-radius:5px;padding:10px 11px;background:white;color:var(--ink);min-width:0}textarea{resize:vertical;min-height:90px;line-height:1.6}input:focus,textarea:focus{outline:2px solid #71ab98;outline-offset:1px}input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}input[type=color]{width:42px;height:40px;padding:3px;flex-shrink:0}label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}label.check{display:flex;align-items:center;gap:8px;margin:0;font-weight:500}.header{background:white;border-bottom:1px solid var(--line);padding:19px 32px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:12px}.brandmark{background:var(--accent);color:white;width:38px;height:38px;border-radius:8px;display:grid;place-items:center}.brandmark svg{width:23px;height:23px}h1{font-size:20px;margin:0;font-weight:800}h2{font-size:15px;margin:0;font-weight:800}.brand small{font-size:11px;color:var(--muted)}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.save-status{font-size:11px;color:var(--muted);margin-right:12px}.workspace{max-width:1512px;margin:auto;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);min-height:calc(100vh - 83px)}.editor{padding:25px 32px 64px;border-right:1px solid var(--line);min-width:0}.section{border-bottom:1px solid var(--line);padding:0 0 23px;margin-bottom:23px}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}.eyebrow{font:11px var(--mono);text-transform:uppercase;color:var(--muted)}.mode{display:flex;gap:3px;padding:4px;background:#e6eaea;border-radius:6px;width:fit-content;margin-bottom:22px}.mode label{margin:0;cursor:pointer;position:relative}.mode input{position:absolute;opacity:0;width:1px}.mode span{display:block;padding:7px 17px;border-radius:4px;font-size:12px}.mode input:checked+span{background:white;box-shadow:0 1px 3px #0001}.mode input:focus-visible+span{outline:2px solid var(--accent)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.row{display:flex;align-items:center;gap:8px}.target-field{margin-top:14px}.target-field .row input{flex:1}.content-label{display:flex;justify-content:space-between}.count{font:11px var(--mono);font-weight:400;color:var(--muted)}.mentions{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px}.embed-editor{border:1px solid var(--line);border-radius:6px;background:var(--surface);margin-bottom:12px;overflow:hidden}.embed-editor>summary{list-style:none;padding:13px 15px;display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:800;min-height:58px}.embed-editor>summary::-webkit-details-marker{display:none}.embed-editor>summary::before{content:'+';font:18px var(--mono);color:var(--muted);width:12px;flex-shrink:0}.embed-editor[open]>summary::before{content:'-';}.swatch{width:10px;height:20px;border-radius:2px;background:var(--accent);flex-shrink:0}.embed-label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.embed-tools{display:flex;gap:2px}.embed-tools button{border:0}.embed-body{border-top:1px solid var(--line);padding:17px}.control{margin-bottom:14px}.subsection{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}.subsection>summary{cursor:pointer;font-size:12px;font-weight:800;padding:3px 0 10px}.field-editor{border-left:2px solid #c8d8d1;padding-left:12px;margin:10px 0 17px}.field-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.field-top label{margin:0}.wide{width:100%}.preview-pane{padding:25px 30px;background:radial-gradient(#bac3be55 .7px,transparent .7px) 0 0/9px 9px;min-width:0}.preview-sticky{position:sticky;top:24px}.live{font:10px var(--mono);color:var(--accent);display:flex;align-items:center;gap:6px}.live::before{content:'';width:6px;height:6px;background:#2c9c75;border-radius:50%}.discord{background:#313338;color:#dbdee1;border:1px solid #27292d;border-radius:6px;min-height:260px;overflow:hidden;box-shadow:0 10px 28px #182b2910}.channel-bar{border-bottom:1px solid #24262a;display:flex;align-items:center;gap:9px;padding:14px 18px;font-size:13px;color:#f2f3f5;font-weight:700}.channel-bar .hash{font-size:23px;color:#949ba4;line-height:1}.preview-message{padding:22px 18px 28px;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px}.avatar{width:36px;height:36px;border-radius:50%;background:#16745c;display:grid;place-items:center;color:white}.avatar svg{width:22px;height:22px}.message-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px}.bot-name{color:#f2f3f5;font-weight:800;font-size:14px}.bot-tag{font:9px var(--font);background:#5865f2;color:white;border-radius:3px;padding:1px 4px}.time{font-size:10px;color:#949ba4;margin-left:3px}.message-text{font-family:var(--font);font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap;margin-bottom:8px}.message-text:empty{display:none}.rendered-embed{background:#2b2d31;border-left:4px solid var(--accent);border-radius:4px;padding:14px;margin-top:8px;font-size:13px;overflow:hidden;overflow-wrap:anywhere;min-width:0}.embed-main{display:flow-root}.embed-thumb{float:right;width:70px;height:70px;object-fit:contain;border-radius:3px;margin:0 0 10px 12px}.embed-author{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#f2f3f5;margin-bottom:8px}.mini-image{width:20px;height:20px;object-fit:cover;border-radius:50%;flex-shrink:0}.embed-title{font-size:15px;font-weight:800;color:#f2f3f5;margin-bottom:7px}.discord a{color:#00a8fc;text-decoration:none}.discord a:hover{text-decoration:underline}.markdown{overflow-wrap:anywhere}.markdown p{margin:0 0 8px}.markdown p:last-child{margin-bottom:0}.markdown h1,.markdown h2,.markdown h3{font-size:15px;margin:8px 0 4px}.markdown pre{white-space:pre-wrap;background:#1e1f22;padding:8px;border-radius:4px}.markdown code{font-family:var(--mono);font-size:11px;background:#1e1f22}.markdown blockquote{margin:4px 0;padding-left:10px;border-left:3px solid #64676e}.markdown img{max-width:100%}.embed-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:12px;clear:both}.preview-field{grid-column:1/-1;min-width:0}.preview-field.inline{grid-column:auto}.preview-field strong{display:block;font-size:12px;color:#f2f3f5;margin-bottom:3px}.embed-image{max-width:100%;max-height:300px;display:block;object-fit:contain;border-radius:4px;margin-top:15px}.embed-footer{display:flex;align-items:center;gap:7px;font-size:10px;margin-top:14px;color:#c4c9ce}.preview-bottom{display:flex;justify-content:space-between;gap:10px;margin-top:15px;color:var(--muted);font:10px var(--mono)}.validation{margin-top:20px;font-size:12px;white-space:pre-line}.validation.error{color:var(--danger)}.empty-preview{color:#949ba4;font-size:12px;padding:15px 0}.notice{font-size:12px;color:var(--muted);margin:10px 0 0}.bottom-tools{display:flex;justify-content:space-between;gap:10px;margin-top:22px}dialog{border:1px solid var(--line);border-radius:8px;padding:24px;max-width:650px;width:calc(100% - 32px);max-height:90vh;color:var(--ink);box-shadow:0 24px 80px #0003}dialog::backdrop{background:#101b2280;backdrop-filter:blur(3px)}.dialog-heading{display:flex;justify-content:space-between;gap:15px;align-items:center;margin-bottom:18px}dialog textarea{font:12px/1.7 var(--mono);min-height:200px;background:#f6f8f7}dialog .actions{justify-content:flex-end;margin-top:18px}.dialog-status{font-size:12px;color:var(--muted);white-space:pre-line;margin-top:10px}.dialog-status.error{color:var(--danger)}#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;border-radius:6px;padding:10px 18px;max-width:calc(100% - 32px);font-size:12px;z-index:10}body:has(dialog[open]){overflow:hidden}[hidden]{display:none!important}.warning{color:var(--danger)}
+    .header{border-top:3px solid var(--gold);background:linear-gradient(110deg,#fff 70%,#f0eef4)}
+    .brand{min-width:0}.brand>div:last-child{min-width:0}.brand h1{line-height:1.35;overflow-wrap:anywhere}.brand h1 span{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-top:2px}.brand small{display:block;margin-top:4px;font:10px var(--mono)}
+    .brandmark{width:64px;height:64px;padding:3px;flex-shrink:0;background:#151419;border:1px solid #d5c69e}.brandmark img{display:block;width:100%;height:100%;object-fit:contain}
+    button:hover{background:var(--soft)}.primary:hover{background:#41404a}.primary{box-shadow:inset 0 -2px 0 #b6a17066}
+    button:focus-visible,summary:focus-visible{outline-color:var(--focus)}input:focus,textarea:focus{outline-color:var(--focus)}input[type=checkbox]{accent-color:var(--accent)}
+    .mode{background:#e8e6ed}.preview-pane{background:radial-gradient(#9991a333 .7px,transparent .7px) 0 0/9px 9px}.live{color:#73602f}.live::before{background:var(--gold)}
+    .swatch{background:var(--gold)}.field-editor{border-left-color:#d5c69e}.avatar{background:#151419}.avatar img{object-fit:contain}
+    .connection{padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--line)}.connection .grid{margin-top:14px}.request-status{font-size:12px;overflow-wrap:anywhere;margin-top:12px;min-height:19px}.request-status.error{color:var(--danger)}.request-status a{color:var(--accent)}.secret input{font-family:var(--mono);font-size:12px}.avatar img{width:100%;height:100%;object-fit:contain;border-radius:50%}
+    @media(min-width:1500px){.header{padding-left:max(32px,calc((100vw - 1448px)/2));padding-right:max(32px,calc((100vw - 1448px)/2))}}
+    @media(max-width:980px){.workspace{grid-template-columns:minmax(0,1fr) minmax(0,.9fr)}.editor,.preview-pane{padding-left:20px;padding-right:20px}.header{padding:16px 20px}.save-status{display:none}.embed-tools{gap:0}.embed-editor>summary{flex-wrap:wrap}.embed-tools{margin-left:auto}}
+    @media(max-width:730px){.workspace{display:flex;flex-direction:column}.editor{border-right:0;padding:20px 16px 28px}.preview-pane{padding:24px 16px 40px;border-top:1px solid var(--line)}.preview-sticky{position:static}.header{padding:14px 16px;flex-wrap:wrap;gap:13px}.header>.actions{width:100%}.header>.actions button{flex:1}.brand small{display:none}.grid{grid-template-columns:1fr}.embed-editor>summary{padding:11px}.embed-tools .icon{width:28px}.preview-message{padding:18px 12px;grid-template-columns:30px minmax(0,1fr);gap:9px}.avatar{width:30px;height:30px}.embed-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.embed-thumb{width:55px;height:55px}.bottom-tools{flex-wrap:wrap}.mode{width:100%}.mode label{flex:1;text-align:center}dialog{padding:18px}.section-heading{gap:6px}.header h1{font-size:19px}}
+    .header{flex-wrap:wrap}.header>.actions{margin-left:auto}.appearance{display:flex;gap:6px;flex-shrink:0}.appearance button{width:38px;min-height:38px;flex:none!important}
+    .header{background:linear-gradient(110deg,var(--surface) 70%,var(--soft))}.mode{background:var(--soft)}.mode input:checked+span{background:var(--surface)}
+    input,textarea,select,dialog{background:var(--surface);color:var(--ink)}select{width:100%;padding:10px;border:1px solid var(--line);border-radius:5px;min-width:0}select:focus-visible{outline:2px solid var(--focus)}dialog textarea{background:var(--bg)}
+    .primary{color:var(--accent-ink,#ffffff)}.primary:hover{background:var(--accent);filter:brightness(1.12)}.primary:focus-visible{outline-color:var(--focus)}.live{color:var(--ink)}.field-editor{border-color:var(--gold)}
+    .preview-pane{background-color:var(--bg);background-image:radial-gradient(var(--line) .7px,transparent .7px)}.theme-colors{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}.theme-color label{margin-bottom:5px}.theme-color .row input[type=text]{font:12px var(--mono)}.theme-tabs{margin-top:18px}.theme-status{font-size:12px;min-height:20px;color:var(--muted);white-space:pre-line}.theme-status.error{color:var(--danger)}.theme-controls{display:flex;align-items:center;gap:8px}.theme-controls select{flex:1}#theme-dialog{max-width:680px}#theme-dialog .actions{justify-content:space-between}#theme-dialog .actions>div{display:flex;flex-wrap:wrap;gap:8px}
+    html[data-color-mode=light]{--discord-bg:#ffffff;--discord-panel:#f2f3f5;--discord-ink:#313338;--discord-heading:#060607;--discord-muted:#626873;--discord-line:#e3e5e8;--discord-code:#e3e5e8;--discord-link:#006ce7}
+    html[data-color-mode=dark]{--discord-bg:#313338;--discord-panel:#2b2d31;--discord-ink:#dbdee1;--discord-heading:#f2f3f5;--discord-muted:#949ba4;--discord-line:#24262a;--discord-code:#1e1f22;--discord-link:#00a8fc}
+    .discord{background:var(--discord-bg);color:var(--discord-ink);border-color:var(--discord-line)}.channel-bar{border-color:var(--discord-line);color:var(--discord-heading)}.channel-bar .hash,.time{color:var(--discord-muted)}.bot-name,.embed-title,.embed-author,.preview-field strong{color:var(--discord-heading)}.rendered-embed{background:var(--discord-panel)}.embed-footer{color:var(--discord-muted)}.discord a{color:var(--discord-link)}.markdown pre,.markdown code{background:var(--discord-code)}
+    @media(max-width:460px){.theme-colors{grid-template-columns:1fr}#theme-dialog .actions{gap:10px}.header>.actions{gap:6px}.appearance{margin-left:auto}.header>.actions>button{padding-left:9px;padding-right:9px;font-size:12px}}
+    @media(prefers-reduced-motion:no-preference){.workspace{animation:appear .35s ease-out}@keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand"><div class="brandmark"><img src="https://i.postimg.cc/B6LTHtX9/Default-no-text.png" onerror="this.onerror=null;this.src='furry-services-logo.png';" alt="Furry Services logo" width="58" height="58"></div><div><h1>Furry Services <span>Message Studio</span></h1><small>DISCORD / WEBHOOK EDITOR</small></div></div>
+    <div class="actions"><span class="save-status" id="save-status" role="status">Local draft</span><div class="appearance"><button class="icon" id="theme-toggle" title="Switch to dark mode" aria-label="Switch to dark mode" aria-pressed="false"><i data-lucide="moon"></i></button><button class="icon" id="themes" title="Customize themes" aria-label="Customize themes"><i data-lucide="palette"></i></button></div><button id="import"><i data-lucide="upload"></i>Import JSON</button><button id="export"><i data-lucide="download"></i>Export JSON</button><button class="primary" id="submit"><i data-lucide="send"></i><span id="submit-label">Send message</span></button></div>
+  </header>
+  <main class="workspace">
+    <section class="editor" aria-label="Message editor">
+      <div class="connection">
+        <div class="section-heading"><h2>Webhook connection</h2><span class="eyebrow">DIRECT TO DISCORD</span></div>
+        <label for="webhook-url">Webhook URL <span class="count">/ secret, never saved</span></label>
+        <div class="row secret"><input id="webhook-url" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..." aria-describedby="request-status"><button class="icon" id="reveal-webhook" title="Show webhook URL" aria-label="Show webhook URL"><i data-lucide="eye"></i></button><button class="icon" id="disconnect" title="Clear webhook URL" aria-label="Clear webhook URL"><i data-lucide="unplug"></i></button></div>
+        <div class="grid"><div><label for="thread-id">Thread ID <span class="count">/ optional</span></label><input id="thread-id" inputmode="numeric" autocomplete="off" placeholder="Thread ID"></div><div><label for="thread-name">New thread name <span class="count">/ forum posts</span></label><input id="thread-name" maxlength="100" placeholder="Optional new forum post"></div></div>
+        <div id="request-status" class="request-status" role="status"></div>
+      </div>
+      <div class="section">
+        <div class="section-heading"><h2>Message</h2><span class="eyebrow">01 / Compose</span></div>
+        <div class="mode" role="group" aria-label="Message mode">
+          <label><input type="radio" name="mode" value="send" checked><span>New message</span></label>
+          <label><input type="radio" name="mode" value="edit"><span>Edit existing</span></label>
+        </div>
+        <div class="target-field" id="target-field"><label for="message-ref">Message ID or message link <span class="count">/ set to edit, leave empty to send</span></label><div class="row"><input id="message-ref" autocomplete="off" placeholder="Message ID or https://discord.com/channels/..."><button id="load" title="Load a message sent by this webhook"><i data-lucide="download"></i>Load</button></div></div>
+      </div>
+      <div class="section">
+        <div class="content-label"><label for="content">Message content</label><span class="count" id="content-count">0 / 2000</span></div>
+        <textarea id="content" rows="4" placeholder="Message text outside the embeds..."></textarea>
+        <div class="mentions"><label class="check"><input type="checkbox" id="mention-users">Allow user pings</label><label class="check"><input type="checkbox" id="mention-roles">Allow role pings</label></div>
+      </div>
+      <div class="section-heading"><h2>Embeds <span class="count" id="embed-count"></span></h2><button id="add-embed"><i data-lucide="plus"></i>Add embed</button></div>
+      <div id="embed-editors"></div>
+      <div class="bottom-tools"><button id="json"><i data-lucide="braces"></i>JSON data</button><button id="default-message"><i data-lucide="file-text"></i>Default message</button><button id="clear"><i data-lucide="rotate-ccw"></i>Reset draft</button></div>
+    </section>
+    <aside class="preview-pane" aria-label="Message preview">
+      <div class="preview-sticky">
+        <div class="section-heading"><h2>Preview</h2><span class="live">LIVE</span></div>
+        <div class="discord">
+          <div class="channel-bar"><span class="hash">#</span><span id="preview-channel">announcements</span></div>
+          <div class="preview-message"><div class="avatar"><img src="https://i.postimg.cc/B6LTHtX9/Default-no-text.png" onerror="this.onerror=null;this.src='furry-services-logo.png';" alt="Furry Services" width="36" height="36"></div><div><div class="message-meta"><span class="bot-name">Furry Services</span><span class="bot-tag">APP</span><span class="time">Today at 12:00</span></div><div id="preview-content" class="message-text markdown"></div><div id="preview-embeds"></div></div></div>
+        </div>
+        <div class="preview-bottom"><span id="preview-total">0 / 6000 embed characters</span><span id="preview-mode">NEW MESSAGE</span></div>
+        <div id="validation" class="validation" role="status"></div>
+      </div>
+    </aside>
+  </main>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <input type="file" id="theme-file" accept=".json,application/json" hidden>
+  <dialog id="theme-dialog" aria-labelledby="theme-title">
+    <div class="dialog-heading"><h2 id="theme-title">Appearance</h2><button class="icon" id="close-themes" title="Cancel theme changes" aria-label="Cancel theme changes"><i data-lucide="x"></i></button></div>
+    <label for="saved-theme">Theme</label><div class="theme-controls"><select id="saved-theme"></select><button class="icon" id="new-theme" title="Create theme" aria-label="Create theme"><i data-lucide="plus"></i></button><button class="icon" id="delete-theme" title="Delete saved theme" aria-label="Delete saved theme"><i data-lucide="trash-2"></i></button></div>
+    <div class="control" style="margin-top:16px"><label for="theme-name">Theme name</label><input id="theme-name" maxlength="60" autocomplete="off"></div>
+    <div class="mode theme-tabs" role="group" aria-label="Theme palette"><label><input type="radio" name="theme-palette" value="light" checked><span>Light palette</span></label><label><input type="radio" name="theme-palette" value="dark"><span>Dark palette</span></label></div>
+    <div id="theme-colors" class="theme-colors"></div>
+    <div id="theme-status" class="theme-status" role="status"></div>
+    <div class="actions"><div><button id="import-theme"><i data-lucide="upload"></i>Import theme</button><button id="export-theme"><i data-lucide="download"></i>Export theme</button></div><div><button id="reset-palette" title="Reset current palette"><i data-lucide="rotate-ccw"></i>Reset palette</button><button class="primary" id="save-theme">Save theme</button></div></div>
+  </dialog>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-heading"><h2 id="dialog-title">Export JSON</h2><button class="icon" id="close-dialog" title="Close" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <label for="output" id="output-label">Message JSON</label><textarea id="output" spellcheck="false" readonly></textarea>
+    <div id="dialog-status" class="dialog-status" role="status"></div>
+    <div class="actions"><button id="download"><i data-lucide="download"></i>Download JSON</button><button id="apply" hidden>Apply JSON</button><button class="primary" id="copy"><i data-lucide="copy"></i>Copy JSON</button></div>
+  </dialog>
+  <dialog id="reset-dialog" aria-labelledby="reset-title"><div class="dialog-heading"><h2 id="reset-title">Reset this draft?</h2></div><p id="reset-description">The current message and its saved local draft will be cleared.</p><div class="actions"><button id="cancel-reset">Cancel</button><button class="primary" id="confirm-reset">Reset draft</button></div></dialog>
+  <div id="toast" role="status" hidden></div>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.7/dist/purify.min.js"></script>
+  <script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const draftKey = 'discord-message-studio-v1';
+    const fresh = () => ({content:'Importand comand:\n`/get_webhook channel:`',embeds:[{title:'UwU',description:'You can use the right field to edit the message and get the webhook with\n`/get_webhook channel:`',color:0xb6a170}],channel_id:'',message_id:'',thread_id:'',thread_name:'',mention_users:false,mention_roles:false,mode:'send'});
+    let state = fresh();
+    let toastTimer;
+    let requestBusy = false;
+    let resetToDefault = false;
+    const icons = () => globalThis.lucide?.createIcons();
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    const safeURL = value => {try {const url = new URL(value);return ['http:','https:'].includes(url.protocol) ? url.href : '';} catch {return '';}};
+    const themeKey='furry-services-appearance-v1';
+    const themeTokens={bg:'Page background',surface:'Panels & inputs',ink:'Text',muted:'Secondary text',line:'Borders',accent:'Buttons',soft:'Hover & selected',gold:'Brand accent',focus:'Focus outline',danger:'Errors'};
+    const defaultTheme={format:'furry-services-theme',version:1,name:'Furry Services',palettes:{light:{bg:'#f5f5f7',surface:'#ffffff',ink:'#28262e',muted:'#716d79',line:'#dfdde4',accent:'#28262e',soft:'#efedf3',gold:'#b6a170',focus:'#887641',danger:'#b43e3e'},dark:{bg:'#17171c',surface:'#222228',ink:'#f0eff4',muted:'#b0adb9',line:'#3c3a45',accent:'#c9b57d',soft:'#303039',gold:'#c9b57d',focus:'#ddc98e',danger:'#ff9999'}}};
+    let appearance={mode:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',active:'default',custom:[]};
+    let themeDraft=structuredClone(defaultTheme),themeDraftId='default',paletteMode=appearance.mode,themeOriginalMode=appearance.mode;
+    function validateTheme(value) {
+      if(!value||value.format!=='furry-services-theme'||value.version!==1||typeof value.name!=='string'||!value.name.trim()||value.name.length>60)throw Error('Choose a valid Furry Services theme JSON file with a name of 1-60 characters.');
+      const clean={format:'furry-services-theme',version:1,name:value.name.trim(),palettes:{}};
+      for(const mode of ['light','dark']){
+        const colors=value.palettes?.[mode];if(!colors||typeof colors!=='object'||Array.isArray(colors))throw Error('Theme must contain both light and dark palettes.');
+        clean.palettes[mode]={};
+        for(const key of Object.keys(themeTokens)){if(typeof colors[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(colors[key]))throw Error(`${mode}: ${themeTokens[key]} must be a #RRGGBB color.`);clean.palettes[mode][key]=colors[key].toLowerCase();}
+      }
+      return clean;
+    }
+    function activeTheme(){return appearance.custom.find(entry=>entry.id===appearance.active)?.theme||defaultTheme;}
+    function applyTheme(theme=activeTheme(),mode=appearance.mode) {
+      const root=document.documentElement;root.dataset.colorMode=mode;root.style.colorScheme=mode;
+      for(const [key,value] of Object.entries(theme.palettes[mode]))root.style.setProperty('--'+key,value);
+      const hex=theme.palettes[mode].accent.slice(1);
+      const rgb=[0,2,4].map(position=>{const value=parseInt(hex.slice(position,position+2),16)/255;return value<=0.04045?value/12.92:((value+0.055)/1.055)**2.4;});
+      const luminance=rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
+      root.style.setProperty('--accent-ink',luminance>0.179?'#000000':'#ffffff');
+      document.querySelector('meta[name="theme-color"]').content=theme.palettes[mode].surface;
+      const toggle=$('theme-toggle');toggle.title=mode==='dark'?'Switch to light mode':'Switch to dark mode';toggle.setAttribute('aria-label',toggle.title);toggle.setAttribute('aria-pressed',String(mode==='dark'));toggle.innerHTML=`<i data-lucide="${mode==='dark'?'sun':'moon'}"></i>`;icons();
+    }
+    function saveAppearance(){try{localStorage.setItem(themeKey,JSON.stringify(appearance));return true;}catch{$('theme-status').textContent='Browser storage is unavailable. Export the theme to keep a copy.';return false;}}
+    function themeStatus(message,error=false){$('theme-status').textContent=message;$('theme-status').classList.toggle('error',error);}
+    function renderThemeEditor() {
+      $('saved-theme').innerHTML=`<option value="default">Furry Services</option>${appearance.custom.map(entry=>`<option value="${esc(entry.id)}">${esc(entry.theme.name)}</option>`).join('')}<option value="new">New theme</option>`;
+      $('saved-theme').value=themeDraftId;$('theme-name').value=themeDraft.name;$('delete-theme').disabled=!appearance.custom.some(entry=>entry.id===themeDraftId);
+      document.querySelectorAll('[name="theme-palette"]').forEach(node=>node.checked=node.value===paletteMode);
+      $('theme-colors').innerHTML=Object.entries(themeTokens).map(([key,label])=>`<div class="theme-color"><label for="theme-${key}">${label}</label><div class="row"><input id="theme-${key}" type="color" data-theme-token="${key}" value="${themeDraft.palettes[paletteMode][key]}"><input type="text" data-theme-hex="${key}" aria-label="${label} hex color" value="${themeDraft.palettes[paletteMode][key]}" maxlength="7" spellcheck="false" pattern="#[0-9A-Fa-f]{6}"></div></div>`).join('');
+      applyTheme(themeDraft,paletteMode);
+    }
+    function markCustomTheme(){if(themeDraftId==='default'){themeDraftId='new';themeDraft.name='My theme';$('theme-name').value=themeDraft.name;$('saved-theme').value='new';}}
+    function readThemeFile(raw){if(new TextEncoder().encode(raw).length>16384)throw Error('Theme files must be smaller than 16 KB.');return validateTheme(JSON.parse(raw));}
+    function exportThemeData(){const value={...themeDraft,name:$('theme-name').value};return validateTheme(value);}
+    function themeInputsValid(){return [...$('theme-dialog').querySelectorAll('input')].every(node=>node.reportValidity());}
+    function closeThemes(){appearance.mode=themeOriginalMode;applyTheme();$('theme-dialog').close();}
+    $('theme-toggle').onclick=()=>{appearance.mode=appearance.mode==='dark'?'light':'dark';applyTheme();saveAppearance();};
+    $('themes').onclick=()=>{themeOriginalMode=appearance.mode;paletteMode=appearance.mode;themeDraftId=appearance.active;themeDraft=structuredClone(activeTheme());themeStatus('');renderThemeEditor();$('theme-dialog').showModal();};
+    $('close-themes').onclick=closeThemes;
+    $('theme-dialog').addEventListener('cancel',event=>{event.preventDefault();closeThemes();});
+    $('theme-dialog').addEventListener('close',()=>{appearance.mode=themeOriginalMode;applyTheme();});
+    $('saved-theme').onchange=event=>{themeDraftId=event.target.value;themeDraft=structuredClone(themeDraftId==='new'?activeTheme():themeDraftId==='default'?defaultTheme:appearance.custom.find(entry=>entry.id===themeDraftId).theme);if(themeDraftId==='new')themeDraft.name='My theme';themeStatus('');renderThemeEditor();};
+    $('new-theme').onclick=()=>{themeDraftId='new';themeDraft=structuredClone(themeDraft);themeDraft.name='My theme';themeStatus('');renderThemeEditor();};
+    $('theme-name').oninput=event=>{const name=event.target.value;markCustomTheme();themeDraft.name=name;event.target.value=name;};
+    document.querySelectorAll('[name="theme-palette"]').forEach(node=>node.onchange=()=>{paletteMode=node.value;renderThemeEditor();});
+    $('theme-colors').oninput=event=>{
+      const node=event.target,key=node.dataset.themeToken||node.dataset.themeHex;if(!key)return;
+      if(!/^#[0-9a-f]{6}$/i.test(node.value)){node.setCustomValidity('Use #RRGGBB.');themeStatus('Use a six-digit hex color, such as #B6A170.',true);return;}
+      node.setCustomValidity('');markCustomTheme();themeDraft.palettes[paletteMode][key]=node.value.toLowerCase();
+      $('theme-colors').querySelectorAll(`[data-theme-token="${key}"],[data-theme-hex="${key}"]`).forEach(control=>{control.value=node.value;control.setCustomValidity('');});themeStatus('');applyTheme(themeDraft,paletteMode);
+    };
+    $('reset-palette').onclick=()=>{markCustomTheme();themeDraft.palettes[paletteMode]=structuredClone(defaultTheme.palettes[paletteMode]);themeStatus('');renderThemeEditor();};
+    $('save-theme').onclick=()=>{
+      try{
+        if(!themeInputsValid())return;
+        const theme=exportThemeData();
+        if(appearance.custom.some(entry=>entry.id!==themeDraftId&&entry.theme.name.toLowerCase()===theme.name.toLowerCase())||(themeDraftId!=='default'&&theme.name.toLowerCase()===defaultTheme.name.toLowerCase()))throw Error('Choose a different theme name.');
+        if(themeDraftId==='new'){if(appearance.custom.length>=100)throw Error('At most 100 themes can be saved. Delete a theme before adding another.');themeDraftId=crypto.randomUUID();appearance.custom.push({id:themeDraftId,theme});}
+        else if(themeDraftId!=='default')appearance.custom.find(entry=>entry.id===themeDraftId).theme=theme;
+        appearance.active=themeDraftId;appearance.mode=paletteMode;themeOriginalMode=paletteMode;const saved=saveAppearance();closeThemes();toast(saved?'Theme saved':'Theme applied for this session; browser storage unavailable');
+      }catch(error){themeStatus(error.message,true);}
+    };
+    $('delete-theme').onclick=()=>{appearance.custom=appearance.custom.filter(entry=>entry.id!==themeDraftId);appearance.active='default';themeDraftId='default';themeDraft=structuredClone(defaultTheme);saveAppearance();renderThemeEditor();themeStatus('Theme deleted.');};
+    $('import-theme').onclick=()=>$('theme-file').click();
+    $('theme-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>16384)throw Error('Theme files must be smaller than 16 KB.');const imported=readThemeFile(await file.text());themeDraftId=appearance.custom.find(entry=>entry.theme.name.toLowerCase()===imported.name.toLowerCase())?.id||'new';if(imported.name.toLowerCase()===defaultTheme.name.toLowerCase())imported.name+=' (imported)';themeDraft=imported;renderThemeEditor();themeStatus('Theme imported. Save theme to keep it.');}catch(error){themeStatus(error.message,true);}event.target.value='';};
+    $('export-theme').onclick=()=>{try{if(!themeInputsValid())return;const theme=exportThemeData();const url=URL.createObjectURL(new Blob([JSON.stringify(theme,null,2)],{type:'application/json'}));const anchor=document.createElement('a');anchor.href=url;anchor.download=theme.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-theme.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);themeStatus('Theme exported.');}catch(error){themeStatus(error.message,true);}};
+    try{
+      const saved=JSON.parse(localStorage.getItem(themeKey)||'null');
+      if(saved){if(!['light','dark'].includes(saved.mode)||!Array.isArray(saved.custom)||saved.custom.length>100)throw Error('Invalid appearance settings');const used=new Set();appearance={mode:saved.mode,active:typeof saved.active==='string'?saved.active:'default',custom:saved.custom.map(entry=>{if(typeof entry.id!=='string'||!entry.id||entry.id==='default'||entry.id==='new'||used.has(entry.id))throw Error('Invalid saved theme');used.add(entry.id);return {id:entry.id,theme:validateTheme(entry.theme)};})};if(!appearance.custom.some(entry=>entry.id===appearance.active))appearance.active='default';}
+    }catch{appearance={mode:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',active:'default',custom:[]};}
+    applyTheme();
+    function markdown(node, value) {
+      if (globalThis.marked && globalThis.DOMPurify) {
+        node.innerHTML = DOMPurify.sanitize(marked.parse(value || '',{breaks:true,gfm:true}),{FORBID_TAGS:['img','style','input','video','audio','iframe','svg'],FORBID_ATTR:['style']});
+        node.querySelectorAll('a').forEach(link => {if (!safeURL(link.href)) link.removeAttribute('href');link.target='_blank';link.rel='noopener noreferrer';});
+      } else node.textContent = value || '';
+    }
+    function toast(message) {$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
+    function save() {
+      try {localStorage.setItem(draftKey,JSON.stringify(state));$('save-status').textContent='Draft saved locally';}
+      catch {$('save-status').textContent='Draft storage unavailable';}
+    }
+    function input(label, path, value='', type='text', limit) {
+      const id='embed-'+input.serial++;
+      return `<div class="control"><label for="${id}">${label}</label><input id="${id}" data-path="${path}" type="${type}" value="${esc(value)}" ${limit?`maxlength="${limit}"`:''}></div>`;
+    }
+    input.serial=0;
+    function area(label,path,value='',limit=4096) {
+      const id='embed-'+input.serial++;
+      return `<div class="control"><label for="${id}">${label}</label><textarea id="${id}" data-path="${path}" maxlength="${limit}" rows="3">${esc(value)}</textarea></div>`;
+    }
+    function tool(action, icon, title, disabled=false) {return `<button class="icon" data-action="${action}" title="${title}" aria-label="${title}" ${disabled?'disabled':''}><i data-lucide="${icon}"></i></button>`;}
+    function renderEditors() {
+      const opened = new Set([...$('embed-editors').children].map((node,index)=>node.open?index:-1));
+      input.serial=0;
+      $('embed-editors').innerHTML=state.embeds.map((embed,index)=>{
+        const color='#'+(embed.color ?? 0xb6a170).toString(16).padStart(6,'0');
+        return `<details class="embed-editor" data-index="${index}" ${opened.has(index)||opened.size===0||index===state.embeds.length-1?'open':''}>
+          <summary><span class="swatch" style="background:${color}"></span><span class="embed-label">${index+1}. ${esc(embed.title||'Untitled embed')}</span><span class="embed-tools">${tool('up','arrow-up','Move embed up',index===0)}${tool('down','arrow-down','Move embed down',index===state.embeds.length-1)}${tool('duplicate','copy','Duplicate embed',state.embeds.length>=10)}${tool('remove','trash-2','Remove embed')}</span></summary>
+          <div class="embed-body">
+            ${input('Title','title',embed.title,'text',256)}
+            <div class="grid">${input('Title URL','url',embed.url,'url')}<div class="control"><label for="color-${index}">Accent color</label><div class="row"><input id="color-${index}" aria-label="Embed ${index+1} color" type="color" data-path="color" value="${color}"><input aria-label="Embed ${index+1} hex color" data-path="colorHex" value="${embed.color===undefined?'':color}" placeholder="#B6A170" pattern="#[0-9A-Fa-f]{6}">${tool('clear-color','eraser','Remove accent color')}</div></div></div>
+            ${area('Description','description',embed.description)}
+            <details class="subsection" ${embed.author?.name?'open':''}><summary>Author</summary>${input('Author name','author.name',embed.author?.name,'text',256)}<div class="grid">${input('Author URL','author.url',embed.author?.url,'url')}${input('Author icon URL','author.icon_url',embed.author?.icon_url,'url')}</div></details>
+            <details class="subsection" ${embed.image?.url||embed.thumbnail?.url?'open':''}><summary>Images</summary>${input('Thumbnail URL','thumbnail.url',embed.thumbnail?.url,'url')}${input('Image URL','image.url',embed.image?.url,'url')}</details>
+            <details class="subsection" ${(embed.fields||[]).length?'open':''}><summary>Fields <span class="count">${(embed.fields||[]).length} / 25</span></summary>
+              ${(embed.fields||[]).map((field,position)=>`<div class="field-editor" data-field="${position}"><div class="field-top"><span class="eyebrow">Field ${position+1}</span><div class="row">${tool('field-up','arrow-up','Move field up',position===0)}${tool('field-down','arrow-down','Move field down',position===embed.fields.length-1)}${tool('field-remove','trash-2','Remove field')}</div></div>${input('Name',`fields.${position}.name`,field.name,'text',256)}${area('Value',`fields.${position}.value`,field.value,1024)}<label class="check"><input type="checkbox" data-path="fields.${position}.inline" ${field.inline?'checked':''}>Inline</label></div>`).join('')}
+              <button data-action="field-add" ${(embed.fields||[]).length>=25?'disabled':''}><i data-lucide="plus"></i>Add field</button>
+            </details>
+            <details class="subsection" ${embed.footer?.text||embed.timestamp?'open':''}><summary>Footer &amp; timestamp</summary>${input('Footer text','footer.text',embed.footer?.text,'text',2048)}${input('Footer icon URL','footer.icon_url',embed.footer?.icon_url,'url')}${input('Timestamp (ISO 8601 / UTC)','timestamp',embed.timestamp,'text')}<button data-action="timestamp"><i data-lucide="clock"></i>Use current time</button></details>
+          </div></details>`;
+      }).join('');
+      $('embed-count').textContent=`${state.embeds.length} / 10`;
+      $('add-embed').disabled=state.embeds.length>=10;
+      icons();
+    }
+    function cleanEmbed(embed) {
+      const clean={};
+      for (const key of ['title','description','url','timestamp']) if (embed[key]) clean[key]=embed[key];
+      if (embed.color!==undefined) clean.color=embed.color;
+      for (const key of ['image','thumbnail']) if (embed[key]?.url) clean[key]={url:embed[key].url};
+      for (const [key,label] of [['author','name'],['footer','text']]) if (embed[key]?.[label]) {
+        clean[key]={[label]:embed[key][label]};
+        for (const prop of key==='author'?['url','icon_url']:['icon_url']) if (embed[key][prop]) clean[key][prop]=embed[key][prop];
+      }
+      if (embed.fields?.length) clean.fields=embed.fields.map(field=>({name:field.name||'',value:field.value||'',inline:!!field.inline}));
+      return clean;
+    }
+    function payload() {
+      const data={content:state.content,embeds:state.embeds.map(cleanEmbed),mention_users:state.mention_users,mention_roles:state.mention_roles};
+      if (state.channel_id.trim()) data.channel_id=state.channel_id.trim();
+      if (state.mode==='edit') data.message_id=state.message_id.trim();
+      if (state.thread_id) data.thread_id=state.thread_id;
+      if (state.thread_name) data.thread_name=state.thread_name;
+      return data;
+    }
+    const validID = value => /^\d{17,20}$/.test(value);
+    const validMessage = value => validID(value)||/^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/channels\/\d{17,20}\/\d{17,20}\/\d{17,20}\/?$/.test(value);
+    function errors(data=payload()) {
+      const issues=[];
+      if (state.mode==='edit'&&!validMessage(state.message_id.trim())) issues.push('Enter a valid message ID or Discord message link.');
+      if (data.content.length>2000) issues.push('Message content exceeds 2,000 characters.');
+      if (!data.content.trim()&&!data.embeds.length) issues.push('Add message content or an embed.');
+      if (data.embeds.length>10) issues.push('A message can have at most 10 embeds.');
+      let total=0;
+      data.embeds.forEach((embed,index)=>{
+        const prefix=`Embed ${index+1}: `;
+        for (const [key,max] of [['title',256],['description',4096]]) {total+=(embed[key]||'').length;if ((embed[key]||'').length>max) issues.push(prefix+`${key} exceeds ${max} characters.`);}
+        if (!['title','description','fields','image','thumbnail','author','footer'].some(key=>embed[key])) issues.push(prefix+'add text, fields, an author, a footer, or an image.');
+        if (embed.color!==undefined&&(!Number.isInteger(embed.color)||embed.color<0||embed.color>0xffffff)) issues.push(prefix+'invalid color.');
+        if ((embed.fields||[]).length>25) issues.push(prefix+'at most 25 fields are allowed.');
+        for (const field of embed.fields||[]) {total+=field.name.length+field.value.length;if (!field.name||!field.value||field.name.length>256||field.value.length>1024) issues.push(prefix+'fields need a name (1-256) and value (1-1024).');}
+        for (const [key,label,max] of [['author','name',256],['footer','text',2048]]) {const value=embed[key]?.[label]||'';total+=value.length;if(value.length>max)issues.push(prefix+`${key} exceeds ${max} characters.`);}
+        const links=[embed.url,embed.author?.url,embed.author?.icon_url,embed.footer?.icon_url,embed.image?.url,embed.thumbnail?.url];
+        if(links.some(link=>link&&(!safeURL(link)||/\s/.test(link)||link.length>2048)))issues.push(prefix+'use HTTP(S) URLs of at most 2,048 characters.');
+        if(embed.timestamp&&(!/^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(embed.timestamp)||!Number.isFinite(Date.parse(embed.timestamp))))issues.push(prefix+'use an ISO timestamp with a timezone.');
+      });
+      if(total>6000)issues.push('Combined embed text exceeds 6,000 characters.');
+      return {issues:[...new Set(issues)],total};
+    }
+    function image(url, className) {const safe=safeURL(url);return safe?`<img class="${className}" src="${esc(safe)}" alt="${className==='embed-image'?'Embed image':className==='embed-thumb'?'Embed thumbnail':''}" decoding="async" referrerpolicy="no-referrer">`:'';}
+    function renderPreview() {
+      markdown($('preview-content'),state.content);
+      $('preview-channel').textContent=state.channel_id.trim()||'announcements';
+      $('preview-mode').textContent=state.mode==='edit'?'EDIT MESSAGE':'NEW MESSAGE';
+      $('content-count').textContent=`${state.content.length} / 2000`;
+      $('preview-embeds').innerHTML=state.embeds.map(embed=>{
+        const color=Number.isInteger(embed.color)?'#'+embed.color.toString(16).padStart(6,'0'):'#1e1f22';
+        const title=embed.url&&safeURL(embed.url)?`<a href="${esc(safeURL(embed.url))}" target="_blank" rel="noopener noreferrer">${esc(embed.title)}</a>`:esc(embed.title);
+        const author=embed.author?.url&&safeURL(embed.author.url)?`<a href="${esc(safeURL(embed.author.url))}" target="_blank" rel="noopener noreferrer">${esc(embed.author.name)}</a>`:esc(embed.author?.name);
+        const stamp=embed.timestamp&&Number.isFinite(Date.parse(embed.timestamp))?new Date(embed.timestamp).toLocaleString():'';
+        return `<article class="rendered-embed" style="border-color:${color}"><div class="embed-main">${image(embed.thumbnail?.url,'embed-thumb')}${embed.author?.name?`<div class="embed-author">${image(embed.author.icon_url,'mini-image')}${author}</div>`:''}${embed.title?`<div class="embed-title">${title}</div>`:''}<div class="markdown" data-markdown="description"></div></div>${embed.fields?.length?`<div class="embed-fields">${embed.fields.map(field=>`<div class="preview-field ${field.inline?'inline':''}"><strong>${esc(field.name)}</strong><div class="markdown" data-markdown="field"></div></div>`).join('')}</div>`:''}${image(embed.image?.url,'embed-image')}${embed.footer?.text||stamp?`<div class="embed-footer">${image(embed.footer?.icon_url,'mini-image')}<span>${esc(embed.footer?.text)}${embed.footer?.text&&stamp?' / ':''}${esc(stamp)}</span></div>`:''}</article>`;
+      }).join('');
+      [...$('preview-embeds').children].forEach((node,index)=>{const embed=state.embeds[index];markdown(node.querySelector('[data-markdown="description"]'),embed.description);node.querySelectorAll('[data-markdown="field"]').forEach((field,position)=>markdown(field,embed.fields[position].value));});
+      const {issues,total}=errors();
+      $('preview-total').textContent=`${total} / 6000 embed characters`;
+      $('validation').textContent=issues.join('\n');
+      $('validation').classList.toggle('error',issues.length>0);
+      $('content-count').classList.toggle('warning',state.content.length>2000);
+    }
+    function sync() {
+      $('content').value=state.content;$('message-ref').value=state.message_id;
+      $('mention-users').checked=state.mention_users;$('mention-roles').checked=state.mention_roles;
+      document.querySelectorAll('[name="mode"]').forEach(node=>node.checked=node.value===state.mode);
+      $('thread-id').value=state.thread_id;$('thread-name').value=state.thread_name;
+      $('submit-label').textContent=state.message_id.trim()?'Edit message':'Send message';renderEditors();renderPreview();
+    }
+    function changed() {save();renderPreview();}
+    $('embed-editors').addEventListener('input',event=>{
+      const node=event.target,path=node.dataset.path;if(!path)return;
+      const container=node.closest('[data-index]'),embed=state.embeds[Number(container.dataset.index)];
+      if(path==='color'||path==='colorHex'){
+        if(path==='colorHex'&&!/^#[\da-f]{6}$/i.test(node.value)) {node.setCustomValidity('Use #RRGGBB.');node.reportValidity();return;}
+        node.setCustomValidity('');embed.color=parseInt(node.value.slice(1),16);
+        container.querySelectorAll('[data-path="color"],[data-path="colorHex"]').forEach(control=>control.value=node.value);
+        container.querySelector('.swatch').style.background=node.value;
+      }else{
+        const keys=path.split('.');let part=embed;for(const key of keys.slice(0,-1)){part[key]??={};part=part[key];}part[keys.at(-1)]=node.type==='checkbox'?node.checked:node.value;
+      }
+      if(path==='title')container.querySelector('.embed-label').textContent=`${Number(container.dataset.index)+1}. ${node.value||'Untitled embed'}`;
+      changed();
+    });
+    $('embed-editors').addEventListener('click',event=>{
+      const button=event.target.closest('button[data-action]');if(!button)return;event.preventDefault();
+      const container=button.closest('[data-index]'),index=Number(container.dataset.index),embed=state.embeds[index],action=button.dataset.action;
+      if(action==='remove')state.embeds.splice(index,1);
+      if(action==='duplicate'&&state.embeds.length<10)state.embeds.splice(index+1,0,structuredClone(embed));
+      if(action==='up'&&index>0)[state.embeds[index-1],state.embeds[index]]=[embed,state.embeds[index-1]];
+      if(action==='down'&&index<state.embeds.length-1)[state.embeds[index+1],state.embeds[index]]=[embed,state.embeds[index+1]];
+      if(action==='clear-color')delete embed.color;
+      if(action==='timestamp')embed.timestamp=new Date().toISOString();
+      if(action==='field-add'&&(embed.fields||[]).length<25)(embed.fields??=[]).push({name:'',value:'',inline:false});
+      if(action.startsWith('field-')&&action!=='field-add') {const position=Number(button.closest('[data-field]').dataset.field);if(action==='field-remove')embed.fields.splice(position,1);if(action==='field-up'&&position>0)[embed.fields[position-1],embed.fields[position]]=[embed.fields[position],embed.fields[position-1]];if(action==='field-down'&&position<embed.fields.length-1)[embed.fields[position+1],embed.fields[position]]=[embed.fields[position],embed.fields[position+1]];}
+      renderEditors();changed();
+    });
+    for (const [id,key] of [['content','content'],['message-ref','message_id'],['thread-id','thread_id'],['thread-name','thread_name'],['mention-users','mention_users'],['mention-roles','mention_roles']])$(id).addEventListener('input',event=>{
+      state[key]=event.target.type==='checkbox'?event.target.checked:event.target.value;
+      if(key==='message_id'){state.mode=state.message_id.trim()?'edit':'send';document.querySelectorAll('[name="mode"]').forEach(node=>node.checked=node.value===state.mode);$('submit-label').textContent=state.mode==='edit'?'Edit message':'Send message';}
+      changed();
+    });
+    document.querySelectorAll('[name="mode"]').forEach(node=>node.addEventListener('change',()=>{state.mode=node.value;if(state.mode==='send'){state.message_id='';$('message-ref').value='';}$('submit-label').textContent=state.mode==='edit'?'Edit message':'Send message';changed();}));
+    $('add-embed').onclick=()=>{if(state.embeds.length<10){state.embeds.push({title:'',description:'',color:0xb6a170});renderEditors();changed();}};
+    function normalize(data) {
+      if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Message JSON must be an object.');
+      if(typeof(data.content??'')!=='string'||!Array.isArray(data.embeds??[])||(data.embeds||[]).length>10)throw Error('Expected text content and an embeds array with at most 10 embeds.');
+      const text=(object,key)=>{if(object[key]!==undefined&&typeof object[key]!=='string')throw Error(`${key} must be text.`);};
+      const embeds=(data.embeds||[]).map(embed=>{
+        if(!embed||typeof embed!=='object'||Array.isArray(embed))throw Error('Each embed must be an object.');
+        for(const key of ['title','description','url','timestamp'])text(embed,key);
+        if(embed.color!==undefined&&(!Number.isInteger(embed.color)||embed.color<0||embed.color>0xffffff))throw Error('Invalid embed color.');
+        for(const key of ['author','footer','image','thumbnail'])if(embed[key]!==undefined){if(!embed[key]||typeof embed[key]!=='object'||Array.isArray(embed[key]))throw Error(`Invalid ${key}.`);for(const prop of ['name','text','url','icon_url'])text(embed[key],prop);}
+        if(embed.fields!==undefined){if(!Array.isArray(embed.fields)||embed.fields.length>25)throw Error('At most 25 fields per embed.');for(const field of embed.fields){if(!field||typeof field!=='object')throw Error('Invalid field.');text(field,'name');text(field,'value');if(field.inline!==undefined&&typeof field.inline!=='boolean')throw Error('Field inline must be a boolean.');}}
+        return cleanEmbed(embed);
+      });
+      for(const key of ['channel_id','message_id','thread_id','thread_name'])if(data[key]!==undefined&&typeof data[key]!=='string')throw Error(`${key} must be a quoted string.`);
+      for(const key of ['mention_users','mention_roles'])if(data[key]!==undefined&&typeof data[key]!=='boolean')throw Error('Mention settings must be booleans.');
+      return {content:data.content||'',embeds,channel_id:data.channel_id||'',message_id:data.message_id||'',thread_id:data.thread_id||'',thread_name:data.thread_name||'',mention_users:data.mention_users===true,mention_roles:data.mention_roles===true,mode:data.message_id?'edit':'send'};
+    }
+    function importData(raw) {if(new TextEncoder().encode(raw).length>128*1024)throw Error('JSON must be smaller than 128 KB.');const next=normalize(JSON.parse(raw));state=next;sync();save();toast('Message imported');}
+    $('import').onclick=()=>$('file').click();
+    $('file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>128*1024)throw Error('JSON must be smaller than 128 KB.');importData(await file.text());}catch(error){toast(error.message);}event.target.value='';};
+    function showJSON(editable=false) {
+      $('dialog-title').textContent=editable?'JSON data':'Export JSON';
+      $('output').readOnly=!editable;$('apply').hidden=!editable;
+      $('output').value=JSON.stringify(payload(),null,2);
+      $('dialog-status').textContent='';$('dialog-status').classList.remove('error');
+      if(!$('dialog').open)$('dialog').showModal();
+    }
+    function connection() {
+      let url;
+      try {url=new URL($('webhook-url').value.trim());}catch {throw Error('Enter a Discord webhook URL. No bot token is needed.');}
+      const path=url.pathname.match(/^\/api(?:\/v\d+)?\/webhooks\/(\d{17,20})\/([A-Za-z0-9._-]{20,})\/?$/);
+      if(url.protocol!=='https:'||!['discord.com','discordapp.com','canary.discord.com','ptb.discord.com'].includes(url.hostname)||url.port||url.username||url.password||!path)throw Error('Use an incoming Discord webhook URL, not a bot token or message link.');
+      const thread=state.thread_id.trim()||url.searchParams.get('thread_id')||'';
+      if(thread&&!validID(thread))throw Error('Enter a valid thread ID.');
+      if(state.thread_name.length>100)throw Error('Thread names must be at most 100 characters.');
+      return {base:`https://discord.com/api/v10/webhooks/${path[1]}/${path[2]}`,id:path[1],thread};
+    }
+    function messageTarget(reference) {
+      if(!reference)return null;
+      if(!validMessage(reference))throw Error('Enter a valid message ID or Discord message link.');
+      if(validID(reference))return {id:reference};
+      const parts=new URL(reference).pathname.split('/');
+      return {id:parts[4],channel:parts[3],guild:parts[2]};
+    }
+    async function webhookRequest(url, method='GET', body) {
+      let response;
+      try {response=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(20000)});}
+      catch {throw Error('Could not reach Discord. Check your connection and try again. A send may have completed; check the channel before sending again.');}
+      let data;
+      try {data=await response.json();}catch {throw Error('Discord returned an unexpected response. Check the channel before retrying a send.');}
+      if(!response.ok){
+        if(response.status===429)throw Error(`Discord rate limit. Retry after ${Number.isFinite(data.retry_after)?Math.ceil(data.retry_after):'a few'} seconds.`);
+        if(response.status===404)throw Error('Webhook or message not found. Only messages sent by this webhook can be loaded or edited; check the message link and thread.');
+        if(response.status===401||response.status===403)throw Error('Discord denied access. Check the webhook URL and channel permissions.');
+        throw Error('Discord rejected the request. Check message limits, image URLs, and the target channel or thread.');
+      }
+      return data;
+    }
+    async function webhookContext(target) {
+      const context=connection();
+      const meta=await webhookRequest(context.base);
+      if(meta.type!==1||meta.id!==context.id||!validID(meta.channel_id))throw Error('Use a regular incoming channel webhook. Application and follower webhooks are not supported.');
+      if(target?.guild&&target.guild!==meta.guild_id)throw Error('The message link belongs to a different server than this webhook.');
+      if(target?.channel){
+        if(context.thread&&context.thread!==target.channel)throw Error('The message link and thread ID point to different channels.');
+        if(target.channel!==meta.channel_id)context.thread=target.channel;
+      }
+      if(context.thread&&state.thread_name.trim()&&!target)throw Error('Choose an existing thread ID or a new thread name, not both.');
+      context.meta=meta;
+      return context;
+    }
+    function messageEndpoint(context, target) {
+      const url=new URL(context.base+(target?'/messages/'+target.id:''));
+      if(context.thread)url.searchParams.set('thread_id',context.thread);
+      if(!target)url.searchParams.set('wait','true');
+      return url.href;
+    }
+    function requestStatus(message,failed=false,link='') {
+      const node=$('request-status');node.textContent=message;node.classList.toggle('error',failed);
+      if(link){const anchor=document.createElement('a');anchor.href=link;anchor.textContent=' Open in Discord';anchor.target='_blank';anchor.rel='noopener noreferrer';node.append(anchor);}
+    }
+    function requestLock(busy) {
+      requestBusy=busy;
+      document.querySelectorAll('main input,main textarea,main button,.header button,[name="mode"]').forEach(node=>node.disabled=busy);
+      if(!busy)renderEditors();
+    }
+    function restoredMessage(data,context) {
+      if(data.webhook_id!==context.id)throw Error('That message was not sent by this webhook.');
+      if((data.flags||0)&32768)throw Error('This message uses Components V2, which cannot be edited as a regular embed message.');
+      if(!validID(data.id)||!validID(data.channel_id))throw Error('Discord returned an invalid message.');
+      const link=`https://discord.com/channels/${context.meta.guild_id}/${data.channel_id}/${data.id}`;
+      return {link,draft:normalize({content:data.content||'',embeds:data.embeds||[],channel_id:data.channel_id,message_id:link,thread_id:context.thread,mention_users:false,mention_roles:false})};
+    }
+    async function loadWebhook() {
+      if(requestBusy)return;
+      try {
+        const target=messageTarget(state.message_id.trim());if(!target)throw Error('Enter a message ID or link to load.');
+        connection();requestLock(true);requestStatus('Loading from Discord...');
+        const context=await webhookContext(target);
+        const restored=restoredMessage(await webhookRequest(messageEndpoint(context,target)),context);
+        state=restored.draft;sync();save();requestStatus('Message loaded.',false,restored.link);
+      }catch(error){requestStatus(error.message,true);}
+      finally{requestLock(false);}
+    }
+    async function submitWebhook() {
+      if(requestBusy)return;
+      try {
+        const target=messageTarget(state.message_id.trim());
+        if(state.mode==='edit'&&!target)throw Error('Enter a message ID/link, or select New message.');
+        const check=errors();if(check.issues.length)throw Error(check.issues[0]);
+        connection();requestLock(true);requestStatus(target?'Updating message...':'Sending message...');
+        const context=await webhookContext(target);
+        const body={content:state.content,embeds:state.embeds.map(cleanEmbed),allowed_mentions:{parse:[...(state.mention_users?['users']:[]),...(state.mention_roles?['roles']:[])],replied_user:false}};
+        if(!target&&state.thread_name.trim())body.thread_name=state.thread_name.trim();
+        const response=await webhookRequest(messageEndpoint(context,target),target?'PATCH':'POST',body);
+        const restored=restoredMessage(response,context);
+        state.message_id=restored.link;state.channel_id=response.channel_id;state.thread_id=response.channel_id!==context.meta.channel_id?response.channel_id:'';state.thread_name='';state.mode='edit';sync();save();
+        requestStatus(target?'Message updated.':'Message sent.',false,restored.link);
+      }catch(error){requestStatus(error.message,true);}
+      finally{requestLock(false);}
+    }
+    $('reveal-webhook').onclick=()=>{const reveal=$('webhook-url').type==='password';$('webhook-url').type=reveal?'text':'password';$('reveal-webhook').title=reveal?'Hide webhook URL':'Show webhook URL';$('reveal-webhook').setAttribute('aria-label',$('reveal-webhook').title);$('reveal-webhook').innerHTML=`<i data-lucide="${reveal?'eye-off':'eye'}"></i>`;icons();};
+    $('disconnect').onclick=()=>{$('webhook-url').value='';$('webhook-url').type='password';requestStatus('Webhook cleared.');};
+    $('webhook-url').addEventListener('input',()=>requestStatus(''));
+    $('submit').onclick=submitWebhook;
+    $('export').onclick=()=>showJSON();$('json').onclick=()=>showJSON(true);$('load').onclick=loadWebhook;
+    $('close-dialog').onclick=()=>$('dialog').close();
+    $('apply').onclick=()=>{try{importData($('output').value);$('dialog').close();}catch(error){$('dialog-status').textContent=error.message;$('dialog-status').classList.add('error');}};
+    $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('output').value);toast('JSON copied');}catch{$('output').focus();$('output').select();toast('Clipboard unavailable. The JSON is selected for copying.');}};
+    $('download').onclick=()=>{
+      try {const data=normalize(JSON.parse($('output').value));delete data.mode;const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='furry-services-message.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){$('dialog-status').textContent=error.message;}
+    };
+    function confirmDraftReset(useDefault) {
+      resetToDefault=useDefault;
+      $('reset-title').textContent=useDefault?'Load default message?':'Reset this draft?';
+      $('reset-description').textContent=useDefault?'Replace the current draft with the Furry Services default message?':'The current message and its saved local draft will be cleared.';
+      $('confirm-reset').textContent=useDefault?'Load default':'Reset draft';
+      $('reset-dialog').showModal();
+    }
+    $('default-message').onclick=()=>confirmDraftReset(true);
+    $('clear').onclick=()=>confirmDraftReset(false);$('cancel-reset').onclick=()=>$('reset-dialog').close();
+    $('confirm-reset').onclick=()=>{state=resetToDefault?fresh():{...fresh(),content:'',embeds:[]};sync();save();$('reset-dialog').close();toast(resetToDefault?'Default message loaded':'Draft reset');};
+    function isOldStarterDraft(draft) {
+      if(draft.mode!=='send'||draft.content||draft.message_id||draft.channel_id||draft.thread_id||draft.thread_name||draft.mention_users||draft.mention_roles)return false;
+      if(draft.embeds.length===0)return true;
+      if(draft.embeds.length!==1)return false;
+      const starters=[{title:'Your next announcement',description:'Something worth sharing starts here.',color:1272918},{title:'Furry Services announcement',description:'The latest news and updates from Furry Services.',color:0xb6a170,footer:{text:'Furry Services'}}];
+      const embed=cleanEmbed(draft.embeds[0]);
+      return starters.some(starter=>Object.keys(embed).length===Object.keys(starter).length&&Object.entries(starter).every(([key,value])=>JSON.stringify(embed[key])===JSON.stringify(value)));
+    }
+    try {const saved=localStorage.getItem(draftKey);if(saved){const data=JSON.parse(saved);state=normalize(data);if(!state.message_id&&(data.mode==='send'||data.mode==='edit'))state.mode=data.mode;if(isOldStarterDraft(state)){state=fresh();save();}}}catch{$('save-status').textContent='Could not restore local draft';}
+    sync();
+  </script>
+</body>
+</html>

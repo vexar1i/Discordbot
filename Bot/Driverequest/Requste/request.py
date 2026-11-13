@@ -1,0 +1,723 @@
+import asyncio
+import json
+import os
+import re
+import tempfile
+from datetime import date, datetime
+
+import discord
+
+from Bot.tickets.claims import ClaimButton, claim_lock, claim_owner, update_claim_topic, with_claim
+
+
+# region Drive request data and validation
+DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
+# Locks prevent concurrent requests from booking the same event date.
+DRIVE_DATE_LOCKS = {}
+DRIVE_RECORDS_LOCK = asyncio.Lock()
+EVENT_INDEX_POST_NAME = "Upcoming Events"
+EVENT_DATE_PATTERNS = (
+    re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
+    re.compile(r"\b\d{1,2}\.\d{1,2}\.\d{4}\b"),
+    re.compile(r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b", re.IGNORECASE),
+    re.compile(r"\b\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b", re.IGNORECASE),
+)
+
+
+async def _report_drive_error(interaction, error, retry=False, ours=False):
+    label = "event" if ours else "drive request"
+    print(f"Drive {label} interaction failed: {type(error).__name__}: {error}")
+    message = str(error) if isinstance(error, ValueError) else f"Something went wrong while processing this {label}. Please try again or contact staff."
+    send_options = {"ephemeral": True}
+    if retry:
+        send_options["view"] = DriveRequestRetryView(ours=ours)
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(message, **send_options)
+        else:
+            await interaction.response.send_message(message, **send_options)
+    except Exception as report_error:
+        print(f"Could not report drive request error: {type(report_error).__name__}: {report_error}")
+
+
+def _parse_event_date(value):
+    try:
+        event_date = date.fromisoformat(value.strip())
+    except (AttributeError, ValueError):
+        raise ValueError("Enter the event date as YYYY-MM-DD.") from None
+    if event_date < date.today():
+        raise ValueError("The event date must be today or later.")
+    return event_date
+
+
+def _parse_event_time(value):
+    value = value.strip()
+    if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
+        raise ValueError("Enter the event time as HH:MM using 24-hour time.")
+    return value
+
+
+def _read_drive_records():
+    try:
+        raw_data = DRIVES_PATH.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raw_data = ""
+    if not raw_data.strip():
+        data = {}
+    else:
+        try:
+            data = json.loads(raw_data)
+        except json.JSONDecodeError as error:
+            raise ValueError("The drives.json file contains invalid JSON.") from error
+    if not isinstance(data, dict):
+        raise ValueError("The drives.json file must contain a JSON object.")
+    data.setdefault("comming_up_drives", [])
+    data.setdefault("past_drives", [])
+    if not isinstance(data["comming_up_drives"], list) or not isinstance(data["past_drives"], list):
+        raise ValueError("The upcoming and past drive records must be JSON lists.")
+    return data
+
+
+def _write_drive_records(data):
+    DRIVES_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=DRIVES_PATH.parent,
+            suffix=".tmp",
+            delete=False,
+        ) as records_file:
+            temporary_path = records_file.name
+            json.dump(data, records_file, ensure_ascii=False, indent=2)
+            records_file.write("\n")
+            records_file.flush()
+            os.fsync(records_file.fileno())
+        os.replace(temporary_path, DRIVES_PATH)
+    finally:
+        if temporary_path and os.path.exists(temporary_path):
+            os.unlink(temporary_path)
+
+
+async def _save_drive_events(records):
+    if not records:
+        return
+    async with DRIVE_RECORDS_LOCK:
+        data = _read_drive_records()
+        for record, is_past in records:
+            post_id = record["post_id"]
+            data["comming_up_drives"] = [
+                existing for existing in data["comming_up_drives"]
+                if str(existing.get("post_id")) != post_id
+            ]
+            data["past_drives"] = [
+                existing for existing in data["past_drives"]
+                if str(existing.get("post_id")) != post_id
+            ]
+            (data["past_drives"] if is_past else data["comming_up_drives"]).append(record)
+        _write_drive_records(data)
+
+
+async def _save_drive_event(event_date, event_time, message, thread, is_past=False):
+    record = {
+        "date": event_date.isoformat(),
+        "time": event_time,
+        "message": message,
+        "post_id": str(thread.id),
+        "tags": [tag.name for tag in thread.applied_tags],
+    }
+    await _save_drive_events([(record, is_past)])
+
+
+async def _archive_past_drive_records(today):
+    async with DRIVE_RECORDS_LOCK:
+        data = _read_drive_records()
+        upcoming = []
+        past = data["past_drives"]
+        for record in data["comming_up_drives"]:
+            try:
+                is_past = date.fromisoformat(record["date"]) < today
+            except (KeyError, TypeError, ValueError):
+                is_past = False
+            (past if is_past else upcoming).append(record)
+        data["comming_up_drives"] = upcoming
+        data["past_drives"] = past
+        _write_drive_records(data)
+
+
+def _date_lock(event_date):
+    return DRIVE_DATE_LOCKS.setdefault(event_date.isoformat(), asyncio.Lock())
+
+
+def _text_has_event_date(text, event_date):
+    for pattern in EVENT_DATE_PATTERNS:
+        for match in pattern.finditer(text or ""):
+            value = match.group(0)
+            formats = ("%Y-%m-%d", "%d.%m.%Y", "%B %d, %Y", "%B %d %Y", "%d %B %Y")
+            for date_format in formats:
+                try:
+                    if datetime.strptime(value, date_format).date() == event_date:
+                        return True
+                except ValueError:
+                    continue
+    return False
+
+
+def _event_date_in_text(text):
+    formats = ("%Y-%m-%d", "%d.%m.%Y", "%B %d, %Y", "%B %d %Y", "%d %B %Y")
+    for pattern in EVENT_DATE_PATTERNS:
+        for match in pattern.finditer(text or ""):
+            for date_format in formats:
+                try:
+                    return datetime.strptime(match.group(0), date_format).date()
+                except ValueError:
+                    continue
+    return None
+
+
+def _staff_can_review(member):
+    return member.guild_permissions.administrator or any(
+        role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in member.roles
+    )
+# endregion
+
+
+# region Event calendar synchronization
+async def _events_forum(guild):
+    forum = guild.get_channel(events_calender)
+    if forum is None:
+        forum = await client.fetch_channel(events_calender)
+    if not isinstance(forum, discord.ForumChannel) or forum.guild.id != guild.id:
+        raise ValueError("The configured events calendar must be a forum in this server.")
+    return forum
+
+
+async def _forum_threads(forum):
+    seen = set()
+    for thread in forum.threads:
+        if thread.id not in seen:
+            seen.add(thread.id)
+            yield thread
+    async for thread in forum.archived_threads(limit=None):
+        if thread.id not in seen:
+            seen.add(thread.id)
+            yield thread
+
+
+async def _event_date_for_thread(thread):
+    for text in (thread.name, getattr(thread, "topic", None) or ""):
+        event_date = _event_date_in_text(text)
+        if event_date is not None:
+            return event_date
+    try:
+        message = await thread.fetch_message(thread.id)
+    except discord.NotFound:
+        return None
+    for embed in message.embeds:
+        event_date = _event_date_in_text(embed.title)
+        if event_date is not None:
+            return event_date
+    for embed in message.embeds:
+        for field in embed.fields:
+            event_date = _event_date_in_text(f"{field.name} {field.value}")
+            if event_date is not None:
+                return event_date
+    for text in [message.content or "", *(embed.description or "" for embed in message.embeds)]:
+        event_date = _event_date_in_text(text)
+        if event_date is not None:
+            return event_date
+    return None
+
+
+async def _date_is_booked(guild, event_date, exclude_channel_id=None):
+    expected = event_date.isoformat()
+    for channel in guild.text_channels:
+        if channel.id == exclude_channel_id:
+            continue
+        marker = DRIVE_DATE_MARKER.search(channel.topic or "")
+        if marker and marker.group(1) == expected and marker.group(2) == "pending":
+            return True
+
+    forum = await _events_forum(guild)
+    async for thread in _forum_threads(forum):
+        if thread.name == EVENT_INDEX_POST_NAME:
+            continue
+        if await _event_date_for_thread(thread) == event_date:
+            return True
+    return False
+
+
+async def archive_past_events():
+    guild = client.get_guild(GUILD_ID.id)
+    if guild is None:
+        print("Could not resolve guild for daily event archive.")
+        return
+    try:
+        forum = await _events_forum(guild)
+        today = date.today()
+        records = []
+        async for thread in _forum_threads(forum):
+            if thread.name == EVENT_INDEX_POST_NAME:
+                continue
+            try:
+                event_date = await _event_date_for_thread(thread)
+                if event_date is None:
+                    continue
+                event_time, message = await _event_details_for_thread(thread)
+                records.append(({
+                    "date": event_date.isoformat(),
+                    "time": event_time,
+                    "message": message,
+                    "post_id": str(thread.id),
+                    "tags": [tag.name for tag in thread.applied_tags],
+                }, event_date < today))
+                if event_date < today and not thread.archived:
+                    await thread.edit(archived=True, reason="Automatically archive past event")
+                    print(f"Archived past event: {thread.name}")
+            except Exception as error:
+                print(f"Could not archive event {thread.id}: {type(error).__name__}: {error}")
+        await _save_drive_events(records)
+        await _archive_past_drive_records(today)
+        await _update_event_index(forum)
+    except Exception as error:
+        print(f"Daily event archive failed: {type(error).__name__}: {error}")
+
+
+async def event_archive_loop():
+    while True:
+        await archive_past_events()
+        await asyncio.sleep(86400)
+
+
+def _request_topic(event_date, status):
+    return f"[drive-date={event_date.isoformat()};status={status}]"
+
+
+async def _close_drive_request_channel(guild, channel, topic, reason):
+    category = await get_or_create_overflow_category(
+        guild,
+        closed_drive_requests_group_id,
+        "Closed Drive Requests",
+        "Auto-create next closed drive request category because existing ones are full",
+    )
+    if category is None:
+        raise ValueError("I couldn't find or create a closed drive request category.")
+
+    overwrites = dict(channel.overwrites)
+    for target, overwrite in list(overwrites.items()):
+        if isinstance(target, discord.Member) and target.id != guild.me.id:
+            locked = discord.PermissionOverwrite.from_pair(*overwrite.pair())
+            locked.send_messages = False
+            overwrites[target] = locked
+    closed_name = channel.name if channel.name.startswith("closed-") else f"closed-{channel.name}"
+    closed_topic = with_claim(topic, claim_owner(channel.topic))
+    return await channel.edit(
+        name=closed_name[:100],
+        topic=closed_topic,
+        category=category,
+        overwrites=overwrites,
+        reason=reason,
+    )
+
+
+def _event_embed(host_name, event_date, event_time, invite_message):
+    embed = discord.Embed(
+        title=f"{host_name} Drive Event | {event_date.isoformat()}",
+        description=invite_message,
+        color=discord.Color.green(),
+    )
+    embed.add_field(name="Time", value=event_time, inline=True)
+    embed.set_thumbnail(url=f"{thumbnail}")
+    return embed
+
+
+async def _event_details_for_thread(thread):
+    try:
+        message = await thread.fetch_message(thread.id)
+    except discord.NotFound:
+                await _close_drive_request_channel(guild, channel, channel.topic or "", "Drive request ticket closed")
+    if ours:
+        tag = discord.utils.get(forum.available_tags, id=ours_tag_id)
+        if tag is None:
+            raise ValueError("The configured ours_tag_id was not found in the events calendar forum.")
+        tags.append(tag)
+
+    post = await forum.create_thread(
+        name=f"{event_date.isoformat()} - {host_name}"[:100],
+        embed=_event_embed(host_name, event_date, event_time, invite_message),
+        applied_tags=tags,
+        reason="Add VTC drive event to the events calendar",
+    )
+    thread = post.thread
+    await _save_drive_event(event_date, event_time, invite_message, thread)
+    await _update_event_index(forum)
+    return thread
+
+
+def _event_index_descriptions(entries, max_length=3900):
+    lines = [
+        f"- {event_date.isoformat()} {event_time} | {'**Our event** | ' if not is_other else ''}[{host_name}]({jump_url})"
+        for is_other, event_date, event_time, host_name, jump_url in entries
+    ]
+    if not lines:
+        return ["No upcoming events."]
+
+    pages = []
+    page_lines = []
+    page_length = 0
+    for line in lines:
+        if page_lines and page_length + len(line) + 1 > max_length:
+            pages.append("\n".join(page_lines))
+            page_lines = []
+            page_length = 0
+        page_lines.append(line)
+        page_length += len(line) + (1 if len(page_lines) > 1 else 0)
+    if page_lines:
+        pages.append("\n".join(page_lines))
+    return pages
+
+
+async def _update_event_index(forum):
+    today = date.today()
+    entries = []
+    pinned_threads = []
+    async for thread in _forum_threads(forum):
+        if thread.name == EVENT_INDEX_POST_NAME:
+            continue
+        try:
+            if getattr(getattr(thread, "flags", None), "pinned", False):
+                pinned_threads.append(thread)
+            if thread.archived:
+                continue
+            event_date = await _event_date_for_thread(thread)
+            if event_date is None or event_date < today:
+                continue
+            event_time = await _event_time_for_thread(thread)
+            ours = any(tag.id == ours_tag_id for tag in thread.applied_tags)
+            host_name = thread.name.split(" - ", 1)[-1]
+            entries.append((not ours, event_date, event_time, host_name, thread.jump_url))
+        except Exception as error:
+            print(f"Could not add event {thread.id} to index: {type(error).__name__}: {error}")
+
+    entries.sort(key=lambda entry: (entry[0], entry[1], entry[2]))
+    descriptions = _event_index_descriptions(entries)
+    embeds = []
+    for page_number, description in enumerate(descriptions, start=1):
+        embed = discord.Embed(
+            title="Upcoming Events" if page_number == 1 else f"Upcoming Events ({page_number})",
+            description=description,
+            color=discord.Color.green(),
+        )
+        embed.set_footer(text=f"Event index page {page_number}")
+        embeds.append(embed)
+
+    index_thread = next((thread for thread in forum.threads if thread.name == EVENT_INDEX_POST_NAME), None)
+    if index_thread is None:
+        async for thread in forum.archived_threads(limit=None):
+            if thread.name == EVENT_INDEX_POST_NAME:
+                index_thread = thread
+                break
+    if index_thread is None:
+        created = await forum.create_thread(
+            name=EVENT_INDEX_POST_NAME,
+            embed=embeds[0],
+            reason="Create pinned upcoming events index",
+        )
+        index_thread = created.thread
+        starter = created.message
+    else:
+        if index_thread.archived:
+            index_thread = await index_thread.edit(archived=False)
+        starter = await index_thread.fetch_message(index_thread.id)
+        await starter.edit(embed=embeds[0])
+
+    existing_pages = []
+    async for message in index_thread.history(limit=None, oldest_first=True):
+        if message.id == starter.id:
+            continue
+        if any(
+            embed.footer and embed.footer.text.startswith("Event index page ")
+            for embed in message.embeds
+        ):
+            existing_pages.append(message)
+
+    for page_offset, embed in enumerate(embeds[1:]):
+        if page_offset < len(existing_pages):
+            await existing_pages[page_offset].edit(embed=embed)
+        else:
+            await index_thread.send(embed=embed)
+    for stale_page in existing_pages[len(embeds) - 1:]:
+        await stale_page.delete()
+
+    for thread in pinned_threads:
+        if thread.id == index_thread.id:
+            continue
+        was_archived = thread.archived
+        if was_archived:
+            thread = await thread.edit(archived=False)
+        await thread.edit(pinned=False, reason="Reserve the forum's single pin for the upcoming events index")
+        if was_archived:
+            await thread.edit(archived=True, reason="Restore archived event after updating forum pins")
+    if not getattr(getattr(index_thread, "flags", None), "pinned", False):
+        await index_thread.edit(pinned=True, reason="Keep upcoming events index at the top")
+# endregion
+
+
+# region Drive request interactions and commands
+async def _create_drive_request_ticket(interaction, host_name, event_date, event_time, invite_message):
+    user_slug = re.sub(r"[^a-z0-9-]", "", interaction.user.name.lower().replace(" ", "-")) or str(interaction.user.id)
+    channel_name = f"drive-request-{event_date:%Y%m%d}-{user_slug}"[:100]
+    overwrites = {
+        interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False),
+        interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+        interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+    }
+    for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT:
+        role = interaction.guild.get_role(role_id)
+        if role is not None:
+            overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+
+    category = await get_or_create_overflow_category(
+        interaction.guild,
+        drive_request_group_id,
+        "Drive Requests",
+        "Auto-create next drive request category because existing ones are full",
+    )
+    if category is None:
+        raise ValueError("I couldn't create a drive request category because the server category config is invalid.")
+
+    channel = await interaction.guild.create_text_channel(
+        name=channel_name,
+        topic=_request_topic(event_date, "pending"),
+        overwrites=overwrites,
+        reason=f"Drive request for {event_date.isoformat()} submitted by {interaction.user}",
+        category=category,
+    )
+    embed = _event_embed(host_name, event_date, event_time, invite_message)
+    embed.title = f"Drive Request | {host_name} | {event_date.isoformat()}"
+    embed.add_field(name="Claimed by", value="Unclaimed", inline=False)
+    mentions = ", ".join(f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None)
+    await channel.send(content=f"{mentions}\nRequest from {interaction.user.mention}", embed=embed, view=DriveRequestReviewView())
+    await interaction.followup.send(f"Your drive request ticket is ready: {channel.mention}", ephemeral=True)
+
+
+class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
+    event_date = discord.ui.TextInput(
+        label="Event date (YYYY-MM-DD)",
+        placeholder="2026-12-31",
+        min_length=10,
+        max_length=10,
+    )
+    event_time = discord.ui.TextInput(
+        label="Event time (HH:MM, 24-hour)",
+        placeholder="19:30",
+        min_length=5,
+        max_length=5,
+    )
+    host_name = discord.ui.TextInput(
+        label="VTC / host name",
+        max_length=100,
+    )
+    invite_message = discord.ui.TextInput(
+        label="Invite message",
+        style=discord.TextStyle.paragraph,
+        max_length=4000,
+    )
+
+    def __init__(self, ours=False):
+        super().__init__()
+        self.ours = ours
+
+    async def on_submit(self, interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            event_date = _parse_event_date(self.event_date.value)
+            event_time = _parse_event_time(self.event_time.value)
+            host_name = self.host_name.value.strip()
+            invite_message = self.invite_message.value.strip()
+            if not host_name or not invite_message:
+                raise ValueError("Enter both the VTC/host name and invite message.")
+            async with _date_lock(event_date):
+                if await _date_is_booked(interaction.guild, event_date):
+                    await interaction.followup.send(
+                        "That day is already booked. Choose another date to try again.",
+                        view=DriveRequestRetryView(ours=self.ours),
+                        ephemeral=True,
+                    )
+                    return
+                if self.ours:
+                    post = await _create_event_post(interaction.guild, host_name, event_date, event_time, invite_message, ours=True)
+                    await interaction.followup.send(f"Event added to the calendar: {post.mention}", ephemeral=True)
+                else:
+                    await _create_drive_request_ticket(interaction, host_name, event_date, event_time, invite_message)
+        except Exception as error:
+            await _report_drive_error(interaction, error, retry=True, ours=self.ours)
+
+    async def on_error(self, interaction, error):
+        await _report_drive_error(interaction, error, retry=True, ours=self.ours)
+
+
+class DriveRequestRetryView(discord.ui.View):
+    def __init__(self, ours=False):
+        super().__init__(timeout=600)
+        self.ours = ours
+
+    @discord.ui.button(label="Try again", style=discord.ButtonStyle.primary, custom_id="drive_request_try_again")
+    async def try_again(self, interaction, button):
+        await interaction.response.send_modal(DriveRequestModal(ours=self.ours))
+
+    async def on_error(self, interaction, error, item):
+        await _report_drive_error(interaction, error)
+
+
+class DriveRequestCloseView(discord.ui.View):
+    def __init__(self, claimed_by=None):
+        super().__init__(timeout=None)
+        self.add_item(ClaimButton("drive_request", claimed_by))
+
+    @discord.ui.button(label="Close Drive Request", style=discord.ButtonStyle.secondary, custom_id="drive_request_close")
+    async def close_request(self, interaction, button):
+        is_requester = any(
+            isinstance(target, discord.Member) and target.id == interaction.user.id
+            for target in interaction.channel.overwrites
+        )
+        if not (_staff_can_review(interaction.user) or is_requester):
+            await interaction.response.send_message("Only the requester or drive staff can close this ticket.", ephemeral=True)
+            return
+
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            guild = interaction.guild
+            async with claim_lock(interaction.channel.id):
+                channel = await guild.fetch_channel(interaction.channel.id)
+                if channel.name.startswith("closed-"):
+                    await interaction.followup.send("This drive request is already closed.", ephemeral=True)
+                    return
+                category = await get_or_create_overflow_category(
+                    guild,
+                    closed_drive_requests_group_id,
+                    "Closed Drive Requests",
+                    "Auto-create next closed drive request category because existing ones are full",
+                )
+                if category is None:
+                    raise ValueError("I couldn't find or create a closed drive request category.")
+
+                overwrites = dict(channel.overwrites)
+                for target, overwrite in list(overwrites.items()):
+                    if isinstance(target, discord.Member) and target.id != guild.me.id:
+                        locked = discord.PermissionOverwrite.from_pair(*overwrite.pair())
+                        locked.send_messages = False
+                        overwrites[target] = locked
+                closed_name = f"closed-{channel.name}"
+                await channel.edit(
+                    name=closed_name[:100],
+                    category=category,
+                    overwrites=overwrites,
+                    reason="Drive request ticket closed",
+                )
+                await interaction.message.edit(view=None)
+                await interaction.followup.send("Drive request ticket closed.", ephemeral=True)
+        except Exception as error:
+            await _report_drive_error(interaction, error)
+
+    async def on_error(self, interaction, error, item):
+        await _report_drive_error(interaction, error)
+
+
+class DriveRequestReviewView(discord.ui.View):
+    def __init__(self, claimed_by=None):
+        super().__init__(timeout=None)
+        self.add_item(ClaimButton("drive_request", claimed_by, panel="review"))
+
+    @discord.ui.button(label="Accept Drive Request", style=discord.ButtonStyle.success, custom_id="drive_request_accept")
+    async def accept_request(self, interaction, button):
+        if not _staff_can_review(interaction.user):
+            await interaction.response.send_message("You do not have permission to review drive requests.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        marker = DRIVE_DATE_MARKER.search(interaction.channel.topic or "")
+        if marker is None:
+            await interaction.followup.send("This is not a date-based drive request ticket.", ephemeral=True)
+            return
+        event_date = date.fromisoformat(marker.group(1))
+        async with _date_lock(event_date):
+            marker = DRIVE_DATE_MARKER.search(interaction.channel.topic or "")
+            if marker is None or marker.group(2) != "pending":
+                await interaction.followup.send("This drive request has already been reviewed.", ephemeral=True)
+                return
+            try:
+                if await _date_is_booked(interaction.guild, event_date, exclude_channel_id=interaction.channel.id):
+                    await interaction.followup.send("That day is already booked; this request was not accepted.", ephemeral=True)
+                    return
+                messages = [message async for message in interaction.channel.history(limit=20)]
+                request_message = next((
+                    message for message in messages
+                    if message.embeds and message.embeds[0].title.startswith("Drive Request | ")
+                ), None)
+                if request_message is None:
+                    raise ValueError("The drive request details could not be found in this ticket.")
+                embed = request_message.embeds[0]
+                host_name = embed.title[len("Drive Request | "):].rsplit(" | ", 1)[0].strip()
+                invite_message = embed.description
+                event_time = next((
+                    field.value for field in embed.fields
+                    if field.name.casefold() == "time"
+                ), "00:00")
+                event_time = _parse_event_time(event_time)
+                if not host_name or not invite_message:
+                    raise ValueError("The VTC/host name or invite message is missing from this ticket.")
+                post = await _create_event_post(interaction.guild, host_name, event_date, event_time, invite_message)
+                updated_channel = await update_claim_topic(interaction.channel, _request_topic(event_date, "accepted"), "Drive request accepted")
+                await request_message.edit(view=DriveRequestCloseView(claimed_by=claim_owner(updated_channel.topic)))
+                await interaction.channel.send(f"Drive request accepted and added to the events calendar: {post.mention}")
+                await interaction.followup.send("Drive request accepted and posted in the events calendar.", ephemeral=True)
+            except Exception as error:
+                await _report_drive_error(interaction, error)
+
+    @discord.ui.button(label="Deny Drive Request", style=discord.ButtonStyle.danger, custom_id="drive_request_deny")
+    async def deny_request(self, interaction, button):
+        if not _staff_can_review(interaction.user):
+            await interaction.response.send_message("You do not have permission to review drive requests.", ephemeral=True)
+            return
+        marker = DRIVE_DATE_MARKER.search(interaction.channel.topic or "")
+        if marker is None or marker.group(2) != "pending":
+            await interaction.response.send_message("This drive request is not pending review.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        event_date = date.fromisoformat(marker.group(1))
+        async with _date_lock(event_date):
+            marker = DRIVE_DATE_MARKER.search(interaction.channel.topic or "")
+            if marker is None or marker.group(2) != "pending":
+                await interaction.followup.send("This drive request has already been reviewed.", ephemeral=True)
+                return
+            try:
+                async with claim_lock(interaction.channel.id):
+                    channel = await interaction.guild.fetch_channel(interaction.channel.id)
+                    current_marker = DRIVE_DATE_MARKER.search(channel.topic or "")
+                    if channel.name.startswith("closed-") or current_marker is None or current_marker.group(2) != "pending":
+                        await interaction.followup.send("This drive request has already been reviewed or closed.", ephemeral=True)
+                        return
+                    closed_channel = await _close_drive_request_channel(
+                        interaction.guild,
+                        channel,
+                        _request_topic(event_date, "denied"),
+                        "Drive request denied and closed",
+                    )
+                await interaction.message.edit(view=None)
+                await closed_channel.send("This drive request was denied and closed. Please contact staff if you have questions.")
+                await interaction.followup.send("Drive request denied and closed.", ephemeral=True)
+            except Exception as error:
+                await _report_drive_error(interaction, error)
+
+    async def on_error(self, interaction, error, item):
+        await _report_drive_error(interaction, error)
+
+
+@client.tree.command(name="add_our_event", description="Add and pin a VTC-hosted event in the events calendar", guild=GUILD_ID)
+async def add_our_event(interaction: discord.Interaction):
+    if not _staff_can_review(interaction.user):
+        await interaction.response.send_message("You do not have permission to add events.", ephemeral=True)
+        return
+    await interaction.response.send_modal(DriveRequestModal(ours=True))
+# endregion

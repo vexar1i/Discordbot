@@ -15,8 +15,8 @@ from discord.ext import commands
 from discord import app_commands, utils
 from dotenv import load_dotenv
 
-import config
-from config import *
+import Bot.config as config
+from Bot.config import *
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -139,7 +139,7 @@ class Client(commands.Bot):
                     color=discord.Color.green()
                 )
                 embed.set_thumbnail(url=f"{thumbnail}")
-                embed.set_footer(text=f"Bot started at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} MET Thanks to Ashien")
+                embed.set_footer(text=f"Bot started at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} MET Thanks to Veraxi")
                 await channel.send(embed=embed)
             else:
                 print("Bot log channel not found. Cannot send startup message.")
@@ -291,8 +291,8 @@ def get_application_slots_text(guild: discord.Guild) -> str:
         f"    Normal: {role_count(TRACKERS_MANAGER_ROLE_ID)}/{TRACKERS_MANAGER_MAX_SLOTS}\n"
         f"    Junior: {role_count(JR_TRACKERS_MANAGER_ROLE_ID)}/{JR_TRACKERS_MANAGER_MAX_SLOTS}\n\n"
         f"Recruiter Team:\n"
-        f"    Normal: {role_count(RECRUTER_ROLE_ID)}/{RECRUTER_MAX_SLOTS}\n"
-        f"    Junior: {role_count(JR_RECRUTER_ROLE_ID)}/{JR_RECRUTER_MAX_SLOTS}\n\n"
+        f"    Normal: {role_count(RECRUITER_ROLE_ID)}/{RECRUITER_MAX_SLOTS}\n"
+        f"    Junior: {role_count(JR_RECRUITER_ROLE_ID)}/{JR_RECRUITER_MAX_SLOTS}\n\n"
         f"Website Team:\n"
         f"    Normal: {role_count(WEBSITE_ROLE_ID)}/{WEBSITE_MAX_SLOTS}\n"
         f"    Junior: {role_count(JR_WEBSITE_ROLE_ID)}/{JR_WEBSITE_MAX_SLOTS}\n\n"
@@ -417,7 +417,7 @@ class ApproveApplicationButton(discord.ui.View):
             elif channel_name.startswith("application-tracker-manager-"):
                 role_to_add = interaction.guild.get_role(JR_TRACKERS_MANAGER_ROLE_ID)
             elif channel_name.startswith("application-recruiter-"):
-                role_to_add = interaction.guild.get_role(JR_RECRUTER_ROLE_ID)
+                role_to_add = interaction.guild.get_role(JR_RECRUITER_ROLE_ID)
             elif channel_name.startswith("application-website-team-"):
                 role_to_add = interaction.guild.get_role(JR_WEBSITE_ROLE_ID)
             elif channel_name.startswith("application-media-team-"):
@@ -535,10 +535,10 @@ class AplicationCreateChanel():
             role_id_jr = JR_TRACKERS_MANAGER_ROLE_ID
             max_slots_jr = JR_TRACKERS_MANAGER_MAX_SLOTS
         elif self.application_name.lower() == "recruiter":
-            role_id = RECRUTER_ROLE_ID
-            max_slots = RECRUTER_MAX_SLOTS
-            role_id_jr = JR_RECRUTER_ROLE_ID
-            max_slots_jr = JR_RECRUTER_MAX_SLOTS
+            role_id = RECRUITER_ROLE_ID
+            max_slots = RECRUITER_MAX_SLOTS
+            role_id_jr = JR_RECRUITER_ROLE_ID
+            max_slots_jr = JR_RECRUITER_MAX_SLOTS
         elif self.application_name.lower() == "website team":
             role_id = WEBSITE_ROLE_ID
             max_slots = WEBSITE_MAX_SLOTS
@@ -3007,4 +3007,5 @@ async def reset_thumbnails(interaction: discord.Interaction, channel: discord.Te
 # endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
-client.run(TOKEN)
+def run() -> None:
+    client.run(TOKEN)
