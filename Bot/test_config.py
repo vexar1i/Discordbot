@@ -828,8 +828,6 @@ closed_drive_requests_group_id = 1464698799942402394
 # region log channel IDs
 startup_log_channel_id = 1567521323289288704
 random_log_channel_id = 1567521323289288704
-application_log_channel_id = None
-ticket_log_channel_id = None
 
 timeout_log_channel_id = 1567521323289288704
 warn_log_channel_id = 1567521323289288704

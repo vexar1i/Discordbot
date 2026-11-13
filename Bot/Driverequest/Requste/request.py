@@ -10,7 +10,9 @@ import discord
 from Bot.tickets.claims import ClaimButton, claim_lock, claim_owner, update_claim_topic, with_claim
 
 
+# region Drive request data and validation
 DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
+# Locks prevent concurrent requests from booking the same event date.
 DRIVE_DATE_LOCKS = {}
 DRIVE_RECORDS_LOCK = asyncio.Lock()
 EVENT_INDEX_POST_NAME = "Upcoming Events"
@@ -178,8 +180,10 @@ def _staff_can_review(member):
     return member.guild_permissions.administrator or any(
         role.id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT for role in member.roles
     )
+# endregion
 
 
+# region Event calendar synchronization
 async def _events_forum(guild):
     forum = guild.get_channel(events_calender)
     if forum is None:
@@ -457,8 +461,10 @@ async def _update_event_index(forum):
             await thread.edit(archived=True, reason="Restore archived event after updating forum pins")
     if not getattr(getattr(index_thread, "flags", None), "pinned", False):
         await index_thread.edit(pinned=True, reason="Keep upcoming events index at the top")
+# endregion
 
 
+# region Drive request interactions and commands
 async def _create_drive_request_ticket(interaction, host_name, event_date, event_time, invite_message):
     user_slug = re.sub(r"[^a-z0-9-]", "", interaction.user.name.lower().replace(" ", "-")) or str(interaction.user.id)
     channel_name = f"drive-request-{event_date:%Y%m%d}-{user_slug}"[:100]
@@ -714,3 +720,4 @@ async def add_our_event(interaction: discord.Interaction):
         await interaction.response.send_message("You do not have permission to add events.", ephemeral=True)
         return
     await interaction.response.send_modal(DriveRequestModal(ours=True))
+# endregion

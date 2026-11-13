@@ -6,6 +6,7 @@ from .panel import StaffPanel
 from .service import StaffService
 
 
+# region Staff slash-command registration
 def register(client):
     service = StaffService(client)
 
@@ -26,3 +27,4 @@ def register(client):
     command = app_commands.Command(name="staff", description="Open your private staff management panel.", callback=staff_command)
     client.tree.add_command(command, guild=config.GUILD_ID)
     return service
+# endregion

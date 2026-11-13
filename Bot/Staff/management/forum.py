@@ -3,6 +3,7 @@ import discord
 from Bot import config
 
 
+# region Staff forum tags and audit posts
 class StaffForum:
     def __init__(self, client):
         self.client = client
@@ -61,4 +62,5 @@ class StaffForum:
         if tags is not None and {tag.id for tag in tags} != {tag.id for tag in post.applied_tags}:
             await post.edit(applied_tags=tags)
         await post.send(embed=embed)
+# endregion
 

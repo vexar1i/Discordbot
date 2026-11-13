@@ -11,6 +11,7 @@ from Bot import config
 from Bot.Staff.management import policy
 
 
+# region Activity storage, reporting, and command registration
 ACTIVITY_LOCK = asyncio.Lock()
 MAX_ACTIVITY_CHANGE = 100000
 
@@ -245,3 +246,4 @@ def register(client):
         callback=activity_command,
     )
     client.tree.add_command(command, guild=config.GUILD_ID)
+# endregion

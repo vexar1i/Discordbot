@@ -6,6 +6,7 @@ import discord
 from Bot import config
 
 
+# region Persistent request claims
 CLAIM_MARKER = re.compile(r"\[claimed-by=(\d{1,20})\]")
 CLAIM_LOCKS = {}
 
@@ -88,3 +89,4 @@ class ClaimButton(discord.ui.Button):
         except (ValueError, discord.HTTPException) as error:
             message = str(error) if isinstance(error, ValueError) else "Could not update the claim. Check the bot's Manage Channels and message permissions, then try again."
             await interaction.followup.send(message, ephemeral=True)
+# endregion

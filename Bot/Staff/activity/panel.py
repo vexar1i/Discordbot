@@ -22,6 +22,7 @@ from .commands import (
 ACTIVITY_ACTIONS = ("Add activity", "Remove activity", "Check member", "Get activity")
 
 
+# region Staff activity interaction panel
 class ActivitySelect(discord.ui.Select):
     def __init__(self, panel, field, options, row, optional=False, disabled=False):
         super().__init__(
@@ -321,3 +322,4 @@ class ActivityPanel(discord.ui.View):
             await interaction.followup.send(message, ephemeral=True)
         else:
             await interaction.response.send_message(message, ephemeral=True)
+# endregion

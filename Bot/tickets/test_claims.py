@@ -12,6 +12,7 @@ from Bot import config
 from Bot.tickets.claims import CLAIM_LOCKS, ClaimButton, claim_owner, update_claim_topic, with_claim
 
 
+# region Ticket and drive-request claim tests
 class ClaimPanel(discord.ui.View):
     def __init__(self, claimed_by=None):
         super().__init__(timeout=None)
@@ -247,3 +248,4 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+# endregion

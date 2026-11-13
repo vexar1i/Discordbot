@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, Mock
 import discord
 
 
+# region Moderation permission and command tests
 ROOT = Path(__file__).resolve().parents[2]
 BOT_TREE = ast.parse((ROOT / "bot.py").read_text(encoding="utf-8"))
 HELPER = next(node for node in BOT_TREE.body if isinstance(node, ast.FunctionDef) and node.name == "can_moderate_member")
@@ -250,3 +251,4 @@ class OtherModerationCommandTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+# endregion
