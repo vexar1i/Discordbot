@@ -84,6 +84,14 @@ class ContactUsView(discord.ui.View):
     async def drive_request(self, interaction, button):
         await interaction.response.send_modal(DriveRequestModal())
 
+    @discord.ui.button(label="Suggest event change", style=discord.ButtonStyle.primary, custom_id="contact_us_event_change")
+    async def suggest_event_change(self, interaction, button):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            await _send_event_change_selection(interaction)
+        except Exception as error:
+            await _report_event_change_error(interaction, error)
+
     @discord.ui.button(label="Something else", style=discord.ButtonStyle.secondary, custom_id="contact_us_other")
     async def something_else(self, interaction, button):
         await interaction.response.defer(ephemeral=True, thinking=True)

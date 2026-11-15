@@ -181,6 +181,7 @@ class Client(commands.Bot):
                     self.add_view(ApplicationCloseView())
                     self.add_view(DriveRequestReviewView())
                     self.add_view(DriveRequestCloseView())
+                    self.add_view(EventChangeReviewView())
                     self.add_view(UnbanButton())
                     for message_index, role_entries in enumerate(self_role_number_layout):
                         style = get_self_role_button_style(message_index)

@@ -60,7 +60,7 @@ Add and Remove change the current month's total. You can only change activity fo
 
 ## Contact Us, tickets, and Drive Requests
 
-The Contact Us menu has **Contact support**, **Drive request**, and **Something else** buttons. These options open private channels for the requester and the relevant staff team.
+The Contact Us menu has **Contact support**, **Drive request**, **Suggest event change**, and **Something else** buttons. These options open private channels for the requester and the relevant staff team, except that **Suggest event change** first asks you to select an upcoming event.
 
 ### Support and Something else
 
@@ -84,6 +84,12 @@ Drive staff can claim the request, then press **Accept Drive Request** or **Deny
 - **Accept** adds the event to the events calendar if the date is still available. The request stays open until someone presses **Close Drive Request**.
 - **Deny** marks the request denied and closes it immediately; no separate close step is needed.
 - The requester or Drive staff can press **Close Drive Request** on an open request.
+
+### Suggest event change
+
+Select an upcoming event, then fill in any fields you want changed. Leave the other fields blank. The bot opens a private request channel for the requester and Drive staff. To add or replace the event image, upload it in that channel; for an image-only request, submit the form with all fields blank and then upload the image.
+
+Drive staff can claim the request, then press **Apply Event Changes** or **Reject Event Change**. Applying updates the event post and upcoming-events list; a new date is applied only if it is not already booked. When an image was uploaded by the requester, the bot adds the latest image to the event post.
 
 ## Events and Picture of the Month
 
@@ -133,5 +139,6 @@ Setup commands post messages in the channel where they are run, so run each one 
 
 - Commands are used in the server, not in direct messages, unless a command explicitly replies privately.
 - Follow the options and prompts shown by the bot. It checks permissions and eligibility before applying staff or moderation actions.
+- Run `/setup_contact_us` again to post the updated Contact Us menu with **Suggest event change**.
 - Keep member and request details inside their private channels.
 - Never share a webhook URL publicly.

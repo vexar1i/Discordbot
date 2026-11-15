@@ -1,5 +1,7 @@
 import asyncio
+import io
 import json
+import mimetypes
 import os
 import re
 import tempfile
@@ -11,7 +13,9 @@ from Bot.tickets.claims import ClaimButton, claim_lock, claim_owner, update_clai
 
 
 DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
+EVENT_CHANGE_MARKER = re.compile(r"\[event-change=(\d{1,20});status=(pending|applied|rejected);requester=(\d{1,20})\]")
 DRIVE_DATE_LOCKS = {}
+EVENT_CHANGE_LOCKS = {}
 DRIVE_RECORDS_LOCK = asyncio.Lock()
 EVENT_INDEX_POST_NAME = "Upcoming Events"
 EVENT_DATE_PATTERNS = (
@@ -226,7 +230,7 @@ async def _event_date_for_thread(thread):
     return None
 
 
-async def _date_is_booked(guild, event_date, exclude_channel_id=None):
+async def _date_is_booked(guild, event_date, exclude_channel_id=None, exclude_event_id=None):
     expected = event_date.isoformat()
     for channel in guild.text_channels:
         if channel.id == exclude_channel_id:
@@ -237,7 +241,7 @@ async def _date_is_booked(guild, event_date, exclude_channel_id=None):
 
     forum = await _events_forum(guild)
     async for thread in _forum_threads(forum):
-        if thread.name == EVENT_INDEX_POST_NAME:
+        if thread.name == EVENT_INDEX_POST_NAME or thread.id == exclude_event_id:
             continue
         if await _event_date_for_thread(thread) == event_date:
             return True
@@ -331,8 +335,28 @@ def _event_embed(host_name, event_date, event_time, invite_message):
 async def _event_details_for_thread(thread):
     try:
         message = await thread.fetch_message(thread.id)
-    except discord.NotFound:
-                await _close_drive_request_channel(guild, channel, channel.topic or "", "Drive request ticket closed")
+    except discord.NotFound as error:
+        raise ValueError("The event's original post could not be found.") from error
+
+    if not message.embeds:
+        return "00:00", message.content or ""
+
+    embed = message.embeds[0]
+    event_time = next(
+        (field.value.strip() for field in embed.fields if field.name.casefold() == "time"),
+        "00:00",
+    )
+    return event_time, embed.description or message.content or ""
+
+
+async def _event_time_for_thread(thread):
+    event_time, _ = await _event_details_for_thread(thread)
+    return event_time
+
+
+async def _create_event_post(guild, host_name, event_date, event_time, invite_message, ours=False):
+    forum = await _events_forum(guild)
+    tags = []
     if ours:
         tag = discord.utils.get(forum.available_tags, id=ours_tag_id)
         if tag is None:
@@ -496,6 +520,236 @@ async def _create_drive_request_ticket(interaction, host_name, event_date, event
     await interaction.followup.send(f"Your drive request ticket is ready: {channel.mention}", ephemeral=True)
 
 
+def _event_change_topic(event_id, status, requester_id):
+    return f"[event-change={event_id};status={status};requester={requester_id}]"
+
+
+def _event_change_lock(event_id):
+    return EVENT_CHANGE_LOCKS.setdefault(event_id, asyncio.Lock())
+
+
+async def _send_event_change_selection(interaction):
+    forum = await _events_forum(interaction.guild)
+    events = []
+    async for thread in _forum_threads(forum):
+        if thread.name == EVENT_INDEX_POST_NAME:
+            continue
+        try:
+            event_date = await _event_date_for_thread(thread)
+        except Exception as error:
+            print(f"Could not inspect event {thread.id} for change requests: {type(error).__name__}: {error}")
+            continue
+        if event_date is not None and event_date >= date.today():
+            events.append((event_date, thread))
+
+    events.sort(key=lambda item: (item[0], item[1].name.casefold()))
+    if not events:
+        await interaction.followup.send("There are no upcoming events to suggest a change for.", ephemeral=True)
+        return
+    await interaction.followup.send(
+        "Select the event you want to suggest a change for.",
+        view=EventChangeSelectionView(events),
+        ephemeral=True,
+    )
+
+
+async def _create_event_change_ticket(interaction, thread, changes):
+    user_slug = re.sub(r"[^a-z0-9-]", "", interaction.user.name.lower().replace(" ", "-")) or str(interaction.user.id)
+    channel_prefix = f"drive-request-event-change-{thread.id}-{user_slug}"
+    counter = 1
+    for channel in interaction.guild.text_channels:
+        if channel.name.startswith(f"{channel_prefix}-"):
+            try:
+                counter = max(counter, int(channel.name.rsplit("-", 1)[-1]) + 1)
+            except ValueError:
+                pass
+
+    channel_name = f"{channel_prefix}-{counter}"[:100]
+    overwrites = {
+        interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False),
+        interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+        interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+    }
+    for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT:
+        role = interaction.guild.get_role(role_id)
+        if role is not None:
+            overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+
+    category = await get_or_create_overflow_category(
+        interaction.guild,
+        drive_request_group_id,
+        "Drive Requests",
+        "Auto-create next drive request category because existing ones are full",
+    )
+    if category is None:
+        raise ValueError("I couldn't create an event change request category because the server category config is invalid.")
+
+    channel = await interaction.guild.create_text_channel(
+        name=channel_name,
+        topic=_event_change_topic(thread.id, "pending", interaction.user.id),
+        overwrites=overwrites,
+        reason=f"Event change request for {thread.name} submitted by {interaction.user}",
+        category=category,
+    )
+
+    event_date = await _event_date_for_thread(thread)
+    proposed_invite = changes.get("invite_message")
+    embed = discord.Embed(
+        title=f"Event Change Request | {thread.name}"[:256],
+        description=proposed_invite or "No invite message change was requested.",
+        color=discord.Color.gold(),
+    )
+    embed.add_field(name="Event", value=f"[{thread.name}]({thread.jump_url})", inline=False)
+    embed.add_field(name="Current date", value=event_date.isoformat() if event_date else "Unknown", inline=True)
+    embed.add_field(name="New date", value=changes.get("date") or "No change", inline=True)
+    embed.add_field(name="New time", value=changes.get("time") or "No change", inline=True)
+    embed.add_field(name="New host", value=changes.get("host_name") or "No change", inline=False)
+    embed.add_field(name="Invite message", value="Change requested" if proposed_invite else "No change", inline=False)
+    embed.add_field(
+        name="Slot image",
+        value="Upload an image here to add or replace the event image. For an image-only request, submit the form with all fields blank.",
+        inline=False,
+    )
+    embed.add_field(name="Claimed by", value="Unclaimed", inline=False)
+    mentions = ", ".join(f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None)
+    await channel.send(
+        content=f"{mentions}\nEvent change request from {interaction.user.mention}",
+        embed=embed,
+        view=EventChangeReviewView(),
+    )
+    await interaction.followup.send(f"Your event change request is ready: {channel.mention}", ephemeral=True)
+
+
+class EventChangeSelect(discord.ui.Select):
+    def __init__(self, events):
+        start = events.page * 25
+        page_events = events.events[start:start + 25]
+        options = []
+        for event_date, thread in page_events:
+            event_name = thread.name
+            date_prefix = f"{event_date.isoformat()} - "
+            if event_name.startswith(date_prefix):
+                event_name = event_name[len(date_prefix):]
+            options.append(
+                discord.SelectOption(
+                    label=f"{event_date.isoformat()} - {event_name}"[:100],
+                    value=str(thread.id),
+                    description="Choose this event",
+                )
+            )
+        super().__init__(
+            placeholder="Choose an upcoming event",
+            min_values=1,
+            max_values=1,
+            options=options,
+            row=0,
+        )
+
+    async def callback(self, interaction):
+        await interaction.response.send_modal(EventChangeModal(int(self.values[0])))
+
+
+class EventChangePageButton(discord.ui.Button):
+    def __init__(self, direction):
+        self.direction = direction
+        super().__init__(
+            label="Previous" if direction < 0 else "Next",
+            style=discord.ButtonStyle.secondary,
+            row=1,
+        )
+
+    async def callback(self, interaction):
+        view = self.view
+        view.page += self.direction
+        view.refresh()
+        await interaction.response.edit_message(view=view)
+
+
+class EventChangeSelectionView(discord.ui.View):
+    def __init__(self, events, page=0):
+        super().__init__(timeout=600)
+        self.events = events
+        self.page = page
+        self.refresh()
+
+    def refresh(self):
+        self.clear_items()
+        self.add_item(EventChangeSelect(self))
+        if self.page > 0:
+            self.add_item(EventChangePageButton(-1))
+        if (self.page + 1) * 25 < len(self.events):
+            self.add_item(EventChangePageButton(1))
+
+
+class EventChangeModal(discord.ui.Modal, title="Suggest Event Changes"):
+    event_date = discord.ui.TextInput(
+        label="New date (YYYY-MM-DD, optional)",
+        placeholder="Leave blank to keep the current date",
+        required=False,
+        max_length=10,
+    )
+    event_time = discord.ui.TextInput(
+        label="New time (HH:MM, optional)",
+        placeholder="Leave blank to keep the current time",
+        required=False,
+        max_length=5,
+    )
+    host_name = discord.ui.TextInput(
+        label="New host / VTC (optional)",
+        placeholder="Leave blank to keep the current host",
+        required=False,
+        max_length=100,
+    )
+    invite_message = discord.ui.TextInput(
+        label="New invite message (optional)",
+        placeholder="Leave blank to keep; for image-only, upload after submitting",
+        style=discord.TextStyle.paragraph,
+        required=False,
+        max_length=4000,
+    )
+
+    def __init__(self, event_id):
+        super().__init__()
+        self.event_id = event_id
+
+    async def on_submit(self, interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            changes = {
+                "date": self.event_date.value.strip(),
+                "time": self.event_time.value.strip(),
+                "host_name": self.host_name.value.strip(),
+                "invite_message": self.invite_message.value.strip(),
+            }
+            if changes["date"]:
+                changes["date"] = _parse_event_date(changes["date"]).isoformat()
+            if changes["time"]:
+                changes["time"] = _parse_event_time(changes["time"])
+
+            forum = await _events_forum(interaction.guild)
+            thread = await client.fetch_channel(self.event_id)
+            if not isinstance(thread, discord.Thread) or thread.parent_id != forum.id:
+                raise ValueError("That event is no longer available in the events calendar.")
+            await _create_event_change_ticket(interaction, thread, changes)
+        except Exception as error:
+            await _report_event_change_error(interaction, error)
+
+    async def on_error(self, interaction, error):
+        await _report_event_change_error(interaction, error)
+
+
+async def _report_event_change_error(interaction, error):
+    print(f"Event change request failed: {type(error).__name__}: {error}")
+    message = str(error) if isinstance(error, ValueError) else "Something went wrong while creating this event change request. Please try again or contact event staff."
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+    except Exception as report_error:
+        print(f"Could not report event change request error: {type(report_error).__name__}: {report_error}")
+
+
 class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
     event_date = discord.ui.TextInput(
         label="Event date (YYYY-MM-DD)",
@@ -617,6 +871,231 @@ class DriveRequestCloseView(discord.ui.View):
 
     async def on_error(self, interaction, error, item):
         await _report_drive_error(interaction, error)
+
+
+def _event_change_field(embed, name):
+    field = next((field for field in embed.fields if field.name == name), None)
+    return field.value if field is not None else "No change"
+
+
+async def _find_event_change_request(channel):
+    marker = EVENT_CHANGE_MARKER.search(channel.topic or "")
+    if marker is None:
+        raise ValueError("This is not an event change request.")
+    messages = [message async for message in channel.history(limit=100)]
+    request_message = next(
+        (
+            message for message in messages
+            if message.embeds and message.embeds[0].title.startswith("Event Change Request | ")
+        ),
+        None,
+    )
+    if request_message is None:
+        raise ValueError("The event change details could not be found in this channel.")
+    return marker, request_message
+
+
+async def _latest_request_image(channel, requester_id):
+    async for message in channel.history(limit=100):
+        if message.author.id != requester_id:
+            continue
+        for attachment in reversed(message.attachments):
+            content_type = attachment.content_type or mimetypes.guess_type(attachment.filename)[0]
+            if content_type and content_type.startswith("image/"):
+                return attachment
+    return None
+
+
+def _event_host_for_thread(thread, embed):
+    if " - " in thread.name:
+        return thread.name.split(" - ", 1)[1].strip()
+    title = embed.title or ""
+    suffix = " Drive Event |"
+    if suffix in title:
+        return title.split(suffix, 1)[0].strip()
+    return thread.name.strip()
+
+
+async def _apply_event_change(forum, event, request_message, requester_id):
+    if event.archived:
+        event = await event.edit(archived=False, reason="Review an event change request")
+    starter = await event.fetch_message(event.id)
+    request_embed = request_message.embeds[0]
+    current_date = await _event_date_for_thread(event)
+    if current_date is None:
+        raise ValueError("The selected event no longer has a readable date.")
+    current_time, current_invite = await _event_details_for_thread(event)
+    current_embed = starter.embeds[0] if starter.embeds else _event_embed(
+        _event_host_for_thread(event, discord.Embed()),
+        current_date,
+        current_time,
+        current_invite,
+    )
+    current_host = _event_host_for_thread(event, current_embed)
+
+    date_value = _event_change_field(request_embed, "New date")
+    new_date = _parse_event_date(date_value) if date_value != "No change" else current_date
+    time_value = _event_change_field(request_embed, "New time")
+    new_time = _parse_event_time(time_value) if time_value != "No change" else current_time
+    host_value = _event_change_field(request_embed, "New host")
+    new_host = host_value.strip() if host_value != "No change" else current_host
+    if not new_host:
+        raise ValueError("The event host could not be determined.")
+    invite_changed = _event_change_field(request_embed, "Invite message") == "Change requested"
+    new_invite = request_embed.description if invite_changed else current_invite
+
+    updated_embed = current_embed.copy()
+    updated_embed.title = f"{new_host} Drive Event | {new_date.isoformat()}"
+    updated_embed.description = new_invite
+    time_index = next(
+        (index for index, field in enumerate(updated_embed.fields) if field.name.casefold() == "time"),
+        None,
+    )
+    if time_index is None:
+        updated_embed.add_field(name="Time", value=new_time, inline=True)
+    else:
+        updated_embed.set_field_at(time_index, name="Time", value=new_time, inline=True)
+
+    image_attachment = await _latest_request_image(
+        request_message.channel,
+        requester_id,
+    )
+    if not any((
+        date_value != "No change",
+        time_value != "No change",
+        host_value != "No change",
+        invite_changed,
+        image_attachment is not None,
+    )):
+        raise ValueError("No event changes or slot image were provided in this request.")
+
+    image_file = None
+    attachments = list(starter.attachments)
+    if image_attachment is not None:
+        filename = re.sub(
+            r"[^A-Za-z0-9._-]",
+            "_",
+            os.path.basename(image_attachment.filename),
+        ) or "slot-image"
+        filename = f"slot-{image_attachment.id}-{filename}"[:100]
+        image_file = discord.File(io.BytesIO(await image_attachment.read()), filename=filename)
+        updated_embed.set_image(url=f"attachment://{filename}")
+        attachments.append(image_file)
+
+    try:
+        await event.edit(
+            name=f"{new_date.isoformat()} - {new_host}"[:100],
+            reason="Apply approved event change request",
+        )
+        if image_file is not None:
+            await starter.edit(embed=updated_embed, attachments=attachments)
+        else:
+            await starter.edit(embed=updated_embed)
+    finally:
+        if image_file is not None:
+            image_file.close()
+
+    try:
+        await _update_event_index(forum)
+    except Exception as error:
+        print(f"Event change applied, but the upcoming-events index could not be refreshed: {type(error).__name__}: {error}")
+        return "The event was updated, but the upcoming-events index could not be refreshed. Please notify an administrator."
+    return None
+
+
+async def _review_event_change(interaction, apply_changes):
+    if not _staff_can_review(interaction.user):
+        await interaction.response.send_message("You do not have permission to review event changes.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        marker, _ = await _find_event_change_request(interaction.channel)
+        event_id = int(marker.group(1))
+        async with _event_change_lock(event_id):
+            channel = await interaction.guild.fetch_channel(interaction.channel.id)
+            marker, request_message = await _find_event_change_request(channel)
+            if channel.name.startswith("closed-") or marker.group(2) != "pending":
+                await interaction.followup.send("This event change request has already been reviewed.", ephemeral=True)
+                return
+
+            forum = await _events_forum(interaction.guild)
+            event = await client.fetch_channel(event_id)
+            if not isinstance(event, discord.Thread) or event.parent_id != forum.id:
+                raise ValueError("The selected event is no longer available in the events calendar.")
+
+            index_warning = None
+            if apply_changes:
+                current_date = await _event_date_for_thread(event)
+                if current_date is None:
+                    raise ValueError("The selected event no longer has a readable date.")
+                proposed_date = _event_change_field(request_message.embeds[0], "New date")
+                if proposed_date != "No change":
+                    new_date = _parse_event_date(proposed_date)
+                    if new_date != current_date:
+                        async with _date_lock(new_date):
+                            if await _date_is_booked(
+                                interaction.guild,
+                                new_date,
+                                exclude_event_id=event.id,
+                            ):
+                                raise ValueError("That date is already booked. The event change was not applied.")
+                            requester_id = int(marker.group(3))
+                            index_warning = await _apply_event_change(
+                                forum,
+                                event,
+                                request_message,
+                                requester_id,
+                            )
+                    else:
+                        requester_id = int(marker.group(3))
+                        index_warning = await _apply_event_change(
+                            forum,
+                            event,
+                            request_message,
+                            requester_id,
+                        )
+                else:
+                    requester_id = int(marker.group(3))
+                    index_warning = await _apply_event_change(
+                        forum,
+                        event,
+                        request_message,
+                        requester_id,
+                    )
+
+            status = "applied" if apply_changes else "rejected"
+            closed_channel = await _close_drive_request_channel(
+                interaction.guild,
+                channel,
+                _event_change_topic(event_id, status, int(marker.group(3))),
+                f"Event change request {status}",
+            )
+            await interaction.message.edit(view=None)
+            message = (
+                "The suggested changes were applied to the event."
+                if apply_changes
+                else "The event change request was rejected."
+            )
+            if index_warning:
+                message = f"{message} {index_warning}"
+            await closed_channel.send(message)
+            await interaction.followup.send(message, ephemeral=True)
+    except Exception as error:
+        await _report_event_change_error(interaction, error)
+
+
+class EventChangeReviewView(discord.ui.View):
+    def __init__(self, claimed_by=None):
+        super().__init__(timeout=None)
+        self.add_item(ClaimButton("drive_request", claimed_by))
+
+    @discord.ui.button(label="Apply Event Changes", style=discord.ButtonStyle.success, custom_id="event_change_apply")
+    async def apply_changes(self, interaction, button):
+        await _review_event_change(interaction, apply_changes=True)
+
+    @discord.ui.button(label="Reject Event Change", style=discord.ButtonStyle.danger, custom_id="event_change_reject")
+    async def reject_change(self, interaction, button):
+        await _review_event_change(interaction, apply_changes=False)
 
 
 class DriveRequestReviewView(discord.ui.View):
