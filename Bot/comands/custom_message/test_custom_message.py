@@ -14,6 +14,7 @@ from Bot import config
 from Bot.comands.custom_message.temp_webhook import TemporaryWebhooks, register
 
 
+# region Webhook editor and service tests
 class WebhookEditorTests(unittest.TestCase):
     def test_prefix_commands_are_not_in_active_features(self):
         root = Path(__file__).resolve().parents[2]
@@ -29,7 +30,7 @@ class WebhookEditorTests(unittest.TestCase):
                     self.assertFalse({"send_message", "edit_embed"}.intersection(names), path)
 
     def test_html_has_no_command_export_or_load_fallback(self):
-        source = Path(__file__).with_name("message_editor.html").read_text(encoding="utf-8")
+        source = Path(__file__).with_name("FurryServicesMessageStudio.html").read_text(encoding="utf-8")
         for obsolete in ("!send_message", "!edit_embed", "Export command", "Copy command", "bot commands only", "showDialog("):
             with self.subTest(obsolete=obsolete):
                 self.assertNotIn(obsolete, source)
@@ -401,3 +402,4 @@ class WebhookCooldownTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+# endregion

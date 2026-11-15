@@ -16,6 +16,8 @@ WEBHOOK_NAME = "Furry Services"
 WEBHOOK_AVATAR_PATH = Path(__file__).with_name("furry-services-logo.png")
 
 
+# region Permanent webhook lifecycle
+# Keep the historical class name for compatibility with existing imports.
 class TemporaryWebhooks:
     def __init__(self, client, path=None):
         self.client = client
@@ -156,8 +158,10 @@ class TemporaryWebhooks:
                     self.write(self.read())
         except (OSError, ValueError, KeyError, TypeError):
             logger.error("Could not migrate webhook records to non-expiring storage. No webhooks were deleted.")
+# endregion
 
 
+# region Webhook slash-command registration
 def register(client):
     service = TemporaryWebhooks(client)
 
@@ -180,3 +184,4 @@ def register(client):
 
     client.add_listener(service.start, "on_ready")
     return service
+# endregion

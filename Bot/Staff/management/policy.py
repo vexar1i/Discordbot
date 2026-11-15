@@ -1,6 +1,7 @@
 from Bot import config
 
 
+# region Staff authorization and rank eligibility
 def held_ids(member):
     return {role.id for role in member.roles}
 
@@ -103,3 +104,4 @@ def destinations(action, member, sources=()):
     if action == "Special promote":
         return special_promotion_targets(member, set(sources))
     return set()
+# endregion

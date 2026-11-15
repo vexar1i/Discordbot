@@ -7,6 +7,7 @@ import discord
 from Bot import config
 
 
+# region Staff records and roster synchronization
 class StaffRecords:
     def __init__(self, path=None):
         self.path = Path(path) if path is not None else config.RECORDS_PATH
@@ -42,6 +43,7 @@ class StaffRecords:
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.path.parent, delete=False) as temporary:
                 temporary_path = Path(temporary.name)
                 json.dump(records, temporary, indent=2)
+            # Replace the complete file so an interrupted write cannot leave partial JSON.
             temporary_path.replace(self.path)
         finally:
             if temporary_path is not None:
@@ -127,3 +129,4 @@ class StaffRecords:
                 if role.id in config.ROLE_HIERARCHY:
                     counts[role.id] = counts.get(role.id, 0) + 1
         return counts
+    # endregion

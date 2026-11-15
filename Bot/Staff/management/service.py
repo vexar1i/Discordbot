@@ -14,6 +14,7 @@ ACTIONS = (
     "Blacklist", "Remove blacklist", "Retire", "Set veteran", "Add vet team", "Change tags",
 )
 ASSIGNMENT_ACTIONS = {"Recruit", "Promote", "Special recruit", "Special promote", "Add vet team"}
+# region Staff management lifecycle and actions
 
 
 @dataclass
@@ -222,6 +223,7 @@ class StaffService:
         if action in ("Set veteran", "Promote", "Demote", "Special promote") or (
             action in ("Recruit", "Special recruit") and veteran
         ):
+            # Apply rank transitions together so removing and adding several roles stays consistent.
             resulting_roles = {
                 role.id: role
                 for role in member.roles
@@ -297,3 +299,4 @@ class StaffService:
         else:
             color = discord.Color.green()
         return discord.Embed(title=f"**{titles[action]}**", description="\n".join(lines), color=color)
+    # endregion

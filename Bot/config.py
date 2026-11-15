@@ -178,38 +178,38 @@ ticket_text = (
 # region other config variables
 # --------------------------------------------------------------------------------------------
 # region Role IDs
-CEO_ROLE_ID = 1567153255367057449 
-COO_ROLE_ID = 1567153264107987044
-MANAGER_ROLE_ID = 1567153265240702997 
-JUNIOR_MANAGER_ROLE_ID = 1567153266033303582  
-HEAD_DISCORD_MOD_ROLE_ID = 1567153267115556985
-HEAD_EVENT_TEAM_ROLE_ID =  1567153267744444536
-HEAD_DRIVE_MOD_ROLE_ID = 1567153268596015134
-HEAD_TRACKERS_MANAGER_ROLE_ID = 1567153269531349075
-HEAD_RECRUITER_ROLE_ID = 1567153269061451857
-HEAD_WEBSITE_ROLE_ID = 1567153269975814195
-HEAD_MEDIA_ROLE_ID = 1567153524578713830
-DISCORD_MOD_ROLE_ID = 1567153602915606528
-JR_DISCORD_MOD_ROLE_ID = 1567153604505108541
-EVENT_TEAM_ROLE_ID = 1567153604551385189
-JR_EVENT_TEAM_ROLE_ID = 1567153610020884611
-DRIVE_MOD_ROLE_ID = 1567153610834583683
-JR_DRIVE_MOD_ROLE_ID = 1567153611744743425
-TRACKERS_MANAGER_ROLE_ID = 1567153613204234432
-JR_TRACKERS_MANAGER_ROLE_ID = 1567153614521110669
-RECRUITER_ROLE_ID = 1567153615288672366
-JR_RECRUITER_ROLE_ID = 1567153615519359048
-WEBSITE_ROLE_ID = 1567153938279440514
-JR_WEBSITE_ROLE_ID = 1567153945275662416
-MEDIA_ROLE_ID = 1567153950149320816
-JR_MEDIA_ROLE_ID = 1567153952217243759
-STAFF_ROLE_ID = 1567171658626900011
+CEO_ROLE_ID = 1234503365589733425 
+COO_ROLE_ID = 1486511921057370246
+MANAGER_ROLE_ID = 1234503365589733422 
+JUNIOR_MANAGER_ROLE_ID = 1234503365589733424  
+HEAD_DISCORD_MOD_ROLE_ID = 1486512175873785917
+HEAD_EVENT_TEAM_ROLE_ID = 1486512283109556274 
+HEAD_DRIVE_MOD_ROLE_ID = 1486512281344020600
+HEAD_TRACKERS_MANAGER_ROLE_ID = 1488170407260586156
+HEAD_RECRUITER_ROLE_ID = 1486771380904136804
+HEAD_WEBSITE_ROLE_ID = 1486771385471733770
+HEAD_MEDIA_ROLE_ID = 1486771382690779208
+DISCORD_MOD_ROLE_ID = 1486771386679824627
+JR_DISCORD_MOD_ROLE_ID = 1486771379864076428
+EVENT_TEAM_ROLE_ID = 1486771384293003474
+JR_EVENT_TEAM_ROLE_ID = 1486771393143246959
+DRIVE_MOD_ROLE_ID = 1486771381168242818
+JR_DRIVE_MOD_ROLE_ID = 1486771381940256868
+TRACKERS_MANAGER_ROLE_ID = 1445561875843645440
+JR_TRACKERS_MANAGER_ROLE_ID = 1488170414927777863
+RECRUITER_ROLE_ID = 1486773065412120589
+JR_RECRUITER_ROLE_ID = 1486773074153181274
+WEBSITE_ROLE_ID = 1486771386369441903
+JR_WEBSITE_ROLE_ID = 1486771383559262218
+MEDIA_ROLE_ID = 1486772294561960028
+JR_MEDIA_ROLE_ID = 1486512281813520386
+STAFF_ROLE_ID = 1234503365581340680
 # endregion
 # --------------------------------------------------------------------------------------------
 # region other roles
 veryfied_role_id = 1234503365581340678
 driver_role_id = 1234503365581340677
-veteran_role_id = 1569711400207515648
+veteran_role_id = 1547302375251779724
 # --------------------------------------------------------------------------------------------
 # region self roles
 # --------------------------------------------------------------------------------------------
@@ -231,7 +231,8 @@ self_role_scandinavia_role_id = [1325614712716656751, "scandinavia"]
 self_role_vive_la_france_role_id = [1325615318281883699, "vive_la_france"]
 self_role_greece_role_id = [1336224646466375702, "greece"]
 self_role_west_balkans_role_id = [1336224907423518731, "west_balkans"]
-self_role_nordic_horizons_role_id = [1445524395471667251, "nordic_horizons"]
+self_role_nordic_horizons_role_id = [1445524395471667251, "nordic_horizons"]#
+self_role_iceland_role_id = [1569716565425786920, "iceland"]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -253,14 +254,16 @@ self_role_kansas_role_id = [1325617748797165660, "kansas"]
 self_role_arkansas_role_id = [1325617750718021693, "arkansas"]
 self_role_iowa_role_id = [1325617752735748126, "iowa"]
 self_role_louisiana_role_id = [1487268893511913533, "louisiana"]
+self_role_illinois_role_id = [1569716648699625553, "illinois"]
+self_role_south_dakota_role_id = [1569716666647060502, "south_dakota"]
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region self roles layout
 self_role_id = None
 self_role_massage_nr_1 = [self_role_keyboard_role_id, self_role_mouse_role_id, self_role_wheel_role_id, self_role_controller_role_id]
-self_role_massage_nr_2 = [self_role_beyond_the_baltic_sea_role_id, self_role_going_east_role_id, self_role_iberia_role_id, self_role_italia_role_id, self_role_road_to_the_black_sea_role_id, self_role_scandinavia_role_id, self_role_vive_la_france_role_id, self_role_greece_role_id, self_role_west_balkans_role_id, self_role_nordic_horizons_role_id]
-self_role_massage_nr_3 = [self_role_arizona_role_id, self_role_oregon_role_id, self_role_utah_role_id, self_role_colorado_role_id, self_role_texas_self_role_id, self_role_oklahoma_role_id, self_role_nebraska_role_id, self_role_missouri_role_id, self_role_new_mexico_role_id, self_role_washington_role_id, self_role_idaho_role_id, self_role_wyoming_role_id, self_role_montana_role_id, self_role_kansas_role_id, self_role_arkansas_role_id, self_role_iowa_role_id, self_role_louisiana_role_id]
+self_role_massage_nr_2 = [self_role_beyond_the_baltic_sea_role_id, self_role_going_east_role_id, self_role_iberia_role_id, self_role_italia_role_id, self_role_road_to_the_black_sea_role_id, self_role_scandinavia_role_id, self_role_vive_la_france_role_id, self_role_greece_role_id, self_role_west_balkans_role_id, self_role_nordic_horizons_role_id, self_role_iceland_role_id]
+self_role_massage_nr_3 = [self_role_arizona_role_id, self_role_oregon_role_id, self_role_utah_role_id, self_role_colorado_role_id, self_role_texas_self_role_id, self_role_oklahoma_role_id, self_role_nebraska_role_id, self_role_missouri_role_id, self_role_new_mexico_role_id, self_role_washington_role_id, self_role_idaho_role_id, self_role_wyoming_role_id, self_role_montana_role_id, self_role_kansas_role_id, self_role_arkansas_role_id, self_role_iowa_role_id, self_role_louisiana_role_id, self_role_illinois_role_id, self_role_south_dakota_role_id]
 self_role_numbers = 3
 self_role_number_layout = [self_role_massage_nr_1, self_role_massage_nr_2, self_role_massage_nr_3]
 # --------------------------------------------------------------------------------------------
@@ -799,49 +802,47 @@ MESSAGE_PURGE_ROLES_TO_IGNORE_WHEN_PURGING = [
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region channel IDs
-welcome_channel_id = 1464698795831984383
-application_channel_id = 1464698796792610817
-drive_request_channel_id = None # will be in importand.json once the calender is created
-event_channel_id = 1464698797279019100
-fom_event_channel_id = None # will be changed in importand via /set_fom_event channel
-pic_of_the_month_channel_id = 1464698799942402395 # will be changed in importand via /set_potm channel
-staff_tracking_forum_id = 1567152477797613629
+welcome_channel_id = 1486797070055641319
+application_channel_id = 1234503366172872777
+drive_request_channel_id = 1486801196080566402 # will be in importand.json once the calender is created
+event_channel_id = 1466787857351049401
+fom_event_channel_id = 1547551560962408448 # will be changed in importand via /set_fom_event channel
+pic_of_the_month_channel_id = 1234503366172872782 # will be changed in importand via /set_potm channel
+staff_tracking_forum_id = 1488256031673810964
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region event IDS
-events_calender = 1569719254302064781
-ours_tag_id = 1569719310102954057
+events_calender = 1547551560962408448
+ours_tag_id = 1569729335383031948
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region channel groups IDs
-application_group_id = 1464698799942402394
-closed_applications_group_id = 1464698799942402394
-ticket_group_id = 1464698799942402394
-closed_tickets_group_id = 1464698799942402394
-drive_request_group_id = 1464698799942402394
-closed_drive_requests_group_id = 1464698799942402394
+application_group_id = 1486801537048121414
+closed_applications_group_id = 1486804194361868370
+ticket_group_id = 1486801786257018960
+closed_tickets_group_id = 1486804602144817352
+drive_request_group_id = 1486801669219160275
+closed_drive_requests_group_id = 1486804348846473326
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # region log channel IDs
-startup_log_channel_id = 1567521323289288704
-random_log_channel_id = 1567521323289288704
-application_log_channel_id = None
-ticket_log_channel_id = None
+startup_log_channel_id = 1486805269684945066
+random_log_channel_id = 1499910086670291116
 
-timeout_log_channel_id = 1567521323289288704
-warn_log_channel_id = 1567521323289288704
-kick_log_channel_id = 1567521323289288704
-ban_log_channel_id = 1567521323289288704
-purge_log_channel_id = 1567521323289288704
+timeout_log_channel_id = 1486806321473786077
+warn_log_channel_id = 1486805750193061958
+kick_log_channel_id = 1486805893923209450
+ban_log_channel_id = 1486805949841670144
+purge_log_channel_id = 1486806139847971007
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------------
 # region Guild ID
-GUILD_ID = discord.Object(1464698794175234375)  # guld(server) ID
+GUILD_ID = discord.Object(1234503365480681574)  # guld(server) ID
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

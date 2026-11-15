@@ -31,11 +31,11 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(PROJECT_ROOT / ".env")
 load_dotenv(BASE_DIR / ".env")
 
-TOKEN: str = os.getenv("STAFF_TEST_BOT_TOKEN")
+TOKEN: str = os.getenv("DISCORD_BOT_TOKEN")
 if not TOKEN:
     raise RuntimeError(
-        "STAFF_TEST_BOT_TOKEN is not set. Create a .env file next to main.py with STAFF_TEST_BOT_TOKEN=your_token "
-        "or export STAFF_TEST_BOT_TOKEN in the environment."
+        "DISCORD_BOT_TOKEN is not set. Create a .env file at the repository root or in Bot/ with "
+        "DISCORD_BOT_TOKEN=your_token, or export DISCORD_BOT_TOKEN in the environment."
     )
 # --------------------------------------------------------------------------------------------
 # endregion
@@ -206,7 +206,7 @@ class Client(commands.Bot):
                     color=discord.Color.green()
                 )
                 embed.set_thumbnail(url=f"{thumbnail}")
-                embed.set_footer(text=f"Bot started at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} MET Thanks to  Vexari")
+                embed.set_footer(text=f"Bot started at {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} MET Thanks to Veraxi")
                 await channel.send(embed=embed)
             else:
                 print("Bot log channel not found. Cannot send startup message.")
@@ -243,6 +243,7 @@ def _load_feature(relative_path: str) -> None:
 
 
 # Load migrated feature logic in dependency order.
+# region Feature Loading
 _LOAD_ORDER = [
     "verify/verify.py",
     "comands/ping/ping.py",
@@ -265,7 +266,9 @@ _LOAD_ORDER = [
 
 for _feature in _LOAD_ORDER:
     _load_feature(_feature)
+# endregion
 
+# region Staff Feature Registration
 from Bot.Staff.management.commands import register as register_staff_commands
 from Bot.Staff.activity.commands import register as register_activity_commands
 from Bot.comands.custom_message.temp_webhook import register as register_temp_webhook
@@ -274,9 +277,11 @@ staff_management_service = register_staff_commands(client)
 register_activity_commands(client)
 client.temporary_webhooks = register_temp_webhook(client)
 client.staff_management_service = staff_management_service
+# endregion
 
-
+# region Bot Startup
 def run() -> None:
     client.run(TOKEN)
 
 run()
+# endregion

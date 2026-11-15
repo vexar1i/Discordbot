@@ -8,6 +8,7 @@ from . import policy
 from .service import ACTIONS, ASSIGNMENT_ACTIONS
 
 
+# region Staff management interaction panel
 def action_label(action):
     return "Staff ban" if action == "Blacklist" else action
 
@@ -333,3 +334,4 @@ class StaffPanel(discord.ui.View):
             await interaction.followup.send(message, ephemeral=True)
         else:
             await interaction.response.send_message(message, ephemeral=True)
+# endregion
