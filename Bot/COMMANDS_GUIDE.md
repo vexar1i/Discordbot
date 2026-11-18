@@ -87,9 +87,11 @@ Drive staff can claim the request, then press **Accept Drive Request** or **Deny
 
 ### Suggest event change
 
-Select an upcoming event, then fill in any fields you want changed. Leave the other fields blank. The bot opens a private request channel for the requester and Drive staff. To add or replace the event image, upload it in that channel; for an image-only request, submit the form with all fields blank and then upload the image.
+Select an upcoming event, then fill in any fields you want changed. Leave the other fields blank. The bot opens a private request channel for the requester and Drive staff. To add an image to the event, upload it in that channel; for an image-only request, submit the form with all fields blank and then upload the image.
 
-Drive staff can claim the request, then press **Apply Event Changes** or **Reject Event Change**. Applying updates the event post and upcoming-events list; a new date is applied only if it is not already booked. When an image was uploaded by the requester, the bot adds the latest image to the event post.
+Drive staff can claim the request, then press **Apply Event Changes** or **Reject Event Change**. Applying updates the event post and upcoming-events list; a new date is applied only if it is not already booked. The bot displays the requester's latest upload alongside any existing event pictures. Keep the original upload in the closed request channel, because the event post displays the image from that upload.
+
+The requester or Drive staff can press **Close Event Change Request** on a pending request to close it without applying any changes.
 
 ## Events and Picture of the Month
 

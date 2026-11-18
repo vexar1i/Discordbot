@@ -1,5 +1,4 @@
 import asyncio
-import io
 import json
 import mimetypes
 import os
@@ -14,7 +13,7 @@ from Bot.tickets.claims import ClaimButton, claim_lock, claim_owner, update_clai
 
 # region Drive request data and validation
 DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
-EVENT_CHANGE_MARKER = re.compile(r"\[event-change=(\d{1,20});status=(pending|applied|rejected);requester=(\d{1,20})\]")
+EVENT_CHANGE_MARKER = re.compile(r"\[event-change=(\d{1,20});status=(pending|applied|rejected|cancelled);requester=(\d{1,20})\]")
 DRIVE_DATE_LOCKS = {}
 EVENT_CHANGE_LOCKS = {}
 DRIVE_RECORDS_LOCK = asyncio.Lock()
@@ -572,7 +571,7 @@ async def _create_event_change_ticket(interaction, thread, changes):
     channel_name = f"{channel_prefix}-{counter}"[:100]
     overwrites = {
         interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False),
-        interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+        interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True, attach_files=True),
         interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
     }
     for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT:
@@ -612,7 +611,7 @@ async def _create_event_change_ticket(interaction, thread, changes):
     embed.add_field(name="Invite message", value="Change requested" if proposed_invite else "No change", inline=False)
     embed.add_field(
         name="Slot image",
-        value="Upload an image here to add or replace the event image. For an image-only request, submit the form with all fields blank.",
+        value="Upload an image here to add it alongside any existing event images after approval. For an image-only request, submit the form with all fields blank.",
         inline=False,
     )
     embed.add_field(name="Claimed by", value="Unclaimed", inline=False)
@@ -974,31 +973,20 @@ async def _apply_event_change(forum, event, request_message, requester_id):
     )):
         raise ValueError("No event changes or slot image were provided in this request.")
 
-    image_file = None
-    attachments = list(starter.attachments)
+    updated_embeds = [updated_embed, *starter.embeds[1:]]
     if image_attachment is not None:
-        filename = re.sub(
-            r"[^A-Za-z0-9._-]",
-            "_",
-            os.path.basename(image_attachment.filename),
-        ) or "slot-image"
-        filename = f"slot-{image_attachment.id}-{filename}"[:100]
-        image_file = discord.File(io.BytesIO(await image_attachment.read()), filename=filename)
-        updated_embed.set_image(url=f"attachment://{filename}")
-        attachments.append(image_file)
+        # Discord renders and refreshes attachment CDN URLs supplied without their expiring signature.
+        image_url = image_attachment.url.split("?", 1)[0]
+        if not any((embed.image.url or "").split("?", 1)[0] == image_url for embed in updated_embeds):
+            if len(updated_embeds) >= 10:
+                raise ValueError("This event post already has the maximum number of embeds. Remove an embed before applying the image.")
+            updated_embeds.append(discord.Embed().set_image(url=image_url))
 
-    try:
-        await event.edit(
-            name=f"{new_date.isoformat()} - {new_host}"[:100],
-            reason="Apply approved event change request",
-        )
-        if image_file is not None:
-            await starter.edit(embed=updated_embed, attachments=attachments)
-        else:
-            await starter.edit(embed=updated_embed)
-    finally:
-        if image_file is not None:
-            image_file.close()
+    await event.edit(
+        name=f"{new_date.isoformat()} - {new_host}"[:100],
+        reason="Apply approved event change request",
+    )
+    await starter.edit(embeds=updated_embeds)
 
     try:
         await _update_event_index(forum)
@@ -1101,6 +1089,38 @@ class EventChangeReviewView(discord.ui.View):
     @discord.ui.button(label="Reject Event Change", style=discord.ButtonStyle.danger, custom_id="event_change_reject")
     async def reject_change(self, interaction, button):
         await _review_event_change(interaction, apply_changes=False)
+
+    @discord.ui.button(label="Close Event Change Request", style=discord.ButtonStyle.secondary, custom_id="event_change_close")
+    async def close_request(self, interaction, button):
+        marker = EVENT_CHANGE_MARKER.search(interaction.channel.topic or "")
+        if marker is None:
+            await interaction.response.send_message("This is not an event change request.", ephemeral=True)
+            return
+        if interaction.user.id != int(marker.group(3)) and not _staff_can_review(interaction.user):
+            await interaction.response.send_message("Only the requester or drive staff can close this request.", ephemeral=True)
+            return
+
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            event_id = int(marker.group(1))
+            async with _event_change_lock(event_id), claim_lock(interaction.channel.id):
+                channel = await interaction.guild.fetch_channel(interaction.channel.id)
+                marker = EVENT_CHANGE_MARKER.search(channel.topic or "")
+                if marker is None or marker.group(2) != "pending" or channel.name.startswith("closed-"):
+                    await interaction.followup.send("This event change request is no longer open.", ephemeral=True)
+                    return
+                closed_channel = await _close_drive_request_channel(
+                    interaction.guild,
+                    channel,
+                    _event_change_topic(event_id, "cancelled", int(marker.group(3))),
+                    "Event change request cancelled",
+                )
+                await interaction.message.edit(view=None)
+                message = "Event change request closed without applying changes."
+                await closed_channel.send(message)
+                await interaction.followup.send(message, ephemeral=True)
+        except (discord.HTTPException, ValueError) as error:
+            await _report_event_change_error(interaction, error)
 
 
 class DriveRequestReviewView(discord.ui.View):

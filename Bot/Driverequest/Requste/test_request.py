@@ -67,11 +67,11 @@ class EventChangeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(view.is_persistent())
         self.assertEqual(
             {item.custom_id for item in view.children},
-            {"drive_request_claim", "event_change_apply", "event_change_reject"},
+            {"drive_request_claim", "event_change_apply", "event_change_reject", "event_change_close"},
         )
         self.assertIn("contact_us_event_change", {item.custom_id for item in contact_view.children})
 
-    async def test_apply_updates_event_details_and_uploaded_image(self):
+    async def test_apply_adds_large_uploaded_image_without_replacing_or_reuploading(self):
         scope = self.feature_scope()
         current_date = date.today() + timedelta(days=10)
         new_date = current_date + timedelta(days=2)
@@ -79,7 +79,9 @@ class EventChangeTests(unittest.IsolatedAsyncioTestCase):
             id=123,
             filename="slot image.png",
             content_type="image/png",
-            read=AsyncMock(return_value=b"png data"),
+            size=45 * 1024 * 1024,
+            url="https://cdn.discordapp.com/attachments/10/123/slot%20image.png?ex=123&is=456&hm=abc",
+            read=AsyncMock(return_value=b"mock image"),
         )
         event, starter, request_message = self.event_request(
             scope,
@@ -92,9 +94,20 @@ class EventChangeTests(unittest.IsolatedAsyncioTestCase):
             },
             attachments=[attachment],
         )
+        starter.embeds[0].set_image(url="https://example.com/current.png")
+        starter.embeds.append(discord.Embed().set_image(url="https://example.com/previous.png"))
+        starter.attachments.append(SimpleNamespace(id=222, filename="original.png"))
         forum = SimpleNamespace()
         scope["_update_event_index"] = AsyncMock()
 
+        async def edit_starter(**kwargs):
+            if kwargs.get("attachments"):
+                raise discord.HTTPException(
+                    SimpleNamespace(status=413, reason="Payload Too Large"),
+                    {"code": 40005, "message": "Request entity too large"},
+                )
+
+        starter.edit.side_effect = edit_starter
         warning = await scope["_apply_event_change"](forum, event, request_message, 55)
 
         self.assertIsNone(warning)
@@ -103,13 +116,55 @@ class EventChangeTests(unittest.IsolatedAsyncioTestCase):
             reason="Apply approved event change request",
         )
         starter.edit.assert_awaited_once()
-        updated_embed = starter.edit.await_args.kwargs["embed"]
+        updated_embed, previous_image, added_image = starter.edit.await_args.kwargs["embeds"]
         self.assertEqual(updated_embed.title, f"New Host Drive Event | {new_date.isoformat()}")
         self.assertEqual(updated_embed.description, "Updated invite")
         self.assertEqual(next(field.value for field in updated_embed.fields if field.name == "Time"), "20:30")
-        self.assertTrue(updated_embed.image.url.startswith("attachment://slot-123-slot_image.png"))
-        self.assertEqual(len(starter.edit.await_args.kwargs["attachments"]), 1)
+        self.assertEqual(updated_embed.image.url, "https://example.com/current.png")
+        self.assertEqual(previous_image.image.url, "https://example.com/previous.png")
+        self.assertEqual(added_image.image.url, attachment.url.split("?")[0])
+        self.assertNotIn("attachments", starter.edit.await_args.kwargs)
+        attachment.read.assert_not_awaited()
         scope["_update_event_index"].assert_awaited_once_with(forum)
+
+    async def test_close_event_change_request_without_applying_it(self):
+        scope = self.feature_scope()
+        channel = SimpleNamespace(
+            id=10, name="drive-request-event-change-example",
+            topic=scope["_event_change_topic"](100, "pending", 55),
+        )
+        interaction = SimpleNamespace(
+            channel=channel,
+            user=SimpleNamespace(id=55),
+            guild=SimpleNamespace(fetch_channel=AsyncMock(return_value=channel)),
+            message=SimpleNamespace(edit=AsyncMock()),
+            response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        scope["_staff_can_review"] = lambda _user: False
+        scope["_apply_event_change"] = AsyncMock()
+        scope["_close_drive_request_channel"] = AsyncMock(return_value=SimpleNamespace(send=AsyncMock()))
+        button = next(
+            item for item in scope["EventChangeReviewView"]().children
+            if item.custom_id == "event_change_close"
+        )
+        interaction.user.id = 56
+        await button.callback(interaction)
+        interaction.response.send_message.assert_awaited_once()
+        scope["_close_drive_request_channel"].assert_not_awaited()
+
+        interaction.user.id = 55
+        await button.callback(interaction)
+
+        scope["_close_drive_request_channel"].assert_awaited_once_with(
+            interaction.guild, channel, scope["_event_change_topic"](100, "cancelled", 55),
+            "Event change request cancelled",
+        )
+        interaction.message.edit.assert_awaited_once_with(view=None)
+        scope["_apply_event_change"].assert_not_awaited()
+        self.assertEqual(scope["EVENT_CHANGE_MARKER"].search(
+            scope["_event_change_topic"](100, "cancelled", 55)
+        ).group(2), "cancelled")
 
     async def test_apply_rejects_empty_request_without_changing_event(self):
         scope = self.feature_scope()
