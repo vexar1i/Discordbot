@@ -4,7 +4,7 @@ import mimetypes
 import os
 import re
 import tempfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 import discord
 
@@ -16,6 +16,8 @@ DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pendin
 EVENT_CHANGE_MARKER = re.compile(r"\[event-change=(\d{1,20});status=(pending|applied|rejected|cancelled);requester=(\d{1,20})\]")
 DRIVE_DATE_LOCKS = {}
 EVENT_CHANGE_LOCKS = {}
+REQUEST_AUTO_CLOSE_TASKS = {}
+REQUEST_AUTO_CLOSE_AFTER = timedelta(hours=24)
 DRIVE_RECORDS_LOCK = asyncio.Lock()
 EVENT_INDEX_POST_NAME = "Upcoming Events"
 EVENT_DATE_PATTERNS = (
@@ -294,6 +296,296 @@ async def event_archive_loop():
 
 def _request_topic(event_date, status):
     return f"[drive-date={event_date.isoformat()};status={status}]"
+
+
+def _request_deadline_after(activity_at):
+    timestamp = int((activity_at + REQUEST_AUTO_CLOSE_AFTER).timestamp())
+    return datetime.fromtimestamp(timestamp, timezone.utc)
+
+
+def _request_is_decided(topic):
+    drive_match = DRIVE_DATE_MARKER.search(topic or "")
+    if drive_match and drive_match.group(2) in {"accepted", "denied"}:
+        return True
+    event_match = EVENT_CHANGE_MARKER.search(topic or "")
+    return bool(event_match and event_match.group(2) in {"applied", "rejected", "cancelled"})
+
+
+async def _request_latest_activity_at(channel):
+    async for message in channel.history(limit=100):
+        if _is_request_auto_close_message(message):
+            continue
+        return message.created_at
+    return channel.created_at
+
+
+def _is_request_auto_close_message(message):
+    custom_ids = {
+        getattr(component, "custom_id", None)
+        for row in getattr(message, "components", ())
+        for component in getattr(row, "children", ())
+    }
+    return {"request_close_now", "request_reopen"}.issubset(custom_ids)
+
+
+async def _find_active_request_auto_close_message(channel):
+    async for message in channel.history(limit=100):
+        if _is_request_auto_close_message(message):
+            return message
+    return None
+
+
+def _cancel_request_auto_close(channel_id):
+    task = REQUEST_AUTO_CLOSE_TASKS.pop(channel_id, None)
+    if task is not None and task is not asyncio.current_task():
+        task.cancel()
+
+
+def _schedule_request_auto_close(channel, last_activity_at):
+    _cancel_request_auto_close(channel.id)
+    if channel.name.startswith("closed-"):
+        return
+    REQUEST_AUTO_CLOSE_TASKS[channel.id] = asyncio.create_task(
+        _request_auto_close_after_inactivity(channel.id, last_activity_at)
+    )
+
+
+def _request_auto_close_embed(close_at, title="Request auto-close scheduled", detail=None):
+    timestamp = int(close_at.timestamp())
+    return discord.Embed(
+        title=title,
+        description=(
+            f"{detail or 'This request will close after 24 hours without a message.'}\n"
+            f"Scheduled close: <t:{timestamp}:F> (<t:{timestamp}:R>).\n"
+            "A new message resets the timer."
+        ),
+        color=discord.Color.orange(),
+    )
+
+
+async def _update_request_auto_close_embed(channel, close_at):
+    async for message in channel.history(limit=100):
+        custom_ids = {
+            getattr(component, "custom_id", None)
+            for row in message.components
+            for component in getattr(row, "children", ())
+        }
+        if "request_close_now" in custom_ids and "request_reopen" in custom_ids:
+            await message.edit(
+                embed=_request_auto_close_embed(close_at, _request_auto_close_title(channel.topic)),
+                view=RequestAutoCloseView(),
+            )
+            return
+
+
+async def _remove_request_auto_close_controls(channel):
+    try:
+        async for message in channel.history(limit=100):
+            custom_ids = {
+                getattr(component, "custom_id", None)
+                for row in message.components
+                for component in getattr(row, "children", ())
+            }
+            if custom_ids.intersection({"request_autoclose_start", "request_close_now", "request_reopen"}):
+                await message.edit(view=None)
+                return
+    except (discord.Forbidden, discord.HTTPException) as error:
+        print(f"Could not remove request auto-close controls: {type(error).__name__}: {error}")
+
+
+async def _request_auto_close_after_inactivity(channel_id, close_at):
+    task = asyncio.current_task()
+    try:
+        remaining = (close_at - datetime.now(timezone.utc)).total_seconds()
+        if remaining > 0:
+            await asyncio.sleep(remaining)
+
+        async with claim_lock(channel_id):
+            channel = await client.fetch_channel(channel_id)
+            if channel.name.startswith("closed-") or await _find_active_request_auto_close_message(channel) is None:
+                return
+            latest_close_at = _request_deadline_after(await _request_latest_activity_at(channel))
+            if latest_close_at > close_at:
+                await _update_request_auto_close_embed(channel, latest_close_at)
+                _schedule_request_auto_close(channel, latest_close_at)
+                return
+            await _close_drive_request_channel(
+                channel.guild,
+                channel,
+                channel.topic,
+                "Request auto-closed after 24 hours without a message",
+            )
+            await _remove_request_auto_close_controls(channel)
+    except (discord.NotFound, discord.Forbidden, discord.HTTPException) as error:
+        print(f"Could not auto-close request {channel_id}: {type(error).__name__}: {error}")
+    finally:
+        if REQUEST_AUTO_CLOSE_TASKS.get(channel_id) is task:
+            REQUEST_AUTO_CLOSE_TASKS.pop(channel_id, None)
+
+
+async def request_auto_close_on_message(message):
+    channel = message.channel
+    if message.guild is None or channel.id not in REQUEST_AUTO_CLOSE_TASKS:
+        return
+    if _is_request_auto_close_message(message):
+        return
+    async with claim_lock(channel.id):
+        if channel.id not in REQUEST_AUTO_CLOSE_TASKS or channel.name.startswith("closed-"):
+            return
+        if _request_is_decided(channel.topic):
+            close_at = _request_deadline_after(message.created_at)
+            try:
+                await _update_request_auto_close_embed(channel, close_at)
+                _schedule_request_auto_close(channel, close_at)
+            except discord.HTTPException as error:
+                print(f"Could not reset request auto-close for {channel.id}: {type(error).__name__}: {error}")
+
+
+async def start_request_auto_close():
+    for guild in client.guilds:
+        for channel in guild.text_channels:
+            if not _request_is_decided(channel.topic):
+                continue
+            try:
+                status_message = await _find_active_request_auto_close_message(channel)
+                if status_message is None:
+                    continue
+                latest_activity_at = await _request_latest_activity_at(channel)
+                latest_activity_at = max(latest_activity_at, status_message.created_at)
+                close_at = _request_deadline_after(latest_activity_at)
+                await _update_request_auto_close_embed(channel, close_at)
+                _schedule_request_auto_close(channel, close_at)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException) as error:
+                print(f"Could not restore request auto-close for {channel.id}: {type(error).__name__}: {error}")
+
+
+client.add_listener(request_auto_close_on_message, "on_message")
+
+
+def _request_close_permission(interaction):
+    return _staff_can_review(interaction.user) or any(
+        getattr(target, "id", None) == interaction.user.id
+        for target in interaction.channel.overwrites
+    )
+
+
+async def _start_request_auto_close(interaction):
+    if not _request_close_permission(interaction):
+        await interaction.response.send_message("Only the requester or drive staff can close this request.", ephemeral=True)
+        return
+    if not _request_is_decided(interaction.channel.topic) or interaction.channel.name.startswith("closed-"):
+        await interaction.response.send_message("This request has not been accepted or denied, or is already closed.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+    try:
+        async with claim_lock(interaction.channel.id):
+            if await _find_active_request_auto_close_message(interaction.channel) is not None:
+                await interaction.followup.send("Request auto-close is already active.", ephemeral=True)
+                return
+            title = _request_auto_close_title(interaction.channel.topic)
+            await _activate_request_auto_close(interaction.channel, title)
+            await interaction.edit_original_response(content="Auto-close started.", view=None)
+    except (discord.HTTPException, ValueError) as error:
+        await interaction.followup.send(str(error), ephemeral=True)
+
+
+def _request_auto_close_title(topic):
+    event_match = EVENT_CHANGE_MARKER.search(topic or "")
+    if event_match and event_match.group(2) == "cancelled":
+        return "Event change request cancelled"
+    if event_match:
+        return "Event change request auto-close scheduled"
+    return "Drive request auto-close scheduled"
+
+
+async def _activate_request_auto_close(channel, title=None, detail=None):
+    started_at = datetime.fromtimestamp(int(datetime.now(timezone.utc).timestamp()), timezone.utc)
+    close_at = started_at + REQUEST_AUTO_CLOSE_AFTER
+    status_message = await channel.send(
+        embed=_request_auto_close_embed(close_at, title or _request_auto_close_title(channel.topic), detail),
+        view=RequestAutoCloseView(),
+    )
+    activity_at = max(started_at, status_message.created_at)
+    close_at = _request_deadline_after(activity_at)
+    if close_at != started_at + REQUEST_AUTO_CLOSE_AFTER:
+        await status_message.edit(
+            embed=_request_auto_close_embed(close_at, title or _request_auto_close_title(channel.topic), detail),
+            view=RequestAutoCloseView(),
+        )
+    _schedule_request_auto_close(channel, close_at)
+    return channel, status_message
+
+
+async def _close_request_now(interaction):
+    if not _request_close_permission(interaction):
+        await interaction.response.send_message("Only the requester or drive staff can close this request.", ephemeral=True)
+        return
+    await interaction.response.defer()
+    try:
+        async with claim_lock(interaction.channel.id):
+            channel = await interaction.guild.fetch_channel(interaction.channel.id)
+            if not channel.name.startswith("closed-"):
+                _cancel_request_auto_close(channel.id)
+                channel = await _close_drive_request_channel(
+                    interaction.guild,
+                    channel,
+                    channel.topic,
+                    "Request closed manually",
+                )
+        await interaction.edit_original_response(
+            content=None,
+            embed=discord.Embed(title="Request closed", color=discord.Color.dark_grey()),
+            view=None,
+        )
+    except (discord.HTTPException, ValueError) as error:
+        await interaction.followup.send(str(error), ephemeral=True)
+
+
+async def _reopen_request(interaction):
+    if not _request_close_permission(interaction):
+        await interaction.response.send_message("Only the requester or drive staff can reopen this request.", ephemeral=True)
+        return
+    await interaction.response.defer()
+    try:
+        async with claim_lock(interaction.channel.id):
+            if await _find_active_request_auto_close_message(interaction.channel) is None:
+                await interaction.followup.send("Request auto-close is already stopped.", ephemeral=True)
+                return
+            _cancel_request_auto_close(interaction.channel.id)
+            await interaction.edit_original_response(
+                content=None,
+                embed=discord.Embed(
+                    title="Auto-close stopped",
+                    description="This request remains open.",
+                    color=discord.Color.dark_grey(),
+                ),
+                view=RequestDecisionCloseView(),
+            )
+    except (discord.HTTPException, ValueError) as error:
+        await interaction.followup.send(str(error), ephemeral=True)
+
+
+class RequestDecisionCloseView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Close", style=discord.ButtonStyle.secondary, custom_id="request_autoclose_start")
+    async def start_auto_close(self, interaction, button):
+        await _start_request_auto_close(interaction)
+
+
+class RequestAutoCloseView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Close now", style=discord.ButtonStyle.danger, custom_id="request_close_now")
+    async def close_now(self, interaction, button):
+        await _close_request_now(interaction)
+
+    @discord.ui.button(label="Reopen (stop auto-close)", style=discord.ButtonStyle.success, custom_id="request_reopen")
+    async def reopen(self, interaction, button):
+        await _reopen_request(interaction)
 
 
 async def _close_drive_request_channel(guild, channel, topic, reason):
@@ -828,50 +1120,9 @@ class DriveRequestCloseView(discord.ui.View):
         super().__init__(timeout=None)
         self.add_item(ClaimButton("drive_request", claimed_by))
 
-    @discord.ui.button(label="Close Drive Request", style=discord.ButtonStyle.secondary, custom_id="drive_request_close")
+    @discord.ui.button(label="Close", style=discord.ButtonStyle.secondary, custom_id="drive_request_close")
     async def close_request(self, interaction, button):
-        is_requester = any(
-            isinstance(target, discord.Member) and target.id == interaction.user.id
-            for target in interaction.channel.overwrites
-        )
-        if not (_staff_can_review(interaction.user) or is_requester):
-            await interaction.response.send_message("Only the requester or drive staff can close this ticket.", ephemeral=True)
-            return
-
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        try:
-            guild = interaction.guild
-            async with claim_lock(interaction.channel.id):
-                channel = await guild.fetch_channel(interaction.channel.id)
-                if channel.name.startswith("closed-"):
-                    await interaction.followup.send("This drive request is already closed.", ephemeral=True)
-                    return
-                category = await get_or_create_overflow_category(
-                    guild,
-                    closed_drive_requests_group_id,
-                    "Closed Drive Requests",
-                    "Auto-create next closed drive request category because existing ones are full",
-                )
-                if category is None:
-                    raise ValueError("I couldn't find or create a closed drive request category.")
-
-                overwrites = dict(channel.overwrites)
-                for target, overwrite in list(overwrites.items()):
-                    if isinstance(target, discord.Member) and target.id != guild.me.id:
-                        locked = discord.PermissionOverwrite.from_pair(*overwrite.pair())
-                        locked.send_messages = False
-                        overwrites[target] = locked
-                closed_name = f"closed-{channel.name}"
-                await channel.edit(
-                    name=closed_name[:100],
-                    category=category,
-                    overwrites=overwrites,
-                    reason="Drive request ticket closed",
-                )
-                await interaction.message.edit(view=None)
-                await interaction.followup.send("Drive request ticket closed.", ephemeral=True)
-        except Exception as error:
-            await _report_drive_error(interaction, error)
+        await _start_request_auto_close(interaction)
 
     async def on_error(self, interaction, error, item):
         await _report_drive_error(interaction, error)
@@ -1057,8 +1308,7 @@ async def _review_event_change(interaction, apply_changes):
                     )
 
             status = "applied" if apply_changes else "rejected"
-            closed_channel = await _close_drive_request_channel(
-                interaction.guild,
+            channel = await update_claim_topic(
                 channel,
                 _event_change_topic(event_id, status, int(marker.group(3))),
                 f"Event change request {status}",
@@ -1071,7 +1321,12 @@ async def _review_event_change(interaction, apply_changes):
             )
             if index_warning:
                 message = f"{message} {index_warning}"
-            await closed_channel.send(message)
+            decision_embed = discord.Embed(
+                title="Event change request applied" if apply_changes else "Event change request rejected",
+                description=message,
+                color=discord.Color.green() if apply_changes else discord.Color.red(),
+            )
+            await channel.send(embed=decision_embed, view=RequestDecisionCloseView())
             await interaction.followup.send(message, ephemeral=True)
     except Exception as error:
         await _report_event_change_error(interaction, error)
@@ -1089,39 +1344,6 @@ class EventChangeReviewView(discord.ui.View):
     @discord.ui.button(label="Reject Event Change", style=discord.ButtonStyle.danger, custom_id="event_change_reject")
     async def reject_change(self, interaction, button):
         await _review_event_change(interaction, apply_changes=False)
-
-    @discord.ui.button(label="Close Event Change Request", style=discord.ButtonStyle.secondary, custom_id="event_change_close")
-    async def close_request(self, interaction, button):
-        marker = EVENT_CHANGE_MARKER.search(interaction.channel.topic or "")
-        if marker is None:
-            await interaction.response.send_message("This is not an event change request.", ephemeral=True)
-            return
-        if interaction.user.id != int(marker.group(3)) and not _staff_can_review(interaction.user):
-            await interaction.response.send_message("Only the requester or drive staff can close this request.", ephemeral=True)
-            return
-
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        try:
-            event_id = int(marker.group(1))
-            async with _event_change_lock(event_id), claim_lock(interaction.channel.id):
-                channel = await interaction.guild.fetch_channel(interaction.channel.id)
-                marker = EVENT_CHANGE_MARKER.search(channel.topic or "")
-                if marker is None or marker.group(2) != "pending" or channel.name.startswith("closed-"):
-                    await interaction.followup.send("This event change request is no longer open.", ephemeral=True)
-                    return
-                closed_channel = await _close_drive_request_channel(
-                    interaction.guild,
-                    channel,
-                    _event_change_topic(event_id, "cancelled", int(marker.group(3))),
-                    "Event change request cancelled",
-                )
-                await interaction.message.edit(view=None)
-                message = "Event change request closed without applying changes."
-                await closed_channel.send(message)
-                await interaction.followup.send(message, ephemeral=True)
-        except (discord.HTTPException, ValueError) as error:
-            await _report_event_change_error(interaction, error)
-
 
 class DriveRequestReviewView(discord.ui.View):
     def __init__(self, claimed_by=None):
@@ -1167,8 +1389,16 @@ class DriveRequestReviewView(discord.ui.View):
                     raise ValueError("The VTC/host name or invite message is missing from this ticket.")
                 post = await _create_event_post(interaction.guild, host_name, event_date, event_time, invite_message)
                 updated_channel = await update_claim_topic(interaction.channel, _request_topic(event_date, "accepted"), "Drive request accepted")
-                await request_message.edit(view=DriveRequestCloseView(claimed_by=claim_owner(updated_channel.topic)))
-                await interaction.channel.send(f"Drive request accepted and added to the events calendar: {post.mention}")
+                await request_message.edit(view=None)
+                decision_embed = discord.Embed(
+                    title="Drive request approved",
+                    description=f"The event was added to the calendar: {post.mention}",
+                    color=discord.Color.green(),
+                )
+                await updated_channel.send(
+                    embed=decision_embed,
+                    view=RequestDecisionCloseView(),
+                )
                 await interaction.followup.send("Drive request accepted and posted in the events calendar.", ephemeral=True)
             except Exception as error:
                 await _report_drive_error(interaction, error)
@@ -1196,15 +1426,21 @@ class DriveRequestReviewView(discord.ui.View):
                     if channel.name.startswith("closed-") or current_marker is None or current_marker.group(2) != "pending":
                         await interaction.followup.send("This drive request has already been reviewed or closed.", ephemeral=True)
                         return
-                    closed_channel = await _close_drive_request_channel(
-                        interaction.guild,
-                        channel,
-                        _request_topic(event_date, "denied"),
-                        "Drive request denied and closed",
+                    channel = await channel.edit(
+                        topic=with_claim(_request_topic(event_date, "denied"), claim_owner(channel.topic)),
+                        reason="Drive request denied",
                     )
                 await interaction.message.edit(view=None)
-                await closed_channel.send("This drive request was denied and closed. Please contact staff if you have questions.")
-                await interaction.followup.send("Drive request denied and closed.", ephemeral=True)
+                decision_embed = discord.Embed(
+                    title="Drive request denied",
+                    description="This drive request was denied. Please contact staff if you have questions.",
+                    color=discord.Color.red(),
+                )
+                await channel.send(
+                    embed=decision_embed,
+                    view=RequestDecisionCloseView(),
+                )
+                await interaction.followup.send("Drive request denied.", ephemeral=True)
             except Exception as error:
                 await _report_drive_error(interaction, error)
 

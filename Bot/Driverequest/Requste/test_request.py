@@ -1,8 +1,8 @@
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import discord
 from discord.ext import commands
@@ -67,9 +67,163 @@ class EventChangeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(view.is_persistent())
         self.assertEqual(
             {item.custom_id for item in view.children},
-            {"drive_request_claim", "event_change_apply", "event_change_reject", "event_change_close"},
+            {"drive_request_claim", "event_change_apply", "event_change_reject"},
         )
         self.assertIn("contact_us_event_change", {item.custom_id for item in contact_view.children})
+
+        close_view = scope["RequestDecisionCloseView"]()
+        active_view = scope["RequestAutoCloseView"]()
+        self.assertTrue(close_view.is_persistent())
+        self.assertTrue(active_view.is_persistent())
+        self.assertEqual({item.custom_id for item in close_view.children}, {"request_autoclose_start"})
+        self.assertEqual({item.custom_id for item in active_view.children}, {"request_close_now", "request_reopen"})
+
+    async def test_rejected_event_change_stays_open_with_close_action(self):
+        scope = self.feature_scope()
+        topic = scope["_event_change_topic"](100, "pending", 55)
+        channel = SimpleNamespace(id=10, name="drive-request-event-change-example", topic=topic, send=AsyncMock())
+
+        async def edit_channel(**kwargs):
+            channel.topic = kwargs["topic"]
+            return channel
+
+        channel.edit = AsyncMock(side_effect=edit_channel)
+        guild = SimpleNamespace(fetch_channel=AsyncMock(return_value=channel))
+        channel.guild = guild
+        request_message = SimpleNamespace(embeds=[discord.Embed(title="Event Change Request | Example")], edit=AsyncMock())
+        marker = scope["EVENT_CHANGE_MARKER"].search(topic)
+        scope["_find_event_change_request"] = AsyncMock(return_value=(marker, request_message))
+        forum = SimpleNamespace(id=200)
+        scope["_events_forum"] = AsyncMock(return_value=forum)
+        event = MagicMock(spec=discord.Thread)
+        event.parent_id = forum.id
+        scope["client"].fetch_channel = AsyncMock(return_value=event)
+        scope["_staff_can_review"] = lambda _user: True
+        interaction = SimpleNamespace(
+            channel=channel,
+            guild=guild,
+            user=SimpleNamespace(id=99),
+            message=request_message,
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+
+        await scope["_review_event_change"](interaction, apply_changes=False)
+
+        self.assertIn("status=rejected", channel.topic)
+        self.assertFalse(channel.name.startswith("closed-"))
+        self.assertIsNone(request_message.edit.await_args.kwargs["view"])
+        decision_view = channel.send.await_args.kwargs["view"]
+        self.assertIn("request_autoclose_start", [item.custom_id for item in decision_view.children])
+        self.assertEqual(channel.send.await_args.kwargs["embed"].title, "Event change request rejected")
+
+    async def test_request_close_stage_can_start_and_stop_auto_close(self):
+        scope = self.feature_scope()
+        now = datetime.now(timezone.utc)
+        channel = SimpleNamespace(
+            id=11,
+            name="drive-request-event-change-example",
+            topic=scope["_event_change_topic"](100, "applied", 55),
+            overwrites={},
+            created_at=now,
+            send=AsyncMock(return_value=SimpleNamespace(created_at=now)),
+        )
+        status_messages = []
+
+        async def history(limit):
+            for status_message in status_messages:
+                yield status_message
+
+        async def edit_channel(**kwargs):
+            channel.topic = kwargs["topic"]
+            return channel
+
+        channel.history = history
+        channel.edit = AsyncMock(side_effect=edit_channel)
+        async def send_status(**kwargs):
+            status_message = SimpleNamespace(
+                created_at=now,
+                embeds=[kwargs["embed"]],
+                components=[SimpleNamespace(children=kwargs["view"].children)],
+                edit=AsyncMock(),
+            )
+            status_messages.append(status_message)
+            return status_message
+
+        channel.send = AsyncMock(side_effect=send_status)
+        interaction = SimpleNamespace(
+            channel=channel,
+            user=SimpleNamespace(id=99),
+            response=SimpleNamespace(defer=AsyncMock()),
+            edit_original_response=AsyncMock(),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        scope["_staff_can_review"] = lambda _user: True
+        scope["_schedule_request_auto_close"] = MagicMock()
+        scope["_cancel_request_auto_close"] = MagicMock()
+
+        start_button = scope["RequestDecisionCloseView"]().children[0]
+        await start_button.callback(interaction)
+        self.assertFalse(channel.edit.await_args_list)
+        close_at = scope["_request_deadline_after"](now)
+        active_view = channel.send.await_args.kwargs["view"]
+        status_embed = channel.send.await_args.kwargs["embed"]
+        self.assertEqual({item.custom_id for item in active_view.children}, {"request_close_now", "request_reopen"})
+        self.assertAlmostEqual(close_at.timestamp(), (now + timedelta(hours=24)).timestamp(), delta=2)
+        self.assertIn(f"<t:{int(close_at.timestamp())}:F>", status_embed.description)
+        self.assertIn(f"<t:{int(close_at.timestamp())}:R>", status_embed.description)
+        scope["_schedule_request_auto_close"].assert_called_once_with(channel, close_at)
+
+        reopen_button = scope["RequestAutoCloseView"]().children[1]
+        await reopen_button.callback(interaction)
+        self.assertFalse(channel.edit.await_args_list)
+        decision_view = interaction.edit_original_response.await_args.kwargs["view"]
+        self.assertEqual({item.custom_id for item in decision_view.children}, {"request_autoclose_start"})
+        self.assertEqual(interaction.edit_original_response.await_args.kwargs["embed"].title, "Auto-close stopped")
+
+    async def test_new_message_persists_and_displays_reset_deadline(self):
+        scope = self.feature_scope()
+        new_message_time = datetime.now(timezone.utc) + timedelta(minutes=2)
+        status_message = SimpleNamespace(
+            components=[SimpleNamespace(children=[
+                SimpleNamespace(custom_id="request_close_now"),
+                SimpleNamespace(custom_id="request_reopen"),
+            ])],
+            edit=AsyncMock(),
+        )
+        channel = SimpleNamespace(
+            id=12,
+            name="drive-request-event-change-example",
+            topic=scope["_event_change_topic"](100, "applied", 55),
+        )
+
+        async def history(limit):
+            yield status_message
+
+        async def edit_channel(**kwargs):
+            channel.topic = kwargs["topic"]
+            return channel
+
+        channel.history = history
+        channel.edit = AsyncMock(side_effect=edit_channel)
+        original_topic = channel.topic
+        message = SimpleNamespace(
+            guild=SimpleNamespace(id=1),
+            channel=channel,
+            created_at=new_message_time,
+        )
+        scope["_schedule_request_auto_close"] = MagicMock()
+        scope["REQUEST_AUTO_CLOSE_TASKS"][channel.id] = MagicMock()
+
+        await scope["request_auto_close_on_message"](message)
+
+        expected_deadline = new_message_time + timedelta(hours=24)
+        persisted_deadline = scope["_request_deadline_after"](new_message_time)
+        self.assertEqual(channel.topic, original_topic)
+        channel.edit.assert_not_awaited()
+        updated_embed = status_message.edit.await_args.kwargs["embed"]
+        self.assertIn(f"<t:{int(expected_deadline.timestamp())}:F>", updated_embed.description)
+        scope["_schedule_request_auto_close"].assert_called_once_with(channel, persisted_deadline)
 
     async def test_apply_adds_large_uploaded_image_without_replacing_or_reuploading(self):
         scope = self.feature_scope()
@@ -126,45 +280,6 @@ class EventChangeTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("attachments", starter.edit.await_args.kwargs)
         attachment.read.assert_not_awaited()
         scope["_update_event_index"].assert_awaited_once_with(forum)
-
-    async def test_close_event_change_request_without_applying_it(self):
-        scope = self.feature_scope()
-        channel = SimpleNamespace(
-            id=10, name="drive-request-event-change-example",
-            topic=scope["_event_change_topic"](100, "pending", 55),
-        )
-        interaction = SimpleNamespace(
-            channel=channel,
-            user=SimpleNamespace(id=55),
-            guild=SimpleNamespace(fetch_channel=AsyncMock(return_value=channel)),
-            message=SimpleNamespace(edit=AsyncMock()),
-            response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
-            followup=SimpleNamespace(send=AsyncMock()),
-        )
-        scope["_staff_can_review"] = lambda _user: False
-        scope["_apply_event_change"] = AsyncMock()
-        scope["_close_drive_request_channel"] = AsyncMock(return_value=SimpleNamespace(send=AsyncMock()))
-        button = next(
-            item for item in scope["EventChangeReviewView"]().children
-            if item.custom_id == "event_change_close"
-        )
-        interaction.user.id = 56
-        await button.callback(interaction)
-        interaction.response.send_message.assert_awaited_once()
-        scope["_close_drive_request_channel"].assert_not_awaited()
-
-        interaction.user.id = 55
-        await button.callback(interaction)
-
-        scope["_close_drive_request_channel"].assert_awaited_once_with(
-            interaction.guild, channel, scope["_event_change_topic"](100, "cancelled", 55),
-            "Event change request cancelled",
-        )
-        interaction.message.edit.assert_awaited_once_with(view=None)
-        scope["_apply_event_change"].assert_not_awaited()
-        self.assertEqual(scope["EVENT_CHANGE_MARKER"].search(
-            scope["_event_change_topic"](100, "cancelled", 55)
-        ).group(2), "cancelled")
 
     async def test_apply_rejects_empty_request_without_changing_event(self):
         scope = self.feature_scope()
