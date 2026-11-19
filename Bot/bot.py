@@ -31,7 +31,7 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(PROJECT_ROOT / ".env")
 load_dotenv(BASE_DIR / ".env")
 
-TOKEN: str = os.getenv("STAFF_TEST_BOT_TOKEN")
+TOKEN: str = os.getenv("DISCORD_BOT_TOKEN")
 if not TOKEN:
     raise RuntimeError(
         "DISCORD_BOT_TOKEN is not set. Create a .env file at the repository root or in Bot/ with "
