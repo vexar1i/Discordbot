@@ -1,9 +1,10 @@
 import asyncio
 import json
+import mimetypes
 import os
 import re
 import tempfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 import discord
 
@@ -12,8 +13,11 @@ from Bot.tickets.claims import ClaimButton, claim_lock, claim_owner, update_clai
 
 # region Drive request data and validation
 DRIVE_DATE_MARKER = re.compile(r"\[drive-date=(\d{4}-\d{2}-\d{2});status=(pending|accepted|denied|cancelled)\]")
-# Locks prevent concurrent requests from booking the same event date.
+EVENT_CHANGE_MARKER = re.compile(r"\[event-change=(\d{1,20});status=(pending|applied|rejected|cancelled);requester=(\d{1,20})\]")
 DRIVE_DATE_LOCKS = {}
+EVENT_CHANGE_LOCKS = {}
+REQUEST_AUTO_CLOSE_TASKS = {}
+REQUEST_AUTO_CLOSE_AFTER = timedelta(hours=24)
 DRIVE_RECORDS_LOCK = asyncio.Lock()
 EVENT_INDEX_POST_NAME = "Upcoming Events"
 EVENT_DATE_PATTERNS = (
@@ -230,7 +234,7 @@ async def _event_date_for_thread(thread):
     return None
 
 
-async def _date_is_booked(guild, event_date, exclude_channel_id=None):
+async def _date_is_booked(guild, event_date, exclude_channel_id=None, exclude_event_id=None):
     expected = event_date.isoformat()
     for channel in guild.text_channels:
         if channel.id == exclude_channel_id:
@@ -241,7 +245,7 @@ async def _date_is_booked(guild, event_date, exclude_channel_id=None):
 
     forum = await _events_forum(guild)
     async for thread in _forum_threads(forum):
-        if thread.name == EVENT_INDEX_POST_NAME:
+        if thread.name == EVENT_INDEX_POST_NAME or thread.id == exclude_event_id:
             continue
         if await _event_date_for_thread(thread) == event_date:
             return True
@@ -294,6 +298,296 @@ def _request_topic(event_date, status):
     return f"[drive-date={event_date.isoformat()};status={status}]"
 
 
+def _request_deadline_after(activity_at):
+    timestamp = int((activity_at + REQUEST_AUTO_CLOSE_AFTER).timestamp())
+    return datetime.fromtimestamp(timestamp, timezone.utc)
+
+
+def _request_is_decided(topic):
+    drive_match = DRIVE_DATE_MARKER.search(topic or "")
+    if drive_match and drive_match.group(2) in {"accepted", "denied"}:
+        return True
+    event_match = EVENT_CHANGE_MARKER.search(topic or "")
+    return bool(event_match and event_match.group(2) in {"applied", "rejected", "cancelled"})
+
+
+async def _request_latest_activity_at(channel):
+    async for message in channel.history(limit=100):
+        if _is_request_auto_close_message(message):
+            continue
+        return message.created_at
+    return channel.created_at
+
+
+def _is_request_auto_close_message(message):
+    custom_ids = {
+        getattr(component, "custom_id", None)
+        for row in getattr(message, "components", ())
+        for component in getattr(row, "children", ())
+    }
+    return {"request_close_now", "request_reopen"}.issubset(custom_ids)
+
+
+async def _find_active_request_auto_close_message(channel):
+    async for message in channel.history(limit=100):
+        if _is_request_auto_close_message(message):
+            return message
+    return None
+
+
+def _cancel_request_auto_close(channel_id):
+    task = REQUEST_AUTO_CLOSE_TASKS.pop(channel_id, None)
+    if task is not None and task is not asyncio.current_task():
+        task.cancel()
+
+
+def _schedule_request_auto_close(channel, last_activity_at):
+    _cancel_request_auto_close(channel.id)
+    if channel.name.startswith("closed-"):
+        return
+    REQUEST_AUTO_CLOSE_TASKS[channel.id] = asyncio.create_task(
+        _request_auto_close_after_inactivity(channel.id, last_activity_at)
+    )
+
+
+def _request_auto_close_embed(close_at, title="Request auto-close scheduled", detail=None):
+    timestamp = int(close_at.timestamp())
+    return discord.Embed(
+        title=title,
+        description=(
+            f"{detail or 'This request will close after 24 hours without a message.'}\n"
+            f"Scheduled close: <t:{timestamp}:F> (<t:{timestamp}:R>).\n"
+            "A new message resets the timer."
+        ),
+        color=discord.Color.orange(),
+    )
+
+
+async def _update_request_auto_close_embed(channel, close_at):
+    async for message in channel.history(limit=100):
+        custom_ids = {
+            getattr(component, "custom_id", None)
+            for row in message.components
+            for component in getattr(row, "children", ())
+        }
+        if "request_close_now" in custom_ids and "request_reopen" in custom_ids:
+            await message.edit(
+                embed=_request_auto_close_embed(close_at, _request_auto_close_title(channel.topic)),
+                view=RequestAutoCloseView(),
+            )
+            return
+
+
+async def _remove_request_auto_close_controls(channel):
+    try:
+        async for message in channel.history(limit=100):
+            custom_ids = {
+                getattr(component, "custom_id", None)
+                for row in message.components
+                for component in getattr(row, "children", ())
+            }
+            if custom_ids.intersection({"request_autoclose_start", "request_close_now", "request_reopen"}):
+                await message.edit(view=None)
+                return
+    except (discord.Forbidden, discord.HTTPException) as error:
+        print(f"Could not remove request auto-close controls: {type(error).__name__}: {error}")
+
+
+async def _request_auto_close_after_inactivity(channel_id, close_at):
+    task = asyncio.current_task()
+    try:
+        remaining = (close_at - datetime.now(timezone.utc)).total_seconds()
+        if remaining > 0:
+            await asyncio.sleep(remaining)
+
+        async with claim_lock(channel_id):
+            channel = await client.fetch_channel(channel_id)
+            if channel.name.startswith("closed-") or await _find_active_request_auto_close_message(channel) is None:
+                return
+            latest_close_at = _request_deadline_after(await _request_latest_activity_at(channel))
+            if latest_close_at > close_at:
+                await _update_request_auto_close_embed(channel, latest_close_at)
+                _schedule_request_auto_close(channel, latest_close_at)
+                return
+            await _close_drive_request_channel(
+                channel.guild,
+                channel,
+                channel.topic,
+                "Request auto-closed after 24 hours without a message",
+            )
+            await _remove_request_auto_close_controls(channel)
+    except (discord.NotFound, discord.Forbidden, discord.HTTPException) as error:
+        print(f"Could not auto-close request {channel_id}: {type(error).__name__}: {error}")
+    finally:
+        if REQUEST_AUTO_CLOSE_TASKS.get(channel_id) is task:
+            REQUEST_AUTO_CLOSE_TASKS.pop(channel_id, None)
+
+
+async def request_auto_close_on_message(message):
+    channel = message.channel
+    if message.guild is None or channel.id not in REQUEST_AUTO_CLOSE_TASKS:
+        return
+    if _is_request_auto_close_message(message):
+        return
+    async with claim_lock(channel.id):
+        if channel.id not in REQUEST_AUTO_CLOSE_TASKS or channel.name.startswith("closed-"):
+            return
+        if _request_is_decided(channel.topic):
+            close_at = _request_deadline_after(message.created_at)
+            try:
+                await _update_request_auto_close_embed(channel, close_at)
+                _schedule_request_auto_close(channel, close_at)
+            except discord.HTTPException as error:
+                print(f"Could not reset request auto-close for {channel.id}: {type(error).__name__}: {error}")
+
+
+async def start_request_auto_close():
+    for guild in client.guilds:
+        for channel in guild.text_channels:
+            if not _request_is_decided(channel.topic):
+                continue
+            try:
+                status_message = await _find_active_request_auto_close_message(channel)
+                if status_message is None:
+                    continue
+                latest_activity_at = await _request_latest_activity_at(channel)
+                latest_activity_at = max(latest_activity_at, status_message.created_at)
+                close_at = _request_deadline_after(latest_activity_at)
+                await _update_request_auto_close_embed(channel, close_at)
+                _schedule_request_auto_close(channel, close_at)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException) as error:
+                print(f"Could not restore request auto-close for {channel.id}: {type(error).__name__}: {error}")
+
+
+client.add_listener(request_auto_close_on_message, "on_message")
+
+
+def _request_close_permission(interaction):
+    return _staff_can_review(interaction.user) or any(
+        getattr(target, "id", None) == interaction.user.id
+        for target in interaction.channel.overwrites
+    )
+
+
+async def _start_request_auto_close(interaction):
+    if not _request_close_permission(interaction):
+        await interaction.response.send_message("Only the requester or drive staff can close this request.", ephemeral=True)
+        return
+    if not _request_is_decided(interaction.channel.topic) or interaction.channel.name.startswith("closed-"):
+        await interaction.response.send_message("This request has not been accepted or denied, or is already closed.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+    try:
+        async with claim_lock(interaction.channel.id):
+            if await _find_active_request_auto_close_message(interaction.channel) is not None:
+                await interaction.followup.send("Request auto-close is already active.", ephemeral=True)
+                return
+            title = _request_auto_close_title(interaction.channel.topic)
+            await _activate_request_auto_close(interaction.channel, title)
+            await interaction.edit_original_response(content="Auto-close started.", view=None)
+    except (discord.HTTPException, ValueError) as error:
+        await interaction.followup.send(str(error), ephemeral=True)
+
+
+def _request_auto_close_title(topic):
+    event_match = EVENT_CHANGE_MARKER.search(topic or "")
+    if event_match and event_match.group(2) == "cancelled":
+        return "Event change request cancelled"
+    if event_match:
+        return "Event change request auto-close scheduled"
+    return "Drive request auto-close scheduled"
+
+
+async def _activate_request_auto_close(channel, title=None, detail=None):
+    started_at = datetime.fromtimestamp(int(datetime.now(timezone.utc).timestamp()), timezone.utc)
+    close_at = started_at + REQUEST_AUTO_CLOSE_AFTER
+    status_message = await channel.send(
+        embed=_request_auto_close_embed(close_at, title or _request_auto_close_title(channel.topic), detail),
+        view=RequestAutoCloseView(),
+    )
+    activity_at = max(started_at, status_message.created_at)
+    close_at = _request_deadline_after(activity_at)
+    if close_at != started_at + REQUEST_AUTO_CLOSE_AFTER:
+        await status_message.edit(
+            embed=_request_auto_close_embed(close_at, title or _request_auto_close_title(channel.topic), detail),
+            view=RequestAutoCloseView(),
+        )
+    _schedule_request_auto_close(channel, close_at)
+    return channel, status_message
+
+
+async def _close_request_now(interaction):
+    if not _request_close_permission(interaction):
+        await interaction.response.send_message("Only the requester or drive staff can close this request.", ephemeral=True)
+        return
+    await interaction.response.defer()
+    try:
+        async with claim_lock(interaction.channel.id):
+            channel = await interaction.guild.fetch_channel(interaction.channel.id)
+            if not channel.name.startswith("closed-"):
+                _cancel_request_auto_close(channel.id)
+                channel = await _close_drive_request_channel(
+                    interaction.guild,
+                    channel,
+                    channel.topic,
+                    "Request closed manually",
+                )
+        await interaction.edit_original_response(
+            content=None,
+            embed=discord.Embed(title="Request closed", color=discord.Color.dark_grey()),
+            view=None,
+        )
+    except (discord.HTTPException, ValueError) as error:
+        await interaction.followup.send(str(error), ephemeral=True)
+
+
+async def _reopen_request(interaction):
+    if not _request_close_permission(interaction):
+        await interaction.response.send_message("Only the requester or drive staff can reopen this request.", ephemeral=True)
+        return
+    await interaction.response.defer()
+    try:
+        async with claim_lock(interaction.channel.id):
+            if await _find_active_request_auto_close_message(interaction.channel) is None:
+                await interaction.followup.send("Request auto-close is already stopped.", ephemeral=True)
+                return
+            _cancel_request_auto_close(interaction.channel.id)
+            await interaction.edit_original_response(
+                content=None,
+                embed=discord.Embed(
+                    title="Auto-close stopped",
+                    description="This request remains open.",
+                    color=discord.Color.dark_grey(),
+                ),
+                view=RequestDecisionCloseView(),
+            )
+    except (discord.HTTPException, ValueError) as error:
+        await interaction.followup.send(str(error), ephemeral=True)
+
+
+class RequestDecisionCloseView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Close", style=discord.ButtonStyle.secondary, custom_id="request_autoclose_start")
+    async def start_auto_close(self, interaction, button):
+        await _start_request_auto_close(interaction)
+
+
+class RequestAutoCloseView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Close now", style=discord.ButtonStyle.danger, custom_id="request_close_now")
+    async def close_now(self, interaction, button):
+        await _close_request_now(interaction)
+
+    @discord.ui.button(label="Reopen (stop auto-close)", style=discord.ButtonStyle.success, custom_id="request_reopen")
+    async def reopen(self, interaction, button):
+        await _reopen_request(interaction)
+
+
 async def _close_drive_request_channel(guild, channel, topic, reason):
     category = await get_or_create_overflow_category(
         guild,
@@ -335,8 +629,28 @@ def _event_embed(host_name, event_date, event_time, invite_message):
 async def _event_details_for_thread(thread):
     try:
         message = await thread.fetch_message(thread.id)
-    except discord.NotFound:
-                await _close_drive_request_channel(guild, channel, channel.topic or "", "Drive request ticket closed")
+    except discord.NotFound as error:
+        raise ValueError("The event's original post could not be found.") from error
+
+    if not message.embeds:
+        return "00:00", message.content or ""
+
+    embed = message.embeds[0]
+    event_time = next(
+        (field.value.strip() for field in embed.fields if field.name.casefold() == "time"),
+        "00:00",
+    )
+    return event_time, embed.description or message.content or ""
+
+
+async def _event_time_for_thread(thread):
+    event_time, _ = await _event_details_for_thread(thread)
+    return event_time
+
+
+async def _create_event_post(guild, host_name, event_date, event_time, invite_message, ours=False):
+    forum = await _events_forum(guild)
+    tags = []
     if ours:
         tag = discord.utils.get(forum.available_tags, id=ours_tag_id)
         if tag is None:
@@ -502,6 +816,236 @@ async def _create_drive_request_ticket(interaction, host_name, event_date, event
     await interaction.followup.send(f"Your drive request ticket is ready: {channel.mention}", ephemeral=True)
 
 
+def _event_change_topic(event_id, status, requester_id):
+    return f"[event-change={event_id};status={status};requester={requester_id}]"
+
+
+def _event_change_lock(event_id):
+    return EVENT_CHANGE_LOCKS.setdefault(event_id, asyncio.Lock())
+
+
+async def _send_event_change_selection(interaction):
+    forum = await _events_forum(interaction.guild)
+    events = []
+    async for thread in _forum_threads(forum):
+        if thread.name == EVENT_INDEX_POST_NAME:
+            continue
+        try:
+            event_date = await _event_date_for_thread(thread)
+        except Exception as error:
+            print(f"Could not inspect event {thread.id} for change requests: {type(error).__name__}: {error}")
+            continue
+        if event_date is not None and event_date >= date.today():
+            events.append((event_date, thread))
+
+    events.sort(key=lambda item: (item[0], item[1].name.casefold()))
+    if not events:
+        await interaction.followup.send("There are no upcoming events to suggest a change for.", ephemeral=True)
+        return
+    await interaction.followup.send(
+        "Select the event you want to suggest a change for.",
+        view=EventChangeSelectionView(events),
+        ephemeral=True,
+    )
+
+
+async def _create_event_change_ticket(interaction, thread, changes):
+    user_slug = re.sub(r"[^a-z0-9-]", "", interaction.user.name.lower().replace(" ", "-")) or str(interaction.user.id)
+    channel_prefix = f"drive-request-event-change-{thread.id}-{user_slug}"
+    counter = 1
+    for channel in interaction.guild.text_channels:
+        if channel.name.startswith(f"{channel_prefix}-"):
+            try:
+                counter = max(counter, int(channel.name.rsplit("-", 1)[-1]) + 1)
+            except ValueError:
+                pass
+
+    channel_name = f"{channel_prefix}-{counter}"[:100]
+    overwrites = {
+        interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False),
+        interaction.user: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True, attach_files=True),
+        interaction.guild.me: discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True),
+    }
+    for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT:
+        role = interaction.guild.get_role(role_id)
+        if role is not None:
+            overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=True, read_message_history=True)
+
+    category = await get_or_create_overflow_category(
+        interaction.guild,
+        drive_request_group_id,
+        "Drive Requests",
+        "Auto-create next drive request category because existing ones are full",
+    )
+    if category is None:
+        raise ValueError("I couldn't create an event change request category because the server category config is invalid.")
+
+    channel = await interaction.guild.create_text_channel(
+        name=channel_name,
+        topic=_event_change_topic(thread.id, "pending", interaction.user.id),
+        overwrites=overwrites,
+        reason=f"Event change request for {thread.name} submitted by {interaction.user}",
+        category=category,
+    )
+
+    event_date = await _event_date_for_thread(thread)
+    proposed_invite = changes.get("invite_message")
+    embed = discord.Embed(
+        title=f"Event Change Request | {thread.name}"[:256],
+        description=proposed_invite or "No invite message change was requested.",
+        color=discord.Color.gold(),
+    )
+    embed.add_field(name="Event", value=f"[{thread.name}]({thread.jump_url})", inline=False)
+    embed.add_field(name="Current date", value=event_date.isoformat() if event_date else "Unknown", inline=True)
+    embed.add_field(name="New date", value=changes.get("date") or "No change", inline=True)
+    embed.add_field(name="New time", value=changes.get("time") or "No change", inline=True)
+    embed.add_field(name="New host", value=changes.get("host_name") or "No change", inline=False)
+    embed.add_field(name="Invite message", value="Change requested" if proposed_invite else "No change", inline=False)
+    embed.add_field(
+        name="Slot image",
+        value="Upload an image here to add it alongside any existing event images after approval. For an image-only request, submit the form with all fields blank.",
+        inline=False,
+    )
+    embed.add_field(name="Claimed by", value="Unclaimed", inline=False)
+    mentions = ", ".join(f"<@&{role_id}>" for role_id in DRIVE_REQUEST_CHANNEL_ROLES_DEFAULT if role_id is not None)
+    await channel.send(
+        content=f"{mentions}\nEvent change request from {interaction.user.mention}",
+        embed=embed,
+        view=EventChangeReviewView(),
+    )
+    await interaction.followup.send(f"Your event change request is ready: {channel.mention}", ephemeral=True)
+
+
+class EventChangeSelect(discord.ui.Select):
+    def __init__(self, events):
+        start = events.page * 25
+        page_events = events.events[start:start + 25]
+        options = []
+        for event_date, thread in page_events:
+            event_name = thread.name
+            date_prefix = f"{event_date.isoformat()} - "
+            if event_name.startswith(date_prefix):
+                event_name = event_name[len(date_prefix):]
+            options.append(
+                discord.SelectOption(
+                    label=f"{event_date.isoformat()} - {event_name}"[:100],
+                    value=str(thread.id),
+                    description="Choose this event",
+                )
+            )
+        super().__init__(
+            placeholder="Choose an upcoming event",
+            min_values=1,
+            max_values=1,
+            options=options,
+            row=0,
+        )
+
+    async def callback(self, interaction):
+        await interaction.response.send_modal(EventChangeModal(int(self.values[0])))
+
+
+class EventChangePageButton(discord.ui.Button):
+    def __init__(self, direction):
+        self.direction = direction
+        super().__init__(
+            label="Previous" if direction < 0 else "Next",
+            style=discord.ButtonStyle.secondary,
+            row=1,
+        )
+
+    async def callback(self, interaction):
+        view = self.view
+        view.page += self.direction
+        view.refresh()
+        await interaction.response.edit_message(view=view)
+
+
+class EventChangeSelectionView(discord.ui.View):
+    def __init__(self, events, page=0):
+        super().__init__(timeout=600)
+        self.events = events
+        self.page = page
+        self.refresh()
+
+    def refresh(self):
+        self.clear_items()
+        self.add_item(EventChangeSelect(self))
+        if self.page > 0:
+            self.add_item(EventChangePageButton(-1))
+        if (self.page + 1) * 25 < len(self.events):
+            self.add_item(EventChangePageButton(1))
+
+
+class EventChangeModal(discord.ui.Modal, title="Suggest Event Changes"):
+    event_date = discord.ui.TextInput(
+        label="New date (YYYY-MM-DD, optional)",
+        placeholder="Leave blank to keep the current date",
+        required=False,
+        max_length=10,
+    )
+    event_time = discord.ui.TextInput(
+        label="New time (HH:MM, optional)",
+        placeholder="Leave blank to keep the current time",
+        required=False,
+        max_length=5,
+    )
+    host_name = discord.ui.TextInput(
+        label="New host / VTC (optional)",
+        placeholder="Leave blank to keep the current host",
+        required=False,
+        max_length=100,
+    )
+    invite_message = discord.ui.TextInput(
+        label="New invite message (optional)",
+        placeholder="Leave blank to keep; for image-only, upload after submitting",
+        style=discord.TextStyle.paragraph,
+        required=False,
+        max_length=4000,
+    )
+
+    def __init__(self, event_id):
+        super().__init__()
+        self.event_id = event_id
+
+    async def on_submit(self, interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            changes = {
+                "date": self.event_date.value.strip(),
+                "time": self.event_time.value.strip(),
+                "host_name": self.host_name.value.strip(),
+                "invite_message": self.invite_message.value.strip(),
+            }
+            if changes["date"]:
+                changes["date"] = _parse_event_date(changes["date"]).isoformat()
+            if changes["time"]:
+                changes["time"] = _parse_event_time(changes["time"])
+
+            forum = await _events_forum(interaction.guild)
+            thread = await client.fetch_channel(self.event_id)
+            if not isinstance(thread, discord.Thread) or thread.parent_id != forum.id:
+                raise ValueError("That event is no longer available in the events calendar.")
+            await _create_event_change_ticket(interaction, thread, changes)
+        except Exception as error:
+            await _report_event_change_error(interaction, error)
+
+    async def on_error(self, interaction, error):
+        await _report_event_change_error(interaction, error)
+
+
+async def _report_event_change_error(interaction, error):
+    print(f"Event change request failed: {type(error).__name__}: {error}")
+    message = str(error) if isinstance(error, ValueError) else "Something went wrong while creating this event change request. Please try again or contact event staff."
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+    except Exception as report_error:
+        print(f"Could not report event change request error: {type(report_error).__name__}: {report_error}")
+
+
 class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
     event_date = discord.ui.TextInput(
         label="Event date (YYYY-MM-DD)",
@@ -576,54 +1120,230 @@ class DriveRequestCloseView(discord.ui.View):
         super().__init__(timeout=None)
         self.add_item(ClaimButton("drive_request", claimed_by))
 
-    @discord.ui.button(label="Close Drive Request", style=discord.ButtonStyle.secondary, custom_id="drive_request_close")
+    @discord.ui.button(label="Close", style=discord.ButtonStyle.secondary, custom_id="drive_request_close")
     async def close_request(self, interaction, button):
-        is_requester = any(
-            isinstance(target, discord.Member) and target.id == interaction.user.id
-            for target in interaction.channel.overwrites
-        )
-        if not (_staff_can_review(interaction.user) or is_requester):
-            await interaction.response.send_message("Only the requester or drive staff can close this ticket.", ephemeral=True)
-            return
-
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        try:
-            guild = interaction.guild
-            async with claim_lock(interaction.channel.id):
-                channel = await guild.fetch_channel(interaction.channel.id)
-                if channel.name.startswith("closed-"):
-                    await interaction.followup.send("This drive request is already closed.", ephemeral=True)
-                    return
-                category = await get_or_create_overflow_category(
-                    guild,
-                    closed_drive_requests_group_id,
-                    "Closed Drive Requests",
-                    "Auto-create next closed drive request category because existing ones are full",
-                )
-                if category is None:
-                    raise ValueError("I couldn't find or create a closed drive request category.")
-
-                overwrites = dict(channel.overwrites)
-                for target, overwrite in list(overwrites.items()):
-                    if isinstance(target, discord.Member) and target.id != guild.me.id:
-                        locked = discord.PermissionOverwrite.from_pair(*overwrite.pair())
-                        locked.send_messages = False
-                        overwrites[target] = locked
-                closed_name = f"closed-{channel.name}"
-                await channel.edit(
-                    name=closed_name[:100],
-                    category=category,
-                    overwrites=overwrites,
-                    reason="Drive request ticket closed",
-                )
-                await interaction.message.edit(view=None)
-                await interaction.followup.send("Drive request ticket closed.", ephemeral=True)
-        except Exception as error:
-            await _report_drive_error(interaction, error)
+        await _start_request_auto_close(interaction)
 
     async def on_error(self, interaction, error, item):
         await _report_drive_error(interaction, error)
 
+
+def _event_change_field(embed, name):
+    field = next((field for field in embed.fields if field.name == name), None)
+    return field.value if field is not None else "No change"
+
+
+async def _find_event_change_request(channel):
+    marker = EVENT_CHANGE_MARKER.search(channel.topic or "")
+    if marker is None:
+        raise ValueError("This is not an event change request.")
+    messages = [message async for message in channel.history(limit=100)]
+    request_message = next(
+        (
+            message for message in messages
+            if message.embeds and message.embeds[0].title.startswith("Event Change Request | ")
+        ),
+        None,
+    )
+    if request_message is None:
+        raise ValueError("The event change details could not be found in this channel.")
+    return marker, request_message
+
+
+async def _latest_request_image(channel, requester_id):
+    async for message in channel.history(limit=100):
+        if message.author.id != requester_id:
+            continue
+        for attachment in reversed(message.attachments):
+            content_type = attachment.content_type or mimetypes.guess_type(attachment.filename)[0]
+            if content_type and content_type.startswith("image/"):
+                return attachment
+    return None
+
+
+def _event_host_for_thread(thread, embed):
+    if " - " in thread.name:
+        return thread.name.split(" - ", 1)[1].strip()
+    title = embed.title or ""
+    suffix = " Drive Event |"
+    if suffix in title:
+        return title.split(suffix, 1)[0].strip()
+    return thread.name.strip()
+
+
+async def _apply_event_change(forum, event, request_message, requester_id):
+    if event.archived:
+        event = await event.edit(archived=False, reason="Review an event change request")
+    starter = await event.fetch_message(event.id)
+    request_embed = request_message.embeds[0]
+    current_date = await _event_date_for_thread(event)
+    if current_date is None:
+        raise ValueError("The selected event no longer has a readable date.")
+    current_time, current_invite = await _event_details_for_thread(event)
+    current_embed = starter.embeds[0] if starter.embeds else _event_embed(
+        _event_host_for_thread(event, discord.Embed()),
+        current_date,
+        current_time,
+        current_invite,
+    )
+    current_host = _event_host_for_thread(event, current_embed)
+
+    date_value = _event_change_field(request_embed, "New date")
+    new_date = _parse_event_date(date_value) if date_value != "No change" else current_date
+    time_value = _event_change_field(request_embed, "New time")
+    new_time = _parse_event_time(time_value) if time_value != "No change" else current_time
+    host_value = _event_change_field(request_embed, "New host")
+    new_host = host_value.strip() if host_value != "No change" else current_host
+    if not new_host:
+        raise ValueError("The event host could not be determined.")
+    invite_changed = _event_change_field(request_embed, "Invite message") == "Change requested"
+    new_invite = request_embed.description if invite_changed else current_invite
+
+    updated_embed = current_embed.copy()
+    updated_embed.title = f"{new_host} Drive Event | {new_date.isoformat()}"
+    updated_embed.description = new_invite
+    time_index = next(
+        (index for index, field in enumerate(updated_embed.fields) if field.name.casefold() == "time"),
+        None,
+    )
+    if time_index is None:
+        updated_embed.add_field(name="Time", value=new_time, inline=True)
+    else:
+        updated_embed.set_field_at(time_index, name="Time", value=new_time, inline=True)
+
+    image_attachment = await _latest_request_image(
+        request_message.channel,
+        requester_id,
+    )
+    if not any((
+        date_value != "No change",
+        time_value != "No change",
+        host_value != "No change",
+        invite_changed,
+        image_attachment is not None,
+    )):
+        raise ValueError("No event changes or slot image were provided in this request.")
+
+    updated_embeds = [updated_embed, *starter.embeds[1:]]
+    if image_attachment is not None:
+        # Discord renders and refreshes attachment CDN URLs supplied without their expiring signature.
+        image_url = image_attachment.url.split("?", 1)[0]
+        if not any((embed.image.url or "").split("?", 1)[0] == image_url for embed in updated_embeds):
+            if len(updated_embeds) >= 10:
+                raise ValueError("This event post already has the maximum number of embeds. Remove an embed before applying the image.")
+            updated_embeds.append(discord.Embed().set_image(url=image_url))
+
+    await event.edit(
+        name=f"{new_date.isoformat()} - {new_host}"[:100],
+        reason="Apply approved event change request",
+    )
+    await starter.edit(embeds=updated_embeds)
+
+    try:
+        await _update_event_index(forum)
+    except Exception as error:
+        print(f"Event change applied, but the upcoming-events index could not be refreshed: {type(error).__name__}: {error}")
+        return "The event was updated, but the upcoming-events index could not be refreshed. Please notify an administrator."
+    return None
+
+
+async def _review_event_change(interaction, apply_changes):
+    if not _staff_can_review(interaction.user):
+        await interaction.response.send_message("You do not have permission to review event changes.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        marker, _ = await _find_event_change_request(interaction.channel)
+        event_id = int(marker.group(1))
+        async with _event_change_lock(event_id):
+            channel = await interaction.guild.fetch_channel(interaction.channel.id)
+            marker, request_message = await _find_event_change_request(channel)
+            if channel.name.startswith("closed-") or marker.group(2) != "pending":
+                await interaction.followup.send("This event change request has already been reviewed.", ephemeral=True)
+                return
+
+            forum = await _events_forum(interaction.guild)
+            event = await client.fetch_channel(event_id)
+            if not isinstance(event, discord.Thread) or event.parent_id != forum.id:
+                raise ValueError("The selected event is no longer available in the events calendar.")
+
+            index_warning = None
+            if apply_changes:
+                current_date = await _event_date_for_thread(event)
+                if current_date is None:
+                    raise ValueError("The selected event no longer has a readable date.")
+                proposed_date = _event_change_field(request_message.embeds[0], "New date")
+                if proposed_date != "No change":
+                    new_date = _parse_event_date(proposed_date)
+                    if new_date != current_date:
+                        async with _date_lock(new_date):
+                            if await _date_is_booked(
+                                interaction.guild,
+                                new_date,
+                                exclude_event_id=event.id,
+                            ):
+                                raise ValueError("That date is already booked. The event change was not applied.")
+                            requester_id = int(marker.group(3))
+                            index_warning = await _apply_event_change(
+                                forum,
+                                event,
+                                request_message,
+                                requester_id,
+                            )
+                    else:
+                        requester_id = int(marker.group(3))
+                        index_warning = await _apply_event_change(
+                            forum,
+                            event,
+                            request_message,
+                            requester_id,
+                        )
+                else:
+                    requester_id = int(marker.group(3))
+                    index_warning = await _apply_event_change(
+                        forum,
+                        event,
+                        request_message,
+                        requester_id,
+                    )
+
+            status = "applied" if apply_changes else "rejected"
+            channel = await update_claim_topic(
+                channel,
+                _event_change_topic(event_id, status, int(marker.group(3))),
+                f"Event change request {status}",
+            )
+            await interaction.message.edit(view=None)
+            message = (
+                "The suggested changes were applied to the event."
+                if apply_changes
+                else "The event change request was rejected."
+            )
+            if index_warning:
+                message = f"{message} {index_warning}"
+            decision_embed = discord.Embed(
+                title="Event change request applied" if apply_changes else "Event change request rejected",
+                description=message,
+                color=discord.Color.green() if apply_changes else discord.Color.red(),
+            )
+            await channel.send(embed=decision_embed, view=RequestDecisionCloseView())
+            await interaction.followup.send(message, ephemeral=True)
+    except Exception as error:
+        await _report_event_change_error(interaction, error)
+
+
+class EventChangeReviewView(discord.ui.View):
+    def __init__(self, claimed_by=None):
+        super().__init__(timeout=None)
+        self.add_item(ClaimButton("drive_request", claimed_by))
+
+    @discord.ui.button(label="Apply Event Changes", style=discord.ButtonStyle.success, custom_id="event_change_apply")
+    async def apply_changes(self, interaction, button):
+        await _review_event_change(interaction, apply_changes=True)
+
+    @discord.ui.button(label="Reject Event Change", style=discord.ButtonStyle.danger, custom_id="event_change_reject")
+    async def reject_change(self, interaction, button):
+        await _review_event_change(interaction, apply_changes=False)
 
 class DriveRequestReviewView(discord.ui.View):
     def __init__(self, claimed_by=None):
@@ -669,8 +1389,16 @@ class DriveRequestReviewView(discord.ui.View):
                     raise ValueError("The VTC/host name or invite message is missing from this ticket.")
                 post = await _create_event_post(interaction.guild, host_name, event_date, event_time, invite_message)
                 updated_channel = await update_claim_topic(interaction.channel, _request_topic(event_date, "accepted"), "Drive request accepted")
-                await request_message.edit(view=DriveRequestCloseView(claimed_by=claim_owner(updated_channel.topic)))
-                await interaction.channel.send(f"Drive request accepted and added to the events calendar: {post.mention}")
+                await request_message.edit(view=None)
+                decision_embed = discord.Embed(
+                    title="Drive request approved",
+                    description=f"The event was added to the calendar: {post.mention}",
+                    color=discord.Color.green(),
+                )
+                await updated_channel.send(
+                    embed=decision_embed,
+                    view=RequestDecisionCloseView(),
+                )
                 await interaction.followup.send("Drive request accepted and posted in the events calendar.", ephemeral=True)
             except Exception as error:
                 await _report_drive_error(interaction, error)
@@ -698,15 +1426,21 @@ class DriveRequestReviewView(discord.ui.View):
                     if channel.name.startswith("closed-") or current_marker is None or current_marker.group(2) != "pending":
                         await interaction.followup.send("This drive request has already been reviewed or closed.", ephemeral=True)
                         return
-                    closed_channel = await _close_drive_request_channel(
-                        interaction.guild,
-                        channel,
-                        _request_topic(event_date, "denied"),
-                        "Drive request denied and closed",
+                    channel = await channel.edit(
+                        topic=with_claim(_request_topic(event_date, "denied"), claim_owner(channel.topic)),
+                        reason="Drive request denied",
                     )
                 await interaction.message.edit(view=None)
-                await closed_channel.send("This drive request was denied and closed. Please contact staff if you have questions.")
-                await interaction.followup.send("Drive request denied and closed.", ephemeral=True)
+                decision_embed = discord.Embed(
+                    title="Drive request denied",
+                    description="This drive request was denied. Please contact staff if you have questions.",
+                    color=discord.Color.red(),
+                )
+                await channel.send(
+                    embed=decision_embed,
+                    view=RequestDecisionCloseView(),
+                )
+                await interaction.followup.send("Drive request denied.", ephemeral=True)
             except Exception as error:
                 await _report_drive_error(interaction, error)
 

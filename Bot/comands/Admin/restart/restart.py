@@ -8,6 +8,17 @@ async def restart_bot_command(interaction: discord.Interaction):
         await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
         return
 
+
+@client.tree.command(name="stop", description="Stops the bot", guild=GUILD_ID)
+@app_commands.default_permissions(administrator=True)
+async def stop_bot_command(interaction: discord.Interaction):
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("You do not have permission to use this command.", ephemeral=True)
+        return
+
+    await interaction.response.send_message("Stopping bot...", ephemeral=True)
+    await client.close()
+
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------

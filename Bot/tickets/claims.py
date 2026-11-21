@@ -8,6 +8,7 @@ from Bot import config
 
 # region Persistent request claims
 CLAIM_MARKER = re.compile(r"\[claimed-by=(\d{1,20})\]")
+CLAIM_EMBED_MENTION = re.compile(r"<@!?(\d{1,20})>")
 CLAIM_LOCKS = {}
 
 
@@ -18,6 +19,15 @@ def claim_lock(channel_id):
 def claim_owner(topic):
     marker = CLAIM_MARKER.search(topic or "")
     return int(marker.group(1)) if marker else None
+
+
+def claim_owner_from_message(message, fallback_topic=None):
+    for embed in getattr(message, "embeds", ()):
+        field = next((field for field in embed.fields if field.name == "Claimed by"), None)
+        if field is not None:
+            marker = CLAIM_EMBED_MENTION.search(field.value)
+            return int(marker.group(1)) if marker else None
+    return claim_owner(fallback_topic)
 
 
 def with_claim(topic, owner_id):
@@ -63,13 +73,12 @@ class ClaimButton(discord.ui.Button):
                 if channel.guild.id != guild.id or not channel.name.startswith(prefix):
                     await interaction.followup.send("This is not an open request channel.", ephemeral=True)
                     return
-                owner_id = claim_owner(channel.topic)
+                message = await channel.fetch_message(interaction.message.id)
+                owner_id = claim_owner_from_message(message, channel.topic)
                 if owner_id is not None and owner_id != member.id:
                     await interaction.followup.send(f"This request is already claimed by <@{owner_id}>.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
                     return
                 owner_id = None if owner_id == member.id else member.id
-                message = await channel.fetch_message(interaction.message.id)
-                await channel.edit(topic=with_claim(channel.topic, owner_id), reason=f"Request claim {'released' if owner_id is None else 'taken'} by {member.id}")
                 embeds = [embed.copy() for embed in message.embeds]
                 if not embeds:
                     embeds.append(discord.Embed(title="Request"))
@@ -79,12 +88,14 @@ class ClaimButton(discord.ui.Button):
                     embeds[0].add_field(name="Claimed by", value=value, inline=False)
                 else:
                     embeds[0].set_field_at(field_index, name="Claimed by", value=value, inline=False)
-                view = type(self.view)(claimed_by=owner_id)
+                view_kwargs = {"claimed_by": owner_id}
+                view = type(self.view)(**view_kwargs)
                 try:
                     await message.edit(embeds=embeds, view=view, allowed_mentions=discord.AllowedMentions.none())
                 except discord.HTTPException:
-                    await interaction.followup.send("The claim was saved, but the request panel could not be refreshed. Staff can check the channel topic for its owner.", ephemeral=True)
+                    await interaction.followup.send("The claim panel could not be refreshed. Check the message permissions and try again.", ephemeral=True)
                     return
+                message.embeds = embeds
                 await interaction.followup.send("You claimed this request." if owner_id is not None else "You released this request.", ephemeral=True)
         except (ValueError, discord.HTTPException) as error:
             message = str(error) if isinstance(error, ValueError) else "Could not update the claim. Check the bot's Manage Channels and message permissions, then try again."
