@@ -155,6 +155,10 @@ def _can_review_applications(member):
     return bool(allowed_role_ids.intersection(role.id for role in member.roles))
 
 
+def _can_close_applications(member):
+    return member.guild_permissions.administrator or _can_review_applications(member)
+
+
 async def _decide_application(interaction, decision, reason=""):
     channel = interaction.channel
     if not channel.name.startswith("application-"):
@@ -292,37 +296,26 @@ async def _close_application_channel(interaction):
     if not channel.name.startswith("application-"):
         await interaction.response.send_message("This command can only be used in open application channels.", ephemeral=True)
         return
-    if not (interaction.user.guild_permissions.administrator or _can_review_applications(interaction.user)):
+    if not _can_close_applications(interaction.user):
         await interaction.response.send_message("You do not have permission to close applications.", ephemeral=True)
         return
 
     await interaction.response.defer(ephemeral=True, thinking=True)
-    target_category = await get_or_create_overflow_category(
-        interaction.guild, closed_applications_group_id, "Closed Applications",
-        "Auto-create next closed application category because existing ones are full",
-    )
-    if target_category is None:
-        target_category = channel.category
-    overwrites = channel.overwrites
-    for role_id in dict.fromkeys(HEAD_ROLES_PLUSS_IDS):
-        if role_id is None:
-            continue
-        role = interaction.guild.get_role(role_id)
-        if role:
-            overwrites[role] = discord.PermissionOverwrite(view_channel=True, read_messages=True, send_messages=False, read_message_history=True)
-    overwrites[interaction.guild.default_role] = discord.PermissionOverwrite(view_channel=False, read_messages=False)
-    applicant = _application_applicant(interaction)
-    if applicant is not None:
-        overwrites[applicant] = discord.PermissionOverwrite(view_channel=False, read_messages=False, send_messages=False)
-    await channel.edit(
-        name=f"closed-{channel.name}", reason="Application closed",
-        category=target_category, overwrites=overwrites,
-    )
     try:
-        await interaction.message.edit(view=None)
-    except discord.HTTPException:
-        pass
-    await interaction.followup.send("Application channel closed.", ephemeral=True)
+        async with claim_lock(channel.id):
+            channel = await client.fetch_channel(channel.id)
+            if not channel.name.startswith("application-"):
+                await interaction.followup.send("This application is already closed or is no longer an application channel.", ephemeral=True)
+                return
+            if await _find_active_ticket_auto_close_message(channel) is not None:
+                await interaction.followup.send("Application auto-close is already active.", ephemeral=True)
+                return
+            await _refresh_ticket_auto_close(channel, datetime.now(timezone.utc))
+        await interaction.followup.send("Application auto-close started. The channel will be deleted after 24 hours without a message.", ephemeral=True)
+    except discord.HTTPException as error:
+        print(f"Could not start application auto-close for {channel.id}: {type(error).__name__}: {error}")
+        await dm_error_report(error, f"application auto-close channel:{channel.id}")
+        await interaction.followup.send("Could not start application auto-close. The error was reported to staff.", ephemeral=True)
 
 
 # region Application create chanel class

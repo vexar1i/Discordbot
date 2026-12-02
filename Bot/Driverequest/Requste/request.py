@@ -28,10 +28,29 @@ EVENT_DATE_PATTERNS = (
 )
 
 
+class DriveRequestInputError(ValueError):
+    pass
+
+
 async def _report_drive_error(interaction, error, retry=False, ours=False):
     label = "event" if ours else "drive request"
     print(f"Drive {label} interaction failed: {type(error).__name__}: {error}")
     message = str(error) if isinstance(error, ValueError) else f"Something went wrong while processing this {label}. Please try again or contact staff."
+    if not isinstance(error, DriveRequestInputError):
+        user = getattr(interaction, "user", None)
+        guild = getattr(interaction, "guild", None)
+        channel = getattr(interaction, "channel", None)
+        location = (
+            f"{label} interaction "
+            f"user:{getattr(user, 'id', 'unknown')} "
+            f"guild:{getattr(guild, 'name', 'DM')} "
+            f"channel:{getattr(channel, 'name', 'unknown')}"
+        )
+        try:
+            await dm_error_report(error, location)
+        except Exception as report_error:
+            print(f"Could not send drive request error log: {type(report_error).__name__}: {report_error}")
+
     send_options = {"ephemeral": True}
     if retry:
         send_options["view"] = DriveRequestRetryView(ours=ours)
@@ -48,16 +67,16 @@ def _parse_event_date(value):
     try:
         event_date = date.fromisoformat(value.strip())
     except (AttributeError, ValueError):
-        raise ValueError("Enter the event date as YYYY-MM-DD.") from None
+        raise DriveRequestInputError("Enter the event date as YYYY-MM-DD.") from None
     if event_date < date.today():
-        raise ValueError("The event date must be today or later.")
+        raise DriveRequestInputError("The event date must be today or later.")
     return event_date
 
 
 def _parse_event_time(value):
     value = value.strip()
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
-        raise ValueError("Enter the event time as HH:MM using 24-hour time.")
+        raise DriveRequestInputError("Enter the event time as HH:MM using 24-hour time.")
     return value
 
 
@@ -234,14 +253,21 @@ async def _event_date_for_thread(thread):
     return None
 
 
-async def _date_is_booked(guild, event_date, exclude_channel_id=None, exclude_event_id=None):
+async def _date_is_booked(
+    guild,
+    event_date,
+    exclude_channel_id=None,
+    exclude_event_id=None,
+    include_pending_requests=True,
+):
     expected = event_date.isoformat()
-    for channel in guild.text_channels:
-        if channel.id == exclude_channel_id:
-            continue
-        marker = DRIVE_DATE_MARKER.search(channel.topic or "")
-        if marker and marker.group(1) == expected and marker.group(2) == "pending":
-            return True
+    if include_pending_requests:
+        for channel in guild.text_channels:
+            if channel.id == exclude_channel_id:
+                continue
+            marker = DRIVE_DATE_MARKER.search(channel.topic or "")
+            if marker and marker.group(1) == expected and marker.group(2) == "pending":
+                return True
 
     forum = await _events_forum(guild)
     async for thread in _forum_threads(forum):
@@ -355,7 +381,7 @@ def _request_auto_close_embed(close_at, title="Request auto-close scheduled", de
     return discord.Embed(
         title=title,
         description=(
-            f"{detail or 'This request will close after 24 hours without a message.'}\n"
+            f"{detail or 'This request will be permanently deleted after 24 hours without a message.'}\n"
             f"Scheduled close: <t:{timestamp}:F> (<t:{timestamp}:R>).\n"
             "A new message resets the timer."
         ),
@@ -376,21 +402,6 @@ async def _update_request_auto_close_embed(channel, close_at):
                 view=RequestAutoCloseView(),
             )
             return
-
-
-async def _remove_request_auto_close_controls(channel):
-    try:
-        async for message in channel.history(limit=100):
-            custom_ids = {
-                getattr(component, "custom_id", None)
-                for row in message.components
-                for component in getattr(row, "children", ())
-            }
-            if custom_ids.intersection({"request_autoclose_start", "request_close_now", "request_reopen"}):
-                await message.edit(view=None)
-                return
-    except (discord.Forbidden, discord.HTTPException) as error:
-        print(f"Could not remove request auto-close controls: {type(error).__name__}: {error}")
 
 
 async def _request_auto_close_after_inactivity(channel_id, close_at):
@@ -415,9 +426,9 @@ async def _request_auto_close_after_inactivity(channel_id, close_at):
                 channel.topic,
                 "Request auto-closed after 24 hours without a message",
             )
-            await _remove_request_auto_close_controls(channel)
     except (discord.NotFound, discord.Forbidden, discord.HTTPException) as error:
         print(f"Could not auto-close request {channel_id}: {type(error).__name__}: {error}")
+        await dm_error_report(error, f"request auto-close channel:{channel_id}")
     finally:
         if REQUEST_AUTO_CLOSE_TASKS.get(channel_id) is task:
             REQUEST_AUTO_CLOSE_TASKS.pop(channel_id, None)
@@ -444,6 +455,15 @@ async def request_auto_close_on_message(message):
 async def start_request_auto_close():
     for guild in client.guilds:
         for channel in guild.text_channels:
+            if channel.name.startswith("closed-drive-request-"):
+                try:
+                    await _close_drive_request_channel(guild, channel, channel.topic, "Delete previously closed request")
+                except discord.NotFound:
+                    continue
+                except discord.HTTPException as error:
+                    print(f"Could not delete closed request {channel.id}: {type(error).__name__}: {error}")
+                    await dm_error_report(error, f"closed request cleanup channel:{channel.id}")
+                continue
             if not _request_is_decided(channel.topic):
                 continue
             try:
@@ -526,20 +546,14 @@ async def _close_request_now(interaction):
         async with claim_lock(interaction.channel.id):
             channel = await interaction.guild.fetch_channel(interaction.channel.id)
             if not channel.name.startswith("closed-"):
-                _cancel_request_auto_close(channel.id)
-                channel = await _close_drive_request_channel(
+                await _close_drive_request_channel(
                     interaction.guild,
                     channel,
                     channel.topic,
                     "Request closed manually",
                 )
-        await interaction.edit_original_response(
-            content=None,
-            embed=discord.Embed(title="Request closed", color=discord.Color.dark_grey()),
-            view=None,
-        )
     except (discord.HTTPException, ValueError) as error:
-        await interaction.followup.send(str(error), ephemeral=True)
+        await _report_drive_error(interaction, error)
 
 
 async def _reopen_request(interaction):
@@ -589,30 +603,10 @@ class RequestAutoCloseView(discord.ui.View):
 
 
 async def _close_drive_request_channel(guild, channel, topic, reason):
-    category = await get_or_create_overflow_category(
-        guild,
-        closed_drive_requests_group_id,
-        "Closed Drive Requests",
-        "Auto-create next closed drive request category because existing ones are full",
-    )
-    if category is None:
-        raise ValueError("I couldn't find or create a closed drive request category.")
-
-    overwrites = dict(channel.overwrites)
-    for target, overwrite in list(overwrites.items()):
-        if isinstance(target, discord.Member) and target.id != guild.me.id:
-            locked = discord.PermissionOverwrite.from_pair(*overwrite.pair())
-            locked.send_messages = False
-            overwrites[target] = locked
-    closed_name = channel.name if channel.name.startswith("closed-") else f"closed-{channel.name}"
-    closed_topic = with_claim(topic, claim_owner(channel.topic))
-    return await channel.edit(
-        name=closed_name[:100],
-        topic=closed_topic,
-        category=category,
-        overwrites=overwrites,
-        reason=reason,
-    )
+    if not channel.name.startswith(("drive-request-", "closed-drive-request-")):
+        raise ValueError("Only drive request channels can be deleted by the request close action.")
+    await channel.delete(reason=reason)
+    _cancel_request_auto_close(channel.id)
 
 
 def _event_embed(host_name, event_date, event_time, invite_message):
@@ -1081,9 +1075,13 @@ class DriveRequestModal(discord.ui.Modal, title="Drive Request"):
             host_name = self.host_name.value.strip()
             invite_message = self.invite_message.value.strip()
             if not host_name or not invite_message:
-                raise ValueError("Enter both the VTC/host name and invite message.")
+                raise DriveRequestInputError("Enter both the VTC/host name and invite message.")
             async with _date_lock(event_date):
-                if await _date_is_booked(interaction.guild, event_date):
+                if await _date_is_booked(
+                    interaction.guild,
+                    event_date,
+                    include_pending_requests=False,
+                ):
                     await interaction.followup.send(
                         "That day is already booked. Choose another date to try again.",
                         view=DriveRequestRetryView(ours=self.ours),
