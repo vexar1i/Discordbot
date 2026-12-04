@@ -1,3 +1,6 @@
+## OLD TOKENS
+Old tokens can be found in the history of commits these are debrecated and replace and for all of you dont upload or share your tokens
+
 # Furry Services Discord Bot
 
 This repository contains a Discord bot for community operations and staff workflows. Its features include rules and verification, applications, drive requests, tickets, self-roles, moderation, staff management, activity tracking, webhooks, and Picture of the Month.
