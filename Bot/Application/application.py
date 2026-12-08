@@ -159,6 +159,10 @@ def _can_close_applications(member):
     return member.guild_permissions.administrator or _can_review_applications(member)
 
 
+def _is_special_application(channel):
+    return channel.name.startswith("application-special-")
+
+
 async def _decide_application(interaction, decision, reason=""):
     channel = interaction.channel
     if not channel.name.startswith("application-"):
@@ -168,8 +172,9 @@ async def _decide_application(interaction, decision, reason=""):
         await interaction.response.send_message("You do not have permission to review applications.", ephemeral=True)
         return
     reason = reason.strip()
-    if decision == "denied" and not reason:
-        await interaction.response.send_message("A denial reason is required.", ephemeral=True)
+    special = _is_special_application(channel)
+    if (decision == "denied" or special) and not reason:
+        await interaction.response.send_message("A reason is required.", ephemeral=True)
         return
 
     # Serialize review clicks per channel to prevent accept/deny races.
@@ -181,17 +186,17 @@ async def _decide_application(interaction, decision, reason=""):
 
         applicant = None
         role_id = _application_role_id(channel)
-        if role_id is None:
+        if role_id is None and not special:
             await interaction.response.send_message("Could not identify the application team.", ephemeral=True)
             return
-        if decision == "accepted":
+        if decision == "accepted" and not special:
             applicant = _application_applicant(interaction)
             if applicant is None or role_id is None:
                 await interaction.response.send_message("Could not identify the applicant or application team.", ephemeral=True)
                 return
 
         await interaction.response.defer()
-        if decision == "accepted":
+        if decision == "accepted" and not special:
             recruit_service = globals().get("staff_management_service")
             if recruit_service is None:
                 await interaction.followup.send("Staff recruitment is unavailable right now.", ephemeral=True)
@@ -221,7 +226,11 @@ async def _decide_application(interaction, decision, reason=""):
         title = "Application Approved" if decision == "accepted" else "Application Denied"
         color = discord.Color.green() if decision == "accepted" else discord.Color.red()
         description = (
-            approve_text.format(
+            f"Your special application has been {'approved' if decision == 'accepted' else 'denied'}.\n\n"
+            f"Reason:\n{reason}"
+            + ("\n\nA staff member will recruit you manually." if decision == "accepted" else "")
+            if special
+            else approve_text.format(
                 applican=applicant,
                 role=types.SimpleNamespace(mention=f"<@&{role_id}>"),
                 member=interaction.user,
@@ -239,21 +248,22 @@ async def _decide_application(interaction, decision, reason=""):
         await interaction.followup.send(embed=embed)
 
 
-class ApplicationDenyModal(discord.ui.Modal, title="Deny Application"):
+class ApplicationDenyModal(discord.ui.Modal, title="Application Decision"):
     reason = discord.ui.TextInput(
         label="Reason", style=discord.TextStyle.paragraph, max_length=1000,
     )
 
-    def __init__(self, reviewer_id):
+    def __init__(self, reviewer_id, decision="denied"):
         super().__init__()
         self.reviewer_id = reviewer_id
+        self.decision = decision
 
     async def on_submit(self, interaction):
         if interaction.user.id != self.reviewer_id:
             await interaction.response.send_message("This form belongs to another reviewer.", ephemeral=True)
             return
         # Recheck the decision under the channel lock; another reviewer may have acted while this form was open.
-        await _decide_application(interaction, "denied", reason=self.reason.value)
+        await _decide_application(interaction, self.decision, reason=self.reason.value)
 
 
 class ApplicationDecisionView(discord.ui.View):
@@ -262,17 +272,24 @@ class ApplicationDecisionView(discord.ui.View):
 
     @discord.ui.button(label="Approve Application", style=discord.ButtonStyle.green, custom_id="approve_application_button")
     async def approve_application(self, interaction, button):
+        if _is_special_application(interaction.channel):
+            await _open_special_reason_modal(interaction, "accepted")
+            return
         await _decide_application(interaction, "accepted")
 
     @discord.ui.button(label="Deny Application", style=discord.ButtonStyle.red, custom_id="deny_application_button")
     async def deny_application(self, interaction, button):
-        if not _can_review_applications(interaction.user):
-            await interaction.response.send_message("You do not have permission to review applications.", ephemeral=True)
-            return
-        if _application_status(interaction.channel) != "pending":
-            await interaction.response.send_message("This application has already been decided.", ephemeral=True)
-            return
-        await interaction.response.send_modal(ApplicationDenyModal(interaction.user.id))
+        await _open_special_reason_modal(interaction, "denied")
+
+
+async def _open_special_reason_modal(interaction, decision):
+    if not _can_review_applications(interaction.user):
+        await interaction.response.send_message("You do not have permission to review applications.", ephemeral=True)
+        return
+    if _application_status(interaction.channel) != "pending":
+        await interaction.response.send_message("This application has already been decided.", ephemeral=True)
+        return
+    await interaction.response.send_modal(ApplicationDenyModal(interaction.user.id, decision))
 
 
 class ApplicationCloseView(discord.ui.View):
@@ -376,36 +393,40 @@ class AplicationCreateChanel():
             max_slots = MEDIA_MAX_SLOTS
             role_id_jr = JR_MEDIA_ROLE_ID
             max_slots_jr = JR_MEDIA_MAX_SLOTS
+        elif self.application_name.lower() == "special":
+            role_id = None
         else:
             await self._send_ephemeral("Invalid application type selected.")
             return
 
-        team_role_ids = next(team for team in TEAM_MAPPING if role_id_jr in team)
-        member = await self.interaction.guild.fetch_member(self.interaction.user.id)
-        if any(role.id in team_role_ids for role in member.roles):
-            await self._send_ephemeral("You are already in that team.")
-            return
+        is_special = role_id is None
+        if not is_special:
+            team_role_ids = next(team for team in TEAM_MAPPING if role_id_jr in team)
+            member = await self.interaction.guild.fetch_member(self.interaction.user.id)
+            if any(role.id in team_role_ids for role in member.roles):
+                await self._send_ephemeral("You are already in that team.")
+                return
 
-        role = self.interaction.guild.get_role(role_id)
-        if role is None:
-            await self._send_ephemeral("Role for this application not found. Please contact an administrator.")
-            return
-        
-        jr_role = self.interaction.guild.get_role(role_id_jr)
-        if jr_role is None:
-            await self._send_ephemeral("Role for this application not found. Please contact an administrator.")
-            return
-        
-        roster = StaffRecords().read().get("staff_members", {}).get(str(self.interaction.guild.id), {})
-        veteran_ids = {
-            int(member_id) for member_id, record in roster.items()
-            if isinstance(record, dict) and record.get("status") == "Veteran"
-        }
-        normal_members = sum(member.id not in veteran_ids for member in role.members)
-        junior_members = sum(member.id not in veteran_ids for member in jr_role.members)
-        if normal_members >= max_slots or junior_members >= max_slots_jr:
-            await self._send_ephemeral("Sorry, the slots for this application are currently full. Please try again later.")
-            return
+            role = self.interaction.guild.get_role(role_id)
+            if role is None:
+                await self._send_ephemeral("Role for this application not found. Please contact an administrator.")
+                return
+
+            jr_role = self.interaction.guild.get_role(role_id_jr)
+            if jr_role is None:
+                await self._send_ephemeral("Role for this application not found. Please contact an administrator.")
+                return
+
+            roster = StaffRecords().read().get("staff_members", {}).get(str(self.interaction.guild.id), {})
+            veteran_ids = {
+                int(member_id) for member_id, record in roster.items()
+                if isinstance(record, dict) and record.get("status") == "Veteran"
+            }
+            normal_members = sum(member.id not in veteran_ids for member in role.members)
+            junior_members = sum(member.id not in veteran_ids for member in jr_role.members)
+            if normal_members >= max_slots or junior_members >= max_slots_jr:
+                await self._send_ephemeral("Sorry, the slots for this application are currently full. Please try again later.")
+                return
 
         existing_channel = discord.utils.get(
             self.interaction.guild.text_channels,
@@ -553,7 +574,12 @@ class AplicationMenu(discord.ui.Select):
             discord.SelectOption(
                 label="Media Team",
                 description="Start application process",
-                value="Media Team")
+                value="Media Team"),
+
+            discord.SelectOption(
+                label="Special",
+                description="Special application (manual recruitment)",
+                value="Special")
         ]
         super().__init__(placeholder="Select an application to start...", options=options, min_values=1, max_values=1, custom_id="application_menu") # Allow selecting up to 1 options
 

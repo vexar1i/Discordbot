@@ -1139,7 +1139,7 @@ async def _find_event_change_request(channel):
     request_message = next(
         (
             message for message in messages
-            if message.embeds and message.embeds[0].title.startswith("Event Change Request | ")
+            if message.embeds and (message.embeds[0].title or "").startswith("Event Change Request | ")
         ),
         None,
     )
@@ -1371,7 +1371,7 @@ class DriveRequestReviewView(discord.ui.View):
                 messages = [message async for message in interaction.channel.history(limit=20)]
                 request_message = next((
                     message for message in messages
-                    if message.embeds and message.embeds[0].title.startswith("Drive Request | ")
+                    if message.embeds and (message.embeds[0].title or "").startswith("Drive Request | ")
                 ), None)
                 if request_message is None:
                     raise ValueError("The drive request details could not be found in this ticket.")
