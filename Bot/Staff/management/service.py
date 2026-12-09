@@ -7,7 +7,7 @@ from Bot import config
 
 from . import policy
 from .forum import StaffForum
-from .records import StaffRecords
+from .records import StaffRecords, WebsiteStaff
 
 ACTIONS = (
     "Recruit", "Promote", "Demote", "Special recruit", "Special promote", "Kick",
@@ -31,26 +31,63 @@ class StaffService:
     def __init__(self, client, records=None):
         self.client = client
         self.records = records if records is not None else StaffRecords()
+        self.website = WebsiteStaff()
         self.forum = StaffForum(client)
         self._locks = {}
 
     async def snapshot(self, guild, actor_id, member_id):
+        lock = self._locks.setdefault(guild.id, asyncio.Lock())
+        async with lock:
+            return await self._snapshot(guild, actor_id, member_id)
+
+    async def _snapshot(self, guild, actor_id, member_id):
         if guild.id != config.GUILD_ID.id:
             raise ValueError("Use staff management in the configured production server.")
         actor = await guild.fetch_member(actor_id)
         member = await guild.fetch_member(member_id)
         policy.ensure_other(actor, member)
         roles = {role.id: role for role in await guild.fetch_roles()}
-        counts = await self.sync_roster(guild)
+        counts = await self._sync_roster(guild)
         return StaffSnapshot(guild, actor, member, roles, counts, self.records.ban_for(member) is not None)
 
     async def sync_roster(self, guild):
+        lock = self._locks.setdefault(guild.id, asyncio.Lock())
+        async with lock:
+            return await self._sync_roster(guild)
+
+    async def _sync_roster(self, guild):
         members = [candidate async for candidate in guild.fetch_members(limit=None)]
         if not self.records.has_roster(guild.id):
             # Older Veteran actions only persisted their forum tag, not a roster entry.
             await self._import_legacy_veterans(guild, members)
         counts = self.records.sync_members(guild, members)
+        roster = self.records.read().get("staff_members", {}).get(str(guild.id), {})
+        self.website.sync(members, roster)
         return counts
+
+    async def member_changed(self, member, before=None):
+        if member.guild.id != config.GUILD_ID.id:
+            return
+        lock = self._locks.setdefault(member.guild.id, asyncio.Lock())
+        async with lock:
+            role_ids = {role.id for role in member.roles}
+            previous_ids = {role.id for role in before.roles} if before is not None else role_ids
+            existing = self.records.member_record(member) or {}
+            veteran = config.veteran_role_id in role_ids or (
+                existing.get("status") == "Veteran" and config.veteran_role_id not in previous_ids
+            )
+            tracked_ids = set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID, config.veteran_role_id}
+            if (role_ids ^ previous_ids) & tracked_ids:
+                active = role_ids.intersection(set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID})
+                self.records.save_member(member, "Veteran" if veteran else "Current" if active else "Inactive")
+            self.website.update(member, veteran=veteran)
+
+    async def member_removed(self, member):
+        if member.guild.id != config.GUILD_ID.id:
+            return
+        lock = self._locks.setdefault(member.guild.id, asyncio.Lock())
+        async with lock:
+            self.website.remove(member)
 
     async def _import_legacy_veterans(self, guild, members):
         try:
@@ -92,7 +129,7 @@ class StaffService:
             raise ValueError("Unknown staff action.")
         lock = self._locks.setdefault(guild.id, asyncio.Lock())
         async with lock:
-            snapshot = await self.snapshot(guild, actor_id, member_id)
+            snapshot = await self._snapshot(guild, actor_id, member_id)
             return await self._apply(action, snapshot, reason.strip(), set(sources), set(targets), set(tags))
 
     async def _apply(self, action, snapshot, reason, sources, targets, tags):
@@ -135,6 +172,8 @@ class StaffService:
             if len(target_ids) != 1 or whole_staff or not target_ids.issubset(policy.destinations(action, member)):
                 raise ValueError("The member does not meet the destination rank's promotion requirements.")
             removed_ids = set(config.PROMOTION_REQUIREMENTS_MEMBER[next(iter(target_ids))])
+            if veteran:
+                removed_ids.add(config.veteran_role_id)
             policy.authorize(actor, member, target_ids)
             added_ids |= target_ids
             if veteran:
@@ -155,6 +194,7 @@ class StaffService:
             removed_ids, added_ids = source_ids, target_ids
             if veteran:
                 added_ids.add(config.STAFF_ROLE_ID)
+                removed_ids.add(config.veteran_role_id)
                 status = "Current"
         elif action == "Kick":
             if whole_staff:
@@ -255,6 +295,7 @@ class StaffService:
             "role_ids_after": sorted(resulting_ids.intersection(set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID, config.veteran_role_id})),
         }
         self.records.save_member(member, roster_status, resulting_ids, history_entry=history_entry)
+        self.website.update(member, role_ids=resulting_ids, veteran=roster_status == "Veteran")
 
         embed = self._embed(action, actor, reason, removed_roles, added_roles)
         await self.forum.send(forum, post, member, embed, status)

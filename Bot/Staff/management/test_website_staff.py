@@ -1,0 +1,134 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from Bot import config
+from Bot.Staff.management.records import StaffRecords, WebsiteStaff
+from Bot.Staff.management.service import StaffService, StaffSnapshot
+
+
+class WebsiteStaffTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / "website_staff.json"
+        self.export = WebsiteStaff(self.path)
+        self.roles = [SimpleNamespace(id=1, name="CEO"), SimpleNamespace(id=2, name="Moderator"),
+                      SimpleNamespace(id=3, name="Staff"), SimpleNamespace(id=4, name="Veteran")]
+        self.guild = SimpleNamespace(roles=self.roles)
+        self.member = SimpleNamespace(id=42, guild=self.guild, roles=self.roles[:3], display_name="Vexari",
+                                      display_avatar=SimpleNamespace(url="https://example.com/avatar"))
+        for name, value in (("ROLE_HIERARCHY", [1, 2]), ("STAFF_ROLE_ID", 3), ("veteran_role_id", 4)):
+            change = patch.object(config, name, value)
+            change.start()
+            self.addCleanup(change.stop)
+
+    def read(self):
+        return json.loads(self.path.read_text(encoding="utf-8"))
+
+    def test_sync_exports_staff_and_veterans(self):
+        veteran = SimpleNamespace(id=43, guild=self.guild, roles=[self.roles[3]], display_name="Veteran",
+                                  display_avatar=SimpleNamespace(url="https://example.com/veteran"))
+        self.export.sync([self.member, veteran], {})
+        self.assertEqual(self.read(), {
+            "42": {"name": "Vexari", "picture": "https://example.com/avatar", "role": "CEO, Moderator", "veteran": "false"},
+            "43": {"name": "Veteran", "picture": "https://example.com/veteran", "role": "", "veteran": "true"},
+        })
+
+    def test_updates_and_removes_entries(self):
+        self.export.sync([self.member], {})
+        self.export.update(self.member, role_ids={4}, veteran=True)
+        self.assertEqual(self.read()["42"]["veteran"], "true")
+        self.assertEqual(self.read()["42"]["role"], "")
+        self.export.update(self.member, role_ids=set())
+        self.assertEqual(self.read(), {})
+        self.export.update(self.member, role_ids={1})
+        self.export.remove(self.member)
+        self.assertEqual(self.read(), {})
+
+
+class WebsiteStaffServiceTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        directory = Path(self.directory.name)
+        self.records = StaffRecords(directory / "staff.json")
+        self.service = StaffService(MagicMock(), self.records)
+        self.service.website = WebsiteStaff(directory / "website_staff.json")
+        self.roles = [SimpleNamespace(id=1, name="CEO", mention="<@&1>", is_default=lambda: False),
+                  SimpleNamespace(id=3, name="Staff", mention="<@&3>", is_default=lambda: False),
+                  SimpleNamespace(id=4, name="Veteran", mention="<@&4>", is_default=lambda: False)]
+        self.guild = SimpleNamespace(id=10, roles=self.roles)
+        self.member = SimpleNamespace(id=42, guild=self.guild, roles=self.roles[:2], display_name="Member",
+                                      display_avatar=SimpleNamespace(url="https://example.com/avatar"), edit=AsyncMock())
+        for name, value in (("GUILD_ID", SimpleNamespace(id=10)), ("ROLE_HIERARCHY", [1]),
+                            ("STAFF_ROLE_ID", 3), ("veteran_role_id", 4)):
+            change = patch.object(config, name, value)
+            change.start()
+            self.addCleanup(change.stop)
+
+    def read(self):
+        return json.loads(self.service.website.path.read_text(encoding="utf-8"))
+
+    async def test_veteran_action_exports_resulting_roles(self):
+        actor = SimpleNamespace(id=99, roles=[], mention="<@99>")
+        snapshot = StaffSnapshot(self.guild, actor, self.member, {role.id: role for role in self.roles}, {}, False)
+        self.service.forum.resolve = AsyncMock(return_value=(object(), None))
+        self.service.forum.status_tags = AsyncMock(return_value=[])
+        self.service.forum.send = AsyncMock()
+        with patch("Bot.Staff.management.service.policy.authorize"):
+            await self.service._apply("Set veteran", snapshot, "Retired", set(), set(), set())
+        self.assertEqual(self.read()["42"]["role"], "")
+        self.assertEqual(self.read()["42"]["veteran"], "true")
+        self.assertTrue(self.records.is_veteran(self.member))
+
+    async def test_startup_rebuilds_export_and_drops_departed_members(self):
+        self.records.save_member(self.member, "Current")
+        self.service.website.write({"999": {"name": "Departed"}})
+
+        async def fetch_members(limit):
+            yield self.member
+
+        self.guild.fetch_members = fetch_members
+        await self.service.sync_roster(self.guild)
+        self.assertEqual(set(self.read()), {"42"})
+        self.assertEqual(self.read()["42"]["role"], "CEO")
+
+    async def test_member_changes_and_departure(self):
+        self.service.website.sync([self.member], {})
+        before = SimpleNamespace(roles=self.member.roles)
+        self.member.roles = [self.roles[2]]
+        self.member.display_name = "New name"
+        await self.service.member_changed(self.member, before)
+        self.assertEqual(self.read()["42"]["name"], "New name")
+        self.assertEqual(self.read()["42"]["veteran"], "true")
+        self.assertTrue(self.records.is_veteran(self.member))
+        before = SimpleNamespace(roles=self.member.roles)
+        self.member.roles = [self.roles[0]]
+        await self.service.member_changed(self.member, before)
+        self.assertEqual(self.read()["42"]["role"], "CEO")
+        self.assertEqual(self.read()["42"]["veteran"], "false")
+        self.assertFalse(self.records.is_veteran(self.member))
+        await self.service.member_removed(self.member)
+        self.assertEqual(self.read(), {})
+
+    async def test_promoting_veteran_removes_veteran_role(self):
+        self.member.roles = [self.roles[2]]
+        self.records.save_member(self.member, "Veteran")
+        actor = SimpleNamespace(id=99, roles=[], mention="<@99>")
+        snapshot = StaffSnapshot(self.guild, actor, self.member, {role.id: role for role in self.roles}, {}, False)
+        self.service.forum.resolve = AsyncMock(return_value=(object(), None))
+        self.service.forum.status_tags = AsyncMock(return_value=[])
+        self.service.forum.send = AsyncMock()
+        with patch("Bot.Staff.management.service.policy.authorize"), \
+             patch("Bot.Staff.management.service.policy.destinations", return_value={1}), \
+             patch.object(config, "PROMOTION_REQUIREMENTS_MEMBER", {1: set()}), \
+             patch.object(config, "MANAGEMENT_ROLES", {1}), \
+             patch.object(self.service, "_check_capacity"):
+            await self.service._apply("Promote", snapshot, "Promotion", set(), {"1"}, set())
+        self.assertNotIn(4, {role.id for role in self.member.edit.await_args.kwargs["roles"]})
+        self.assertEqual(self.read()["42"]["veteran"], "false")
+        self.assertFalse(self.records.is_veteran(self.member))

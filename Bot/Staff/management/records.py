@@ -7,6 +7,61 @@ import discord
 from Bot import config
 
 
+class WebsiteStaff:
+    def __init__(self, path=None):
+        self.path = Path(path) if path is not None else config.RECORDS_PATH.parent / "website_staff.json"
+
+    def entry(self, member, role_ids=None, veteran=False):
+        role_ids = set(role_ids) if role_ids is not None else {role.id for role in member.roles}
+        roles = {role.id: role.name for role in member.guild.roles}
+        names = [roles[role_id] for role_id in config.ROLE_HIERARCHY if role_id in role_ids and role_id in roles]
+        if not veteran and not role_ids.intersection(set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID}):
+            return None
+        return {
+            "name": member.display_name,
+            "picture": str(member.display_avatar.url),
+            "role": ", ".join(names),
+            "veteran": "true" if veteran else "false",
+        }
+
+    def write(self, entries):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.path.parent, delete=False) as temporary:
+                temporary_path = Path(temporary.name)
+                json.dump(entries, temporary, indent=2, ensure_ascii=False)
+            temporary_path.replace(self.path)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+
+    def sync(self, members, roster):
+        entries = {}
+        for member in members:
+            veteran = roster.get(str(member.id), {}).get("status") == "Veteran" or any(
+                role.id == config.veteran_role_id for role in member.roles
+            )
+            entry = self.entry(member, veteran=veteran)
+            if entry is not None:
+                entries[str(member.id)] = entry
+        self.write(entries)
+
+    def update(self, member, role_ids=None, veteran=False):
+        entries = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+        entry = self.entry(member, role_ids=role_ids, veteran=veteran)
+        if entry is None:
+            entries.pop(str(member.id), None)
+        else:
+            entries[str(member.id)] = entry
+        self.write(entries)
+
+    def remove(self, member):
+        entries = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+        entries.pop(str(member.id), None)
+        self.write(entries)
+
+
 # region Staff records and roster synchronization
 class StaffRecords:
     def __init__(self, path=None):
