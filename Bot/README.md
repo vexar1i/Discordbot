@@ -109,6 +109,8 @@ Setting Veteran replaces each held team rank with that team's normal role, remov
 
 The bot maintains `infosaves/website_staff.json` for the configured server. Each user ID maps to a display name, Discord display-avatar URL, comma-separated staff rank names (excluding the generic Staff role), and a `veteran` string of `"true"` or `"false"`. Veterans without a staff rank have an empty role string. The file is rebuilt on startup and updated for staff actions, member and profile changes, role renames, and departures.
 
+When active staff leave the server, the bot posts an automatic retirement in their staff forum thread, marks them Retired, and records the action in staff history. Departures missed while the bot is offline are reconciled from the saved roster at startup or the next roster sync. Failed forum posts are retried on a later sync. This requires Server Members Intent and access to the staff forum; departed veterans and non-staff members do not receive another retirement post.
+
 `/activity` opens a private staff activity panel, like `/staff`. Choose Add, Remove, Check member, or Get activity from the action menu. Add/remove are limited to staff roles held by the selected member that the sender is allowed to promote; the amount is set from the panel. Check shows the selected member's current-month activity. Get activity lets authorized staff choose a stored month, prints the whole team including zeroes, and optionally filters to one staff rank. The optional `/activity member:<member>` argument defaults to the command sender. Activity is grouped by year, month, rank and member in `activity.json`.
 
 ## Tests

@@ -58,6 +58,8 @@ class WebsiteStaffServiceTests(unittest.IsolatedAsyncioTestCase):
         self.records = StaffRecords(directory / "staff.json")
         self.service = StaffService(MagicMock(), self.records)
         self.service.website = WebsiteStaff(directory / "website_staff.json")
+        self.service.forum.resolve = AsyncMock(return_value=(object(), None))
+        self.service.forum.send = AsyncMock()
         self.roles = [SimpleNamespace(id=1, name="CEO", mention="<@&1>", is_default=lambda: False),
                   SimpleNamespace(id=3, name="Staff", mention="<@&3>", is_default=lambda: False),
                   SimpleNamespace(id=4, name="Veteran", mention="<@&4>", is_default=lambda: False)]
@@ -114,6 +116,79 @@ class WebsiteStaffServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.records.is_veteran(self.member))
         await self.service.member_removed(self.member)
         self.assertEqual(self.read(), {})
+        self.assertEqual(self.records.member_record(self.member)["status"], "Retired")
+        self.assertEqual(self.service.forum.send.await_count, 1)
+        self.assertEqual(self.service.forum.send.await_args.args[3].title, "**Retirement**")
+        self.assertEqual(self.service.forum.send.await_args.args[4], "Retired")
+        history = self.records.read()["staff_history"]["10"]["42"]
+        self.assertEqual(history[-1]["action"], "Retire")
+        self.assertEqual(history[-1]["role_ids_after"], [])
+        await self.service.member_removed(self.member)
+        self.assertEqual(self.service.forum.send.await_count, 1)
+        self.assertEqual(len(self.records.read()["staff_history"]["10"]["42"]), 1)
+
+    async def test_non_staff_departure_does_not_send_retirement(self):
+        self.member.roles = []
+        await self.service.member_removed(self.member)
+        self.service.forum.send.assert_not_awaited()
+
+    async def test_veteran_departure_does_not_send_retirement(self):
+        self.member.roles = [self.roles[0], self.roles[2]]
+        self.records.save_member(self.member, "Veteran")
+        await self.service.member_removed(self.member)
+        self.service.forum.send.assert_not_awaited()
+        self.assertEqual(self.records.member_record(self.member)["status"], "Veteran")
+
+    async def test_recorded_staff_departure_without_cached_roles(self):
+        self.records.save_member(self.member, "Current")
+        self.member.roles = []
+        await self.service.member_removed(self.member)
+        embed = self.service.forum.send.await_args.args[3]
+        self.assertIn("<@&1>", embed.description)
+        self.assertEqual(self.records.member_record(self.member)["status"], "Retired")
+
+    async def test_failed_live_post_is_retried_on_sync(self):
+        self.service.forum.send.side_effect = [RuntimeError("Forum unavailable"), None]
+        with self.assertRaises(RuntimeError):
+            await self.service.member_removed(self.member)
+        self.assertEqual(self.records.member_record(self.member)["status"], "Current")
+
+        async def fetch_members(limit):
+            if False:
+                yield self.member
+
+        self.guild.fetch_members = fetch_members
+        await self.service.sync_roster(self.guild)
+        self.assertEqual(self.records.member_record(self.member)["status"], "Retired")
+        self.assertEqual(self.service.forum.send.await_count, 2)
+
+    async def test_failed_offline_post_does_not_block_roster_sync(self):
+        self.records.save_member(self.member, "Current")
+        self.service.forum.send.side_effect = RuntimeError("Forum unavailable")
+
+        async def fetch_members(limit):
+            if False:
+                yield self.member
+
+        self.guild.fetch_members = fetch_members
+        with self.assertLogs("Bot.Staff.management.service", level="ERROR"):
+            await self.service.sync_roster(self.guild)
+        self.assertEqual(self.records.member_record(self.member)["status"], "Current")
+        self.assertEqual(self.read(), {})
+
+    async def test_sync_retires_staff_who_left_while_offline(self):
+        self.records.save_member(self.member, "Current")
+
+        async def fetch_members(limit):
+            if False:
+                yield self.member
+
+        self.guild.fetch_members = fetch_members
+        await self.service.sync_roster(self.guild)
+        self.assertEqual(self.records.member_record(self.member)["status"], "Retired")
+        self.assertEqual(self.service.forum.send.await_count, 1)
+        await self.service.sync_roster(self.guild)
+        self.assertEqual(self.service.forum.send.await_count, 1)
 
     async def test_promoting_veteran_removes_veteran_role(self):
         self.member.roles = [self.roles[2]]

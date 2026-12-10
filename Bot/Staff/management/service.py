@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from dataclasses import dataclass
 
 import discord
@@ -14,6 +15,7 @@ ACTIONS = (
     "Blacklist", "Remove blacklist", "Retire", "Set veteran", "Add vet team", "Change tags",
 )
 ASSIGNMENT_ACTIONS = {"Recruit", "Promote", "Special recruit", "Special promote", "Add vet team"}
+logger = logging.getLogger(__name__)
 # region Staff management lifecycle and actions
 
 
@@ -25,6 +27,17 @@ class StaffSnapshot:
     roles: dict[int, discord.Role]
     counts: dict[int, int]
     banned: bool
+
+
+@dataclass
+class DepartedStaffMember:
+    guild: discord.Guild
+    id: int
+    name: str
+    roles: list
+
+    def __str__(self):
+        return self.name
 
 
 class StaffService:
@@ -60,6 +73,19 @@ class StaffService:
         if not self.records.has_roster(guild.id):
             # Older Veteran actions only persisted their forum tag, not a roster entry.
             await self._import_legacy_veterans(guild, members)
+        roster = self.records.read().get("staff_members", {}).get(str(guild.id), {})
+        present_ids = {member.id for member in members}
+        for member_id, record in roster.items():
+            if record.get("status") != "Current" or int(member_id) in present_ids:
+                continue
+            role_ids = set(record.get("role_ids", []))
+            departed = DepartedStaffMember(guild, int(member_id), record["name"], [
+                role for role in guild.roles if role.id in role_ids
+            ])
+            try:
+                await self._retire_departed(departed, record)
+            except Exception:
+                logger.exception("Could not retire departed staff member %s (%s)", departed, member_id)
         counts = self.records.sync_members(guild, members)
         roster = self.records.read().get("staff_members", {}).get(str(guild.id), {})
         self.website.sync(members, roster)
@@ -88,6 +114,44 @@ class StaffService:
         lock = self._locks.setdefault(member.guild.id, asyncio.Lock())
         async with lock:
             self.website.remove(member)
+            record = self.records.member_record(member)
+            role_ids = {role.id for role in member.roles}
+            staff_ids = set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID}
+            if record is not None and record.get("status") != "Current":
+                return
+            if config.veteran_role_id in role_ids or (record is None and not role_ids.intersection(staff_ids)):
+                return
+            if record is None:
+                self.records.save_member(member, "Current")
+                record = self.records.member_record(member)
+            await self._retire_departed(member, record or {})
+
+    async def _retire_departed(self, member, record):
+        role_ids = set(record.get("role_ids", [])) | {role.id for role in member.roles}
+        tracked_ids = set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID, config.veteran_role_id}
+        removed_roles = [role for role in member.guild.roles if role.id in role_ids and role.id in config.ROLE_HIERARCHY]
+        previous = ", ".join(role.mention for role in removed_roles) or "None"
+        reason = "Member left the server."
+        embed = discord.Embed(
+            title="**Retirement**",
+            description=f"Retired automatically: member left the server.\nRemoved ranks: {previous}\n"
+                        f"Date: {discord.utils.format_dt(discord.utils.utcnow())}\nReason: {reason}",
+            color=discord.Color.red(),
+        )
+        forum, post = await self.forum.resolve(member)
+        await self.forum.send(forum, post, member, embed, "Retired")
+        history_entry = {
+            "timestamp": discord.utils.utcnow().isoformat(),
+            "action": "Retire",
+            "actor_id": None,
+            "actor_name": "Automatic",
+            "reason": reason,
+            "status_before": record.get("status", "Current"),
+            "status_after": "Retired",
+            "role_ids_before": sorted(role_ids.intersection(tracked_ids)),
+            "role_ids_after": [],
+        }
+        self.records.save_member(member, "Retired", set(), history_entry=history_entry)
 
     async def _import_legacy_veterans(self, guild, members):
         try:
