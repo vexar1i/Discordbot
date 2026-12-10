@@ -24,6 +24,14 @@ Run the isolated claim tests without logging in to Discord:
 py -m unittest discover -s Bot/tickets -p "test_*.py" -v
 ```
 
+## Ticket, drive-request, and application deletion
+
+**Close Ticket**, **Close Application**, and the drive/event-change decision's **Close** start the 24-hour inactivity timer. **Close now**, or expiry of that timer, permanently deletes the channel instead of moving it to a closed category. New messages reset the timer; stopping auto-close leaves the channel open. Application close controls are restricted to application reviewers and administrators.
+
+On startup, previously closed channels named `closed-ticket-*`, `closed-drive-request-*`, or `closed-application-*` are also deleted. Open channels without an active close timer and calendar event posts are not deleted by cleanup. Save important request/application history before closing. Event images sourced from uploads in a deleted event-change request can stop working; move needed images to a retained location and update the event post first.
+
+The bot needs **Manage Channels** to delete channels. Restart the bot to apply this behavior and clean up existing closed requests.
+
 ## Discord Message Studio
 
 Open [Message Studio](comands/custom_message/FurryServicesMessageStudio.html) directly in a browser. All message sending, loading, and editing happens in the HTML through Discord's webhook API. No web server or browser-side bot token is required. The bot only provides the staff-only permanent webhook command described below; it no longer registers message send/edit prefix commands. The editor saves its current draft in local browser storage, but never saves the webhook URL. Fonts, icons, and the sanitized Markdown preview use CDN libraries; without internet access, composition and JSON backups still work with a plain-text preview.

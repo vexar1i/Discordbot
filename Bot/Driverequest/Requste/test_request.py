@@ -333,3 +333,77 @@ class EventChangeTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(is_booked)
         scope["_event_date_for_thread"].assert_not_awaited()
+
+    async def test_new_request_ignores_pending_requests_but_not_calendar_events(self):
+        scope = self.feature_scope()
+        event_date = date.today() + timedelta(days=10)
+        pending_request = SimpleNamespace(
+            id=1,
+            topic=scope["_request_topic"](event_date, "pending"),
+        )
+        forum = SimpleNamespace()
+        scope["_events_forum"] = AsyncMock(return_value=forum)
+        scope["_event_date_for_thread"] = AsyncMock(return_value=event_date)
+        guild = SimpleNamespace(text_channels=[pending_request])
+
+        async def forum_threads(_forum):
+            if getattr(forum, "has_event", False):
+                yield SimpleNamespace(id=2, name="Calendar event")
+
+        scope["_forum_threads"] = forum_threads
+
+        is_booked = await scope["_date_is_booked"](
+            guild,
+            event_date,
+            include_pending_requests=False,
+        )
+        self.assertFalse(is_booked)
+
+        forum.has_event = True
+        is_booked = await scope["_date_is_booked"](
+            guild,
+            event_date,
+            include_pending_requests=False,
+        )
+        self.assertTrue(is_booked)
+
+    async def test_drive_request_errors_are_sent_to_the_error_log_recipient(self):
+        scope = self.feature_scope()
+        report_error = AsyncMock()
+        scope["dm_error_report"] = report_error
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=55),
+            guild=SimpleNamespace(name="Test server"),
+            channel=SimpleNamespace(name="requests"),
+            response=SimpleNamespace(is_done=MagicMock(return_value=False), send_message=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        error = RuntimeError("Discord request failed")
+
+        await scope["_report_drive_error"](interaction, error)
+
+        report_error.assert_awaited_once_with(
+            error,
+            "drive request interaction user:55 guild:Test server channel:requests",
+        )
+        interaction.response.send_message.assert_awaited_once()
+        self.assertIn("Something went wrong", interaction.response.send_message.await_args.args[0])
+
+    async def test_user_input_errors_are_not_sent_to_the_error_log_recipient(self):
+        scope = self.feature_scope()
+        report_error = AsyncMock()
+        scope["dm_error_report"] = report_error
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=55),
+            guild=SimpleNamespace(name="Test server"),
+            channel=SimpleNamespace(name="requests"),
+            response=SimpleNamespace(is_done=MagicMock(return_value=False), send_message=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        with self.assertRaises(scope["DriveRequestInputError"]) as raised:
+            scope["_parse_event_date"]("not-a-date")
+
+        await scope["_report_drive_error"](interaction, raised.exception)
+
+        report_error.assert_not_awaited()
+        self.assertIn("YYYY-MM-DD", interaction.response.send_message.await_args.args[0])

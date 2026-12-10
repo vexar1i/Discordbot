@@ -12,6 +12,10 @@ TICKET_AUTO_CLOSE_AFTER = timedelta(hours=24)
 _ticket_auto_close_tasks = {}
 
 
+def _auto_close_label(channel):
+    return "Application" if channel.name.startswith(("application-", "closed-application-")) else "Ticket"
+
+
 async def _ticket_latest_activity_at(channel):
     async for message in channel.history(limit=100):
         if _is_ticket_auto_close_message(message):
@@ -21,7 +25,7 @@ async def _ticket_latest_activity_at(channel):
 
 
 def _is_ticket_auto_close_message(message):
-    return any(embed.title.startswith("Ticket auto-close") for embed in getattr(message, "embeds", ()))
+    return any(embed.title.startswith(("Ticket auto-close", "Application auto-close")) for embed in getattr(message, "embeds", ()))
 
 
 def _is_active_ticket_auto_close_message(message):
@@ -30,7 +34,7 @@ def _is_active_ticket_auto_close_message(message):
         for row in getattr(message, "components", ())
         for component in getattr(row, "children", ())
     }
-    return any(embed.title == "Ticket auto-close active" for embed in getattr(message, "embeds", ())) and {
+    return any(embed.title in ("Ticket auto-close active", "Application auto-close active") for embed in getattr(message, "embeds", ())) and {
         "confirm_close_ticket",
         "stop_ticket_autoclose",
     }.issubset(custom_ids)
@@ -43,25 +47,25 @@ async def _find_active_ticket_auto_close_message(channel):
     return None
 
 
-def _ticket_auto_close_embed(last_activity_at=None, state="active"):
+def _ticket_auto_close_embed(last_activity_at=None, state="active", label="Ticket"):
     if state == "closed":
         return discord.Embed(
-            title="Ticket auto-close",
-            description="This ticket is closed.",
+            title=f"{label} auto-close",
+            description=f"This {label.lower()} is closed.",
             color=discord.Color.dark_grey(),
         )
     if state == "stopped":
         return discord.Embed(
-            title="Ticket auto-close",
-            description="Auto-close is stopped for this ticket.",
+            title=f"{label} auto-close",
+            description=f"Auto-close is stopped for this {label.lower()}.",
             color=discord.Color.dark_grey(),
         )
     close_at = last_activity_at + TICKET_AUTO_CLOSE_AFTER
     timestamp = int(close_at.timestamp())
     return discord.Embed(
-        title="Ticket auto-close active",
+        title=f"{label} auto-close active",
         description=(
-            f"This ticket closes after 24 hours without a message.\n"
+            f"This {label.lower()} will be permanently deleted after 24 hours without a message.\n"
             f"Scheduled close: <t:{timestamp}:F> (<t:{timestamp}:R>).\n"
             "A new message resets the timer."
         ),
@@ -70,7 +74,7 @@ def _ticket_auto_close_embed(last_activity_at=None, state="active"):
 
 
 async def _upsert_ticket_auto_close_embed(channel, last_activity_at=None, state="active"):
-    embed = _ticket_auto_close_embed(last_activity_at, state)
+    embed = _ticket_auto_close_embed(last_activity_at, state, _auto_close_label(channel))
     view = ConfirmCloseTicketButton() if state == "active" else None
     async for message in channel.history(limit=100):
         if _is_ticket_auto_close_message(message):
@@ -80,7 +84,7 @@ async def _upsert_ticket_auto_close_embed(channel, last_activity_at=None, state=
 
 
 async def _update_existing_ticket_auto_close_embed(channel, state):
-    embed = _ticket_auto_close_embed(state=state)
+    embed = _ticket_auto_close_embed(state=state, label=_auto_close_label(channel))
     async for message in channel.history(limit=100):
         if _is_ticket_auto_close_message(message):
             await message.edit(embed=embed, view=None)
@@ -96,7 +100,7 @@ async def _refresh_ticket_auto_close(channel, last_activity_at):
     effective_activity_at = max(last_activity_at, status_message.created_at)
     if effective_activity_at > last_activity_at:
         await status_message.edit(
-            embed=_ticket_auto_close_embed(effective_activity_at),
+            embed=_ticket_auto_close_embed(effective_activity_at, label=_auto_close_label(channel)),
             view=ConfirmCloseTicketButton(),
         )
     _schedule_ticket_auto_close(channel, effective_activity_at)
@@ -150,12 +154,13 @@ async def _ticket_auto_close_after_inactivity(channel_id, last_activity_at):
                 return
         await _close_ticket_channel(
             channel,
-            "Ticket auto-closed after 24 hours without a message",
+            f"{_auto_close_label(channel)} auto-closed after 24 hours without a message",
             only_if_auto_close=True,
             last_activity_at=last_activity_at,
         )
     except (discord.NotFound, discord.Forbidden, discord.HTTPException) as error:
         print(f"Could not auto-close ticket {channel_id}: {type(error).__name__}: {error}")
+        await dm_error_report(error, f"ticket auto-close channel:{channel_id}")
     finally:
         if _ticket_auto_close_tasks.get(channel_id) is task:
             _ticket_auto_close_tasks.pop(channel_id, None)
@@ -164,7 +169,16 @@ async def _ticket_auto_close_after_inactivity(channel_id, last_activity_at):
 async def start_ticket_auto_close():
     for guild in client.guilds:
         for channel in guild.text_channels:
-            if not channel.name.startswith("ticket-"):
+            if channel.name.startswith(("closed-ticket-", "closed-application-")):
+                try:
+                    await _close_ticket_channel_locked(channel, f"Delete previously closed {_auto_close_label(channel).lower()}")
+                except discord.NotFound:
+                    continue
+                except discord.HTTPException as error:
+                    print(f"Could not delete closed {_auto_close_label(channel).lower()} {channel.id}: {type(error).__name__}: {error}")
+                    await dm_error_report(error, f"closed {_auto_close_label(channel).lower()} cleanup channel:{channel.id}")
+                continue
+            if not channel.name.startswith(("ticket-", "application-")):
                 continue
             try:
                 last_activity_at = await _ticket_latest_activity_at(channel)
@@ -181,7 +195,7 @@ async def start_ticket_auto_close():
 
 async def ticket_auto_close_on_message(message):
     channel = message.channel
-    if message.guild is None or not channel.name.startswith("ticket-"):
+    if message.guild is None or not channel.name.startswith(("ticket-", "application-")):
         return
     if _is_ticket_auto_close_message(message):
         return
@@ -212,59 +226,12 @@ async def _close_ticket_channel(channel, reason, only_if_auto_close=False, last_
 
 
 async def _close_ticket_channel_locked(channel, reason):
+    if not channel.name.startswith(("ticket-", "closed-ticket-", "application-", "closed-application-")):
+        raise ValueError("Only ticket or application channels can be deleted by this close action.")
+    await channel.delete(reason=reason)
     pending_task = _ticket_auto_close_tasks.pop(channel.id, None)
     if pending_task is not None and pending_task is not asyncio.current_task():
         pending_task.cancel()
-    overwrites = {
-        channel.guild.default_role: discord.PermissionOverwrite(view_channel=False, read_messages=False)
-    }
-    ticket_visible_role_ids = [
-        *HEAD_ROLES_PLUSS_IDS,
-        DISCORD_MOD_ROLE_ID,
-        JR_DISCORD_MOD_ROLE_ID,
-    ]
-    for role_id in dict.fromkeys(ticket_visible_role_ids):
-        if role_id is None:
-            continue
-        role = channel.guild.get_role(role_id)
-        if role:
-            overwrites[role] = discord.PermissionOverwrite(
-                view_channel=True,
-                read_messages=True,
-                send_messages=False,
-                read_message_history=True,
-            )
-    target_category = await get_or_create_overflow_category(
-        channel.guild,
-        closed_tickets_group_id,
-        "Closed Tickets",
-        "Auto-create next closed ticket category because existing ones are full",
-    )
-    if target_category is None:
-        target_category = channel.category
-    await channel.edit(
-        name=f"closed-{channel.name}",
-        reason=reason,
-        overwrites=overwrites,
-        category=target_category,
-    )
-
-    try:
-        async for message in channel.history(limit=100):
-            has_close_button = any(
-                getattr(component, "custom_id", None) == "close_ticket_approved"
-                for row in message.components
-                for component in getattr(row, "children", ())
-            )
-            if has_close_button:
-                await message.edit(view=None)
-                break
-    except Exception as error:
-        print(f"Could not remove close button from closed ticket: {type(error).__name__}: {error}")
-    try:
-        await _upsert_ticket_auto_close_embed(channel, state="closed")
-    except (discord.Forbidden, discord.HTTPException) as error:
-        print(f"Could not update ticket auto-close status: {type(error).__name__}: {error}")
 
 
 # region Ticket system & Ticket commands
@@ -471,20 +438,33 @@ class ConfirmCloseTicketButton(discord.ui.View):
 
     @discord.ui.button(label="Close now", style=discord.ButtonStyle.danger, custom_id="confirm_close_ticket")
     async def confirm_close_ticket_button_callback(self, interaction, button):
+        label = _auto_close_label(interaction.channel)
+        if label == "Application" and not _can_close_applications(interaction.user):
+            await interaction.response.send_message("You do not have permission to close applications.", ephemeral=True)
+            return
         await interaction.response.defer()
-        await _close_ticket_channel(interaction.channel, "Ticket closed")
+        try:
+            await _close_ticket_channel(interaction.channel, f"{label} closed")
+        except (discord.HTTPException, ValueError) as error:
+            print(f"Could not delete {label.lower()} {interaction.channel.id}: {type(error).__name__}: {error}")
+            await dm_error_report(error, f"{label.lower()} close channel:{interaction.channel.id}")
+            await interaction.followup.send(f"Could not delete this {label.lower()}. The error was reported to staff.", ephemeral=True)
 
     @discord.ui.button(label="Stop auto-close", style=discord.ButtonStyle.secondary, custom_id="stop_ticket_autoclose")
     async def stop_auto_close_button_callback(self, interaction, button):
+        label = _auto_close_label(interaction.channel)
+        if label == "Application" and not _can_close_applications(interaction.user):
+            await interaction.response.send_message("You do not have permission to close applications.", ephemeral=True)
+            return
         await interaction.response.defer()
         async with claim_lock(interaction.channel.id):
             channel = await client.fetch_channel(interaction.channel.id)
             if channel.name.startswith("closed-"):
-                await interaction.followup.send("This ticket is already closed.", ephemeral=True)
+                await interaction.followup.send(f"This {label.lower()} is already closed.", ephemeral=True)
                 return
             _cancel_ticket_auto_close(channel.id)
             await _upsert_ticket_auto_close_embed(channel, state="stopped")
-        await interaction.followup.send("Auto-close stopped. This ticket remains open.", ephemeral=True)
+        await interaction.followup.send(f"Auto-close stopped. This {label.lower()} remains open.", ephemeral=True)
 
 # --------------------------------------------------------------------------------------------
 # endregion
