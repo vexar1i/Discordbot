@@ -109,6 +109,22 @@ Setting Veteran replaces each held team rank with that team's normal role, remov
 
 The bot maintains `infosaves/website_staff.json` for the configured server. Each user ID maps to a display name, Discord display-avatar URL, comma-separated staff rank names (excluding the generic Staff role), and a `veteran` string of `"true"` or `"false"`. Veterans without a staff rank have an empty role string. The file is rebuilt on startup and updated for staff actions, member and profile changes, role renames, and departures.
 
+### Publish staff to GitHub Pages
+
+To publish the export, create a fine-grained GitHub personal access token with access to the website repository and **Contents: Read and write** permission. Add these settings to the bot's existing root or `Bot/` `.env` file:
+
+```dotenv
+GITHUB_STAFF_TOKEN=your_fine_grained_token
+GITHUB_STAFF_REPOSITORY=owner/website-repository
+GITHUB_STAFF_PATH=website_staff.json
+# Set this only if GitHub Pages uses a branch other than the repository's default.
+# GITHUB_STAFF_BRANCH=main
+```
+
+Use the repository's owner and name, not the public GitHub Pages URL. Set the path relative to the repository root to the file your website reads; for example, use `docs/website_staff.json` when the site is published from `docs/`. The branch must be the source branch used by the Pages deployment. Restart the bot after changing these settings. The token must stay private and must never be committed or added to the website.
+
+The bot uploads the latest export in the background on startup and after changes, skips commits when the file is unchanged, and retries failed uploads every minute. Check the bot logs for GitHub HTTP errors. GitHub Pages may take time to redeploy, and the website itself must fetch the published JSON. Staff names, IDs, avatar URLs, roles, and veteran status in the published file are public. For Pages deployed by a custom workflow, that workflow must include this file in its published output.
+
 When active staff leave the server, the bot posts an automatic retirement in their staff forum thread, marks them Retired, and records the action in staff history. Departures missed while the bot is offline are reconciled from the saved roster at startup or the next roster sync. Failed forum posts are retried on a later sync. This requires Server Members Intent and access to the staff forum; departed veterans and non-staff members do not receive another retirement post.
 
 `/activity` opens a private staff activity panel, like `/staff`. Choose Add, Remove, Check member, or Get activity from the action menu. Add/remove are limited to staff roles held by the selected member that the sender is allowed to promote; the amount is set from the panel. Check shows the selected member's current-month activity. Get activity lets authorized staff choose a stored month, prints the whole team including zeroes, and optionally filters to one staff rank. The optional `/activity member:<member>` argument defaults to the command sender. Activity is grouped by year, month, rank and member in `activity.json`.

@@ -8,8 +8,9 @@ from Bot import config
 
 
 class WebsiteStaff:
-    def __init__(self, path=None):
+    def __init__(self, path=None, on_change=None):
         self.path = Path(path) if path is not None else config.RECORDS_PATH.parent / "website_staff.json"
+        self.on_change = on_change
 
     def entry(self, member, role_ids=None, veteran=False):
         role_ids = set(role_ids) if role_ids is not None else {role.id for role in member.roles}
@@ -35,6 +36,8 @@ class WebsiteStaff:
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
+        if self.on_change is not None:
+            self.on_change(self.path)
 
     def sync(self, members, roster):
         entries = {}

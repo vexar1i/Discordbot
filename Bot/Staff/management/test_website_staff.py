@@ -1,3 +1,6 @@
+import asyncio
+import base64
+import hashlib
 import json
 import tempfile
 import unittest
@@ -8,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from Bot import config
 from Bot.Staff.management.records import StaffRecords, WebsiteStaff
 from Bot.Staff.management.service import StaffService, StaffSnapshot
+from Bot.Staff.management.website_publisher import WebsiteStaffPublisher
 
 
 class WebsiteStaffTests(unittest.TestCase):
@@ -48,6 +52,13 @@ class WebsiteStaffTests(unittest.TestCase):
         self.export.update(self.member, role_ids={1})
         self.export.remove(self.member)
         self.assertEqual(self.read(), {})
+
+    def test_write_notifies_publisher_after_saving(self):
+        on_change = MagicMock()
+        self.export = WebsiteStaff(self.path, on_change=on_change)
+        self.export.write({"42": {"name": "Vexari"}})
+        on_change.assert_called_once_with(self.path)
+        self.assertEqual(self.read(), {"42": {"name": "Vexari"}})
 
 
 class WebsiteStaffServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -207,3 +218,84 @@ class WebsiteStaffServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(4, {role.id for role in self.member.edit.await_args.kwargs["roles"]})
         self.assertEqual(self.read()["42"]["veteran"], "false")
         self.assertFalse(self.records.is_veteran(self.member))
+
+
+class WebsiteStaffPublisherTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.publisher = WebsiteStaffPublisher("secret", "owner/site", "data/staff.json", "pages", retry_delay=0)
+        self.session = MagicMock()
+        self.get_response = self.session.get.return_value.__aenter__.return_value
+        self.put_response = self.session.put.return_value.__aenter__.return_value
+        self.get_response.status = 200
+        self.get_response.json = AsyncMock(return_value={"sha": "old-sha"})
+        self.put_response.status = 200
+        session_patch = patch("Bot.Staff.management.website_publisher.aiohttp.ClientSession")
+        session_class = session_patch.start()
+        self.addCleanup(session_patch.stop)
+        session_class.return_value.__aenter__.return_value = self.session
+
+    async def test_updates_existing_file_on_configured_branch(self):
+        await self.publisher.publish(b'{"staff": true}')
+        self.session.get.assert_called_once_with(
+            "https://api.github.com/repos/owner/site/contents/data/staff.json", params={"ref": "pages"}
+        )
+        payload = self.session.put.call_args.kwargs["json"]
+        self.assertEqual(payload["sha"], "old-sha")
+        self.assertEqual(payload["branch"], "pages")
+        self.assertEqual(base64.b64decode(payload["content"]), b'{"staff": true}')
+
+    async def test_creates_missing_file(self):
+        self.get_response.status = 404
+        self.put_response.status = 201
+        await self.publisher.publish(b"{}")
+        self.assertNotIn("sha", self.session.put.call_args.kwargs["json"])
+
+    async def test_unchanged_file_is_not_committed(self):
+        content = b"{}"
+        self.get_response.json.return_value = {"sha": hashlib.sha1(b"blob 2\0" + content).hexdigest()}
+        await self.publisher.publish(content)
+        self.session.put.assert_not_called()
+
+    async def test_github_error_is_reported_without_the_token(self):
+        self.get_response.status = 403
+        with self.assertRaisesRegex(RuntimeError, "HTTP 403") as error:
+            await self.publisher.publish(b"{}")
+        self.assertNotIn("secret", str(error.exception))
+        self.session.put.assert_not_called()
+
+    def test_publisher_requires_repository_relative_file(self):
+        with self.assertRaises(ValueError):
+            WebsiteStaffPublisher("secret", "owner/site", "../staff.json")
+
+    async def test_failure_is_retried_with_latest_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "staff.json"
+            path.write_bytes(b"first")
+            self.publisher.publish = AsyncMock(side_effect=[RuntimeError("failure"), None])
+            with self.assertLogs("Bot.Staff.management.website_publisher", level="ERROR"):
+                self.publisher.notify(path)
+                await self.publisher.task
+            self.assertEqual(self.publisher.publish.await_count, 2)
+
+    async def test_changes_during_upload_are_not_lost(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "staff.json"
+            path.write_bytes(b"first")
+            started = asyncio.Event()
+            release = asyncio.Event()
+            uploads = []
+
+            async def publish(content):
+                uploads.append(content)
+                if len(uploads) == 1:
+                    started.set()
+                    await release.wait()
+
+            self.publisher.publish = publish
+            self.publisher.notify(path)
+            await started.wait()
+            path.write_bytes(b"second")
+            self.publisher.notify(path)
+            release.set()
+            await self.publisher.task
+            self.assertEqual(uploads, [b"first", b"second"])

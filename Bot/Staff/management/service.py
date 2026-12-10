@@ -9,6 +9,7 @@ from Bot import config
 from . import policy
 from .forum import StaffForum
 from .records import StaffRecords, WebsiteStaff
+from .website_publisher import WebsiteStaffPublisher
 
 ACTIONS = (
     "Recruit", "Promote", "Demote", "Special recruit", "Special promote", "Kick",
@@ -44,7 +45,8 @@ class StaffService:
     def __init__(self, client, records=None):
         self.client = client
         self.records = records if records is not None else StaffRecords()
-        self.website = WebsiteStaff()
+        self.website_publisher = WebsiteStaffPublisher.from_environment()
+        self.website = WebsiteStaff(on_change=self.website_publisher.notify if self.website_publisher else None)
         self.forum = StaffForum(client)
         self._locks = {}
 
