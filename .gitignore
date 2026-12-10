@@ -129,7 +129,12 @@ celerybeat.pid
 
 # Environments
 .env
+Bot/infosaves/activity.json
+Bot/infosaves/drives.json
+Bot/infosaves/staff.json
+Bot/infosaves/temp_webhooks.json
 Bot/infosaves/website_acknowledgments.json
+Bot/infosaves/website_staff.json
 .venv
 env/
 venv/

@@ -5,6 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import discord
+
 from Bot import config
 from Bot.Staff.management.records import StaffRecords, WebsiteAcknowledgments, WebsiteStaff
 from Bot.Staff.management.service import StaffService, StaffSnapshot
@@ -151,6 +153,39 @@ class WebsiteStaffServiceTests(unittest.IsolatedAsyncioTestCase):
         await self.service.prompt_unacknowledged(self.guild)
         self.member.send.assert_awaited_once()
 
+    async def test_prompt_is_not_resent_after_restart(self):
+        self.member.bot = False
+        self.member.send = AsyncMock()
+        self.service.website.records = WebsiteAcknowledgments(Path(self.directory.name) / "new_private.json")
+
+        async def fetch_members(limit):
+            yield self.member
+
+        self.guild.fetch_members = fetch_members
+        await self.service.prompt_unacknowledged(self.guild)
+        await self.service.prompt_unacknowledged(self.guild)
+        self.member.send.assert_awaited_once()
+        with patch.object(config, "WEBSITE_ACKNOWLEDGMENT", "Updated notice"):
+            await self.service.prompt_unacknowledged(self.guild)
+            self.assertEqual(self.member.send.await_count, 2)
+
+    async def test_failed_prompt_is_retried_after_restart(self):
+        self.member.bot = False
+        error = discord.HTTPException(SimpleNamespace(status=403, reason="Forbidden"), "Cannot send messages to this user")
+        self.member.send = AsyncMock(side_effect=[error, None])
+        self.service.website.records = WebsiteAcknowledgments(Path(self.directory.name) / "new_private.json")
+
+        async def fetch_members(limit):
+            yield self.member
+
+        self.guild.fetch_members = fetch_members
+        with self.assertLogs("Bot.Staff.management.service", level="WARNING"):
+            await self.service.prompt_unacknowledged(self.guild)
+        await self.service.prompt_unacknowledged(self.guild)
+        self.assertEqual(self.member.send.await_count, 2)
+        await self.service.prompt_unacknowledged(self.guild)
+        self.assertEqual(self.member.send.await_count, 2)
+
     async def test_existing_staff_modal_requires_checkbox(self):
         modal = WebsiteAcknowledgmentModal(self.service)
         interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock()))
@@ -158,6 +193,59 @@ class WebsiteStaffServiceTests(unittest.IsolatedAsyncioTestCase):
         await modal.on_submit(interaction)
         interaction.response.send_message.assert_awaited_once()
         self.assertTrue(WebsiteAcknowledgmentView(self.service).is_persistent())
+
+    async def test_review_button_opens_modal(self):
+        interaction = SimpleNamespace(response=SimpleNamespace(send_modal=AsyncMock()))
+        view = WebsiteAcknowledgmentView(self.service)
+        await view.review.callback(interaction)
+        interaction.response.send_modal.assert_awaited_once()
+        self.assertIsInstance(interaction.response.send_modal.await_args.args[0], WebsiteAcknowledgmentModal)
+
+    async def test_expired_review_button_sends_retry_instructions(self):
+        error = discord.NotFound(
+            SimpleNamespace(status=404, reason="Not Found"),
+            {"code": 10062, "message": "Unknown interaction"},
+        )
+        interaction = SimpleNamespace(
+            id=123, created_at=discord.utils.utcnow(),
+            user=SimpleNamespace(id=self.member.id, send=AsyncMock()),
+            response=SimpleNamespace(send_modal=AsyncMock(side_effect=error)),
+        )
+        original_record = self.acknowledgments.get(self.member)
+        view = WebsiteAcknowledgmentView(self.service)
+        with self.assertLogs("Bot.Staff.management.website_acknowledgment", level="WARNING") as logs:
+            await view.review.callback(interaction)
+        self.assertIn("rejected as unknown", logs.output[0])
+        interaction.user.send.assert_awaited_once()
+        self.assertIn("/website_acknowledgment", interaction.user.send.await_args.args[0])
+        self.assertEqual(self.acknowledgments.get(self.member), original_record)
+
+    async def test_expired_review_button_logs_closed_dms(self):
+        interaction = SimpleNamespace(
+            id=123, created_at=discord.utils.utcnow(),
+            user=SimpleNamespace(
+                id=self.member.id,
+                send=AsyncMock(side_effect=discord.Forbidden(
+                    SimpleNamespace(status=403, reason="Forbidden"), "Cannot send messages",
+                )),
+            ),
+            response=SimpleNamespace(send_modal=AsyncMock(side_effect=discord.NotFound(
+                SimpleNamespace(status=404, reason="Not Found"), {"code": 10062},
+            ))),
+        )
+        view = WebsiteAcknowledgmentView(self.service)
+        with self.assertLogs("Bot.Staff.management.website_acknowledgment", level="WARNING") as logs:
+            await view.review.callback(interaction)
+        self.assertIn("Could not deliver", logs.output[-1])
+
+    async def test_review_button_does_not_hide_other_not_found_errors(self):
+        error = discord.NotFound(
+            SimpleNamespace(status=404, reason="Not Found"), {"code": 10003},
+        )
+        interaction = SimpleNamespace(response=SimpleNamespace(send_modal=AsyncMock(side_effect=error)))
+        view = WebsiteAcknowledgmentView(self.service)
+        with self.assertRaises(discord.NotFound):
+            await view.review.callback(interaction)
 
     async def test_checked_modal_records_current_staff_acknowledgment(self):
         self.service.client.get_guild.return_value = self.guild

@@ -22,6 +22,18 @@ class WebsiteAcknowledgments:
         record = self.get(member)
         return record is not None and record.get("notice") == config.WEBSITE_ACKNOWLEDGMENT
 
+    def prompted(self, member):
+        record = self.get(member)
+        return record is not None and record.get("prompted_notice") == config.WEBSITE_ACKNOWLEDGMENT
+
+    def record_prompt(self, member, notice, timestamp):
+        records = self.read()
+        members = records.setdefault(str(member.guild.id), {})
+        record = members.setdefault(str(member.id), {"public_id": uuid.uuid4().hex})
+        record["prompted_notice"] = notice
+        record["prompted_at"] = timestamp
+        self._write(records)
+
     def acknowledge_website(self, member, notice, timestamp):
         records = self.read()
         members = records.setdefault(str(member.guild.id), {})
@@ -31,6 +43,9 @@ class WebsiteAcknowledgments:
             "accepted_at": timestamp,
             "notice": notice,
         }
+        self._write(records)
+
+    def _write(self, records):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary_path = None
         try:

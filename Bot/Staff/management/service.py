@@ -87,7 +87,8 @@ class StaffService:
     async def prompt_unacknowledged(self, guild):
         try:
             async for member in guild.fetch_members(limit=None):
-                if not self.website_eligible(member) or self.website.records.accepted(member) or member.bot:
+                if (not self.website_eligible(member) or self.website.records.accepted(member)
+                        or self.website.records.prompted(member) or member.bot):
                     continue
                 try:
                     await member.send(
@@ -96,6 +97,9 @@ class StaffService:
                     )
                 except discord.HTTPException:
                     logger.warning("Could not send website acknowledgment prompt to member %s", member.id)
+                else:
+                    # Remember delivered prompts so restarts do not resend the notice.
+                    self.website.records.record_prompt(member, config.WEBSITE_ACKNOWLEDGMENT, discord.utils.utcnow().isoformat())
         except discord.HTTPException:
             logger.exception("Could not check members for website acknowledgment prompts")
 
