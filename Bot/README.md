@@ -121,7 +121,15 @@ Setting Veteran replaces each held team rank with that team's normal role, remov
 
 The bot maintains `infosaves/website_staff.json` for the configured server. Only staff and veterans who acknowledged the current notice are exported. Each random public identifier maps to a display name, a generic avatar, comma-separated staff rank names (excluding the generic Staff role), and a `veteran` string of `"true"` or `"false"`. The generic avatar avoids exposing Discord IDs embedded in Discord avatar URLs. The file is rebuilt on startup and updated for staff actions, member and profile changes, role renames, and departures.
 
-The current bot does not automatically publish this export to GitHub. Replace the website's old staff data with the new export to remove its old Discord-ID keys and avatar URLs from the live site. Previously committed copies may remain accessible in Git history and caches; updating the current file does not erase those copies.
+### Automatic website commits
+
+Set `WEBSITE_GITHUB_TOKEN` in the environment or your ignored `.env` file, then restart the bot. Use a fine-grained GitHub personal access token with access only to `FurryServices/FurryServices.github.io` and **Contents: Read and write** permission. The token must be permitted by the organization and allowed to commit directly to `main`; branch protection may prevent this. Do not put the token in Python configuration or commit it to Git.
+
+After a successful startup roster sync, the bot checks the public export every 30 seconds and automatically commits changes to `website_html_code/data/staff.json` on `main`. The destination is configured by `WEBSITE_GITHUB_REPOSITORY`, `WEBSITE_GITHUB_BRANCH`, and `WEBSITE_GITHUB_PATH` in the central config. Missing credentials disable publishing with a startup warning.
+
+Only the validated public staff export is uploaded, never acknowledgment records, acceptance timestamps, or other saved data. Unchanged data creates no commit, including after a restart. Multiple changes between checks are combined. Network, permissions, and conflicting-edit failures are logged and retried on subsequent checks using the latest local export and a freshly fetched remote file SHA. Publishing runs separately from Discord interaction callbacks and stops when the bot closes.
+
+Publishing replaces any old Discord-ID keys and avatar URLs in the website's current staff file. Previously committed copies may remain accessible in Git history and caches; updating the current file does not erase those copies.
 
 When active staff leave the server, the bot posts an automatic retirement in their staff forum thread, marks them Retired, and records the action in staff history. Departures missed while the bot is offline are reconciled from the saved roster at startup or the next roster sync. Failed forum posts are retried on a later sync. This requires Server Members Intent and access to the staff forum; departed veterans and non-staff members do not receive another retirement post.
 

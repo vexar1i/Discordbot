@@ -874,6 +874,9 @@ max_pic_of_the_month = 15 # changable via /set_max_potm command (changes in impo
 RECORDS_PATH = Path(__file__).resolve().parent / "infosaves" / "staff.json"
 ACTIVITY_PATH = Path(__file__).resolve().parent / "infosaves" / "activity.json"
 DRIVES_PATH = Path(__file__).resolve().parent / "infosaves" / "drives.json"
+WEBSITE_GITHUB_REPOSITORY = "FurryServices/FurryServices.github.io"
+WEBSITE_GITHUB_BRANCH = "main"
+WEBSITE_GITHUB_PATH = "website_html_code/data/staff.json"
 MANAGEMENT_ROLES = [CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID]
 TEAM_MAPPING = [
     [JR_DISCORD_MOD_ROLE_ID, DISCORD_MOD_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID],
