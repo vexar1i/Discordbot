@@ -10,7 +10,8 @@ from .service import StaffService
 def register(client):
     service = StaffService(client)
 
-    async def open_panel(interaction, member, action=None):
+    @app_commands.guild_only()
+    async def staff_command(interaction: discord.Interaction, member: discord.Member):
         await interaction.response.defer(ephemeral=True, thinking=True)
         if interaction.guild is None or interaction.guild_id != config.GUILD_ID.id:
             await interaction.followup.send("Use staff management in the configured production server.", ephemeral=True)
