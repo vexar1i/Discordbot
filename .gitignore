@@ -129,6 +129,7 @@ celerybeat.pid
 
 # Environments
 .env
+Bot/infosaves/website_acknowledgments.json
 .venv
 env/
 venv/

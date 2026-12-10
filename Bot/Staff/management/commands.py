@@ -4,6 +4,7 @@ from discord import app_commands
 from Bot import config
 from .panel import StaffPanel
 from .service import StaffService
+from .website_acknowledgment import WebsiteAcknowledgmentModal
 
 
 # region Staff slash-command registration
@@ -48,5 +49,14 @@ def register(client):
 
     command = app_commands.Command(name="staff", description="Open your private staff management panel.", callback=staff_command)
     client.tree.add_command(command, guild=config.GUILD_ID)
+
+    @app_commands.guild_only()
+    async def website_acknowledgment(interaction: discord.Interaction):
+        await interaction.response.send_modal(WebsiteAcknowledgmentModal(service))
+
+    client.tree.add_command(app_commands.Command(
+        name="website_acknowledgment", description="Review the staff website publication notice.",
+        callback=website_acknowledgment,
+    ), guild=config.GUILD_ID)
     return service
 # endregion

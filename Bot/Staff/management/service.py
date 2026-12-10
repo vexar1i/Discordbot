@@ -9,6 +9,7 @@ from Bot import config
 from . import policy
 from .forum import StaffForum
 from .records import StaffRecords, WebsiteStaff
+from .website_acknowledgment import WebsiteAcknowledgmentView
 
 ACTIONS = (
     "Recruit", "Promote", "Demote", "Special recruit", "Special promote", "Kick",
@@ -67,6 +68,36 @@ class StaffService:
         lock = self._locks.setdefault(guild.id, asyncio.Lock())
         async with lock:
             return await self._sync_roster(guild)
+
+    def website_eligible(self, member):
+        role_ids = {role.id for role in member.roles}
+        return bool(role_ids.intersection(set(config.ROLE_HIERARCHY) | {config.STAFF_ROLE_ID, config.veteran_role_id})) or self.records.is_veteran(member)
+
+    async def acknowledge_website(self, member, notice=None):
+        lock = self._locks.setdefault(member.guild.id, asyncio.Lock())
+        async with lock:
+            if (member.guild.id != config.GUILD_ID.id or not self.website_eligible(member)
+                    or (notice is not None and notice != config.WEBSITE_ACKNOWLEDGMENT)):
+                return False
+            self.website.records.acknowledge_website(member, config.WEBSITE_ACKNOWLEDGMENT, discord.utils.utcnow().isoformat())
+            veteran = self.records.is_veteran(member) or any(role.id == config.veteran_role_id for role in member.roles)
+            self.website.update(member, veteran=veteran)
+            return True
+
+    async def prompt_unacknowledged(self, guild):
+        try:
+            async for member in guild.fetch_members(limit=None):
+                if not self.website_eligible(member) or self.website.records.accepted(member) or member.bot:
+                    continue
+                try:
+                    await member.send(
+                        "Please review the staff website notice. You can also use /website_acknowledgment in the server.",
+                        view=WebsiteAcknowledgmentView(self),
+                    )
+                except discord.HTTPException:
+                    logger.warning("Could not send website acknowledgment prompt to member %s", member.id)
+        except discord.HTTPException:
+            logger.exception("Could not check members for website acknowledgment prompts")
 
     async def _sync_roster(self, guild):
         members = [candidate async for candidate in guild.fetch_members(limit=None)]

@@ -2,7 +2,8 @@
 # --------------------------------------------------------------------------------------------
 # region refreshing the curent slots by checking the how many members have the role and updating the curent value and message
 from Bot.config import TEAM_MAPPING
-from Bot.Staff.management.records import StaffRecords
+from Bot import config
+from Bot.Staff.management.records import StaffRecords, WebsiteAcknowledgments
 
 
 def get_application_slots_text(guild: discord.Guild) -> str:
@@ -326,6 +327,31 @@ async def _close_application_channel(interaction):
 
 
 # region Application create chanel class
+class ApplicationAcknowledgmentModal(discord.ui.Modal, title="Staff application acknowledgment"):
+    def __init__(self, application_name):
+        super().__init__(timeout=300)
+        self.application_name = application_name
+        self.notice = config.WEBSITE_ACKNOWLEDGMENT
+        self.acknowledgment = discord.ui.Checkbox(default=False)
+        self.add_item(discord.ui.TextDisplay(self.notice))
+        self.add_item(discord.ui.Label(text="I understand and acknowledge", component=self.acknowledgment))
+
+    async def on_submit(self, interaction):
+        if not self.acknowledgment.value:
+            await interaction.response.send_message(
+                "You must check the acknowledgment to start a staff application.", ephemeral=True
+            )
+            return
+        if self.notice != config.WEBSITE_ACKNOWLEDGMENT:
+            await interaction.response.send_message("The notice has changed. Please start the application again.", ephemeral=True)
+            return
+        acknowledged_at = discord.utils.utcnow()
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await AplicationCreateChanel(interaction, self.application_name).create_channel(
+            acknowledged_at=acknowledged_at, acknowledgment_notice=self.notice
+        )
+
+
 class AplicationCreateChanel():
     def __init__(self, interaction: discord.Interaction, application_name: str):
         self.interaction = interaction
@@ -337,7 +363,7 @@ class AplicationCreateChanel():
         else:
             await self.interaction.response.send_message(content, ephemeral=True)
 
-    async def create_channel(self):
+    async def create_channel(self, *, acknowledged_at, acknowledgment_notice):
         application_slug = re.sub(r"[^a-z0-9-]", "", self.application_name.lower().replace(" ", "-"))
         user_slug = re.sub(r"[^a-z0-9-]", "", self.interaction.user.name.lower().replace(" ", "-"))
         if not user_slug:
@@ -489,6 +515,12 @@ class AplicationCreateChanel():
             description=application_text.format(member=self.interaction.user), 
             color=discord.Color.green()
             )
+        embed.add_field(
+            name="Website publication acknowledgment",
+            value=f"{acknowledgment_notice}\n\n"
+                  f"Accepted by {self.interaction.user.mention} at {acknowledged_at.isoformat()}.",
+            inline=False,
+        )
         embed.set_thumbnail(url=f"{thumbnail}")
         combined_view = ApplicationDecisionView()
         mentions = [
@@ -520,6 +552,10 @@ class AplicationCreateChanel():
         # Deduplicate mentions in case a role appears in multiple config lists.
         mention_content = " ".join(dict.fromkeys(mentions))
         await channel.send(content=mention_content, embed=embed, view=combined_view)
+        WebsiteAcknowledgments().acknowledge_website(
+            self.interaction.user, acknowledgment_notice, acknowledged_at.isoformat()
+        )
+        await self._send_ephemeral(f"Your application channel is ready: {channel.mention}")
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -566,8 +602,7 @@ class AplicationMenu(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction):
         selected_value = self.values[0]
-        await interaction.response.send_message(f"You selected {selected_value}. Application process will start soon!", ephemeral=True)
-        await AplicationCreateChanel(interaction, selected_value).create_channel()
+        await interaction.response.send_modal(ApplicationAcknowledgmentModal(selected_value))
         
 # --------------------------------------------------------------------------------------------
 # endregion

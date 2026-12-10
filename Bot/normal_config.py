@@ -136,6 +136,12 @@ extra_info_welcome = (
 # endregion
 # --------------------------------------------------------------------------------------------
 # region application text template
+WEBSITE_ACKNOWLEDGMENT = (
+    "If you become or remain staff, your Discord display name, staff roles and veteran status "
+    "may appear on the Furry Services website with a random public identifier and a generic profile image. "
+    "The staff listing does not include your Discord user ID or email. "
+)
+
 application_text = (
 "{member.mention} Please follow the format provided:\n"
 "⚠⚠ Template ⚠⚠\n"

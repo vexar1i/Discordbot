@@ -180,6 +180,7 @@ class Client(commands.Bot):
                     await start_ticket_auto_close()
                     self.add_view(ApplicationDecisionView())
                     self.add_view(ApplicationCloseView())
+                    self.add_view(WebsiteAcknowledgmentView(staff_service))
                     self.add_view(DriveRequestReviewView())
                     self.add_view(DriveRequestCloseView())
                     self.add_view(RequestDecisionCloseView())
@@ -191,6 +192,8 @@ class Client(commands.Bot):
                         style = get_self_role_button_style(message_index)
                         self.add_view(SelfRoleView(role_entries, message_index=message_index, button_style=style))
                     self.added = True
+                    if staff_service is not None and staff_guild is not None:
+                        self.website_acknowledgment_task = asyncio.create_task(staff_service.prompt_unacknowledged(staff_guild))
                     print('Commands added to the bot.')
                 except Exception as e:
                     print(f'Error adding commands: {e}')
@@ -274,6 +277,7 @@ for _feature in _LOAD_ORDER:
 
 # region Staff Feature Registration
 from Bot.Staff.management.commands import register as register_staff_commands
+from Bot.Staff.management.website_acknowledgment import WebsiteAcknowledgmentView
 from Bot.Staff.activity.commands import register as register_activity_commands
 from Bot.comands.custom_message.temp_webhook import register as register_temp_webhook
 
