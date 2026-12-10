@@ -1,4 +1,5 @@
 import asyncio
+import re
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -171,6 +172,14 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
         restored_view = panel_message.edit.await_args.kwargs["view"]
         self.assertNotIn("ticket_autoclose_toggle", [item.custom_id for item in restored_view.children])
         self.assertIn("Scheduled close:", status_message.edit.await_args.kwargs["embed"].description)
+        channel.name = "application-discord-mod-example"
+        status_message.embeds = [discord.Embed(title="Application auto-close active")]
+        schedule.reset_mock()
+
+        await scope["start_ticket_auto_close"]()
+
+        schedule.assert_called_once_with(channel, timestamp)
+        self.assertEqual(status_message.edit.await_args.kwargs["embed"].title, "Application auto-close active")
 
     async def test_close_ticket_starts_timer_and_posts_controls(self):
         scope = self.feature_scope()
@@ -225,6 +234,262 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
         interaction.response.defer.assert_awaited_once()
         interaction.edit_original_response.assert_not_awaited()
 
+    async def test_ticket_close_deletes_channel_without_creating_archive_category(self):
+        scope = self.feature_scope()
+        scope["client"].fetch_channel = AsyncMock(return_value=self.channel)
+        scope["get_or_create_overflow_category"] = AsyncMock()
+        self.channel.delete = AsyncMock()
+        pending_task = MagicMock()
+        scope["_ticket_auto_close_tasks"][self.channel.id] = pending_task
+
+        await scope["_close_ticket_channel"](self.channel, "Ticket closed")
+
+        self.channel.delete.assert_awaited_once_with(reason="Ticket closed")
+        self.channel.edit.assert_not_awaited()
+        scope["get_or_create_overflow_category"].assert_not_awaited()
+        pending_task.cancel.assert_called_once()
+        self.assertNotIn(self.channel.id, scope["_ticket_auto_close_tasks"])
+
+    async def test_drive_close_now_deletes_channel_without_editing_deleted_message(self):
+        scope = self.feature_scope()
+        self.channel.name = "drive-request-example"
+        self.channel.overwrites = {}
+        self.channel.delete = AsyncMock()
+        scope["_staff_can_review"] = lambda _user: True
+        scope["get_or_create_overflow_category"] = AsyncMock()
+        interaction = self.interaction()
+        interaction.edit_original_response = AsyncMock()
+
+        await scope["_close_request_now"](interaction)
+
+        self.channel.delete.assert_awaited_once_with(reason="Request closed manually")
+        self.channel.edit.assert_not_awaited()
+        interaction.edit_original_response.assert_not_awaited()
+        scope["get_or_create_overflow_category"].assert_not_awaited()
+
+    async def test_startup_deletes_only_closed_tickets_requests_and_applications(self):
+        scope = self.feature_scope()
+        async def history(limit):
+            if False:
+                yield None
+
+        channels = [
+            SimpleNamespace(
+                id=index, name=name, delete=AsyncMock(), topic=None,
+                history=history, created_at=datetime.now(timezone.utc),
+            )
+            for index, name in enumerate((
+                "closed-ticket-member-support-1",
+                "closed-ticket-member-other-1",
+                "closed-drive-request-example",
+                "closed-drive-request-event-change-example",
+                "closed-application-example",
+                "application-example",
+                "general",
+            ), start=10)
+        ]
+        guild = SimpleNamespace(text_channels=channels)
+        for channel in channels:
+            channel.guild = guild
+        scope["client"]._connection._guilds[1] = guild
+        scope["dm_error_report"] = AsyncMock()
+
+        await scope["start_ticket_auto_close"]()
+        await scope["start_request_auto_close"]()
+
+        for channel in channels[:5]:
+            channel.delete.assert_awaited_once()
+        for channel in channels[5:]:
+            channel.delete.assert_not_awaited()
+
+    async def test_delete_helpers_refuse_unrelated_channels(self):
+        scope = self.feature_scope()
+        self.channel.name = "general"
+        self.channel.delete = AsyncMock()
+
+        with self.assertRaises(ValueError):
+            await scope["_close_ticket_channel_locked"](self.channel, "Ticket closed")
+        with self.assertRaises(ValueError):
+            await scope["_close_drive_request_channel"](self.guild, self.channel, None, "Request closed")
+
+        self.channel.delete.assert_not_awaited()
+
+    async def test_inactivity_timers_delete_ticket_and_drive_request_channels(self):
+        scope = self.feature_scope()
+        old_activity = datetime.now(timezone.utc) - timedelta(days=2)
+        self.channel.delete = AsyncMock()
+        scope["client"].fetch_channel = AsyncMock(return_value=self.channel)
+        scope["_find_active_ticket_auto_close_message"] = AsyncMock(return_value=object())
+        scope["_ticket_latest_activity_at"] = AsyncMock(return_value=old_activity)
+
+        for name in ("ticket-member-support-1", "ticket-member-other-1", "application-discord-mod-example"):
+            with self.subTest(channel=name):
+                self.channel.name = name
+                self.channel.delete.reset_mock()
+                await scope["_ticket_auto_close_after_inactivity"](self.channel.id, old_activity)
+                self.channel.delete.assert_awaited_once()
+        scope["_find_active_request_auto_close_message"] = AsyncMock(return_value=object())
+        scope["_request_latest_activity_at"] = AsyncMock(return_value=old_activity)
+
+        for name, topic in (
+            ("drive-request-example", scope["_request_topic"](old_activity.date(), "accepted")),
+            ("drive-request-event-change-example", scope["_event_change_topic"](100, "applied", 55)),
+        ):
+            with self.subTest(channel=name):
+                self.channel.name = name
+                self.channel.topic = topic
+                self.channel.delete.reset_mock()
+                await scope["_request_auto_close_after_inactivity"](
+                    self.channel.id, scope["_request_deadline_after"](old_activity)
+                )
+                self.channel.delete.assert_awaited_once()
+        self.message.edit.assert_not_awaited()
+
+    async def test_application_close_starts_timer_and_staff_can_stop_or_delete(self):
+        scope = self.feature_scope()
+        self.channel.name = "application-discord-mod-example"
+        self.channel.topic = "[application-status=denied]"
+        self.channel.delete = AsyncMock()
+        now = datetime.now(timezone.utc)
+        status_messages = []
+
+        async def history(limit):
+            for message in status_messages:
+                yield message
+
+        async def send_status(**kwargs):
+            message = SimpleNamespace(
+                created_at=now, embeds=[kwargs["embed"]],
+                components=[SimpleNamespace(children=kwargs["view"].children)],
+                edit=AsyncMock(),
+            )
+            status_messages.append(message)
+            return message
+
+        self.channel.history = history
+        self.channel.send = AsyncMock(side_effect=send_status)
+        scope["client"].fetch_channel = AsyncMock(return_value=self.channel)
+        scope["_can_review_applications"] = lambda _user: True
+        scope["_schedule_ticket_auto_close"] = MagicMock()
+        scope["_cancel_ticket_auto_close"] = MagicMock()
+        interaction = self.interaction()
+
+        await scope["_close_application_channel"](interaction)
+
+        self.channel.delete.assert_not_awaited()
+        self.channel.edit.assert_not_awaited()
+        self.assertEqual(status_messages[0].embeds[0].title, "Application auto-close active")
+        self.assertTrue(scope["_is_active_ticket_auto_close_message"](status_messages[0]))
+        scope["_schedule_ticket_auto_close"].assert_called_once()
+        scheduled_channel, activity_at = scope["_schedule_ticket_auto_close"].call_args.args
+        self.assertIs(scheduled_channel, self.channel)
+        self.assertIn(
+            f"<t:{int((activity_at + timedelta(hours=24)).timestamp())}:F>",
+            status_messages[0].embeds[0].description,
+        )
+        active_view = self.channel.send.await_args.kwargs["view"]
+        stop_button = next(item for item in active_view.children if item.custom_id == "stop_ticket_autoclose")
+        await stop_button.callback(interaction)
+        self.channel.delete.assert_not_awaited()
+        scope["_cancel_ticket_auto_close"].assert_called_once_with(self.channel.id)
+        self.assertEqual(status_messages[0].edit.await_args.kwargs["embed"].title, "Application auto-close")
+
+        close_button = next(item for item in active_view.children if item.custom_id == "confirm_close_ticket")
+        await close_button.callback(interaction)
+        self.channel.delete.assert_awaited_once_with(reason="Application closed")
+
+    async def test_application_auto_close_controls_deny_non_staff(self):
+        scope = self.feature_scope()
+        self.channel.name = "application-discord-mod-example"
+        self.channel.delete = AsyncMock()
+        scope["_can_review_applications"] = lambda _user: False
+        scope["_close_ticket_channel"] = AsyncMock()
+        scope["_cancel_ticket_auto_close"] = MagicMock()
+        interaction = self.interaction()
+        view = scope["ConfirmCloseTicketButton"]()
+
+        await scope["_close_application_channel"](interaction)
+        for item in view.children:
+            await item.callback(interaction)
+
+        self.assertEqual(interaction.response.send_message.await_count, 3)
+        interaction.response.defer.assert_not_awaited()
+        scope["_close_ticket_channel"].assert_not_awaited()
+        scope["_cancel_ticket_auto_close"].assert_not_called()
+
+    async def test_failed_ticket_deletion_reports_error_and_preserves_channel(self):
+        scope = self.feature_scope()
+        scope["client"].fetch_channel = AsyncMock(return_value=self.channel)
+        scope["dm_error_report"] = AsyncMock()
+        error = discord.Forbidden(SimpleNamespace(status=403, reason="Forbidden"), "Missing Permissions")
+        self.channel.delete = AsyncMock(side_effect=error)
+        pending_task = MagicMock()
+        scope["_ticket_auto_close_tasks"][self.channel.id] = pending_task
+        interaction = self.interaction()
+        close_button = next(
+            item for item in scope["ConfirmCloseTicketButton"]().children
+            if item.custom_id == "confirm_close_ticket"
+        )
+
+        await close_button.callback(interaction)
+
+        scope["dm_error_report"].assert_awaited_once_with(error, f"ticket close channel:{self.channel.id}")
+        self.assertIn("Could not delete", interaction.followup.send.await_args.args[0])
+        self.channel.edit.assert_not_awaited()
+        pending_task.cancel.assert_not_called()
+
+    async def test_deleted_request_notices_include_current_claimant_and_reason(self):
+        scope = self.feature_scope()
+        recipient = scope["client"].fetch_user.return_value
+        self.channel.delete = AsyncMock()
+        self.channel.topic = with_claim("Original topic", 55)
+        self.message.embeds[0].add_field(name="Claimed by", value="<@66>")
+        for name in (
+            "ticket-member-support-1",
+            "closed-application-example",
+            "drive-request-example",
+            "closed-drive-request-event-change-example",
+        ):
+            with self.subTest(channel=name):
+                self.channel.name = name
+                recipient.send.reset_mock()
+                self.channel.delete.reset_mock()
+                if "drive-request-" in name:
+                    await scope["_close_drive_request_channel"](self.guild, self.channel, self.channel.topic, "Test closure")
+                else:
+                    await scope["_close_ticket_channel_locked"](self.channel, "Test closure")
+
+                self.channel.delete.assert_awaited_once_with(reason="Test closure")
+                recipient.send.assert_awaited_once()
+                message = recipient.send.await_args.args[0]
+                self.assertIn(name, message)
+                self.assertIn("Claimed by: <@66>", message)
+                self.assertNotIn("<@55>", message)
+                self.assertIn("Test closure", message)
+                self.assertEqual(scope["client"].fetch_user.await_args.args[0], scope["TARGET_ERROR_DM_USER_ID"])
+
+    async def test_deleted_unclaimed_request_notice_overrides_old_topic_claim(self):
+        scope = self.feature_scope()
+        self.channel.delete = AsyncMock()
+        self.channel.topic = with_claim("Original topic", 55)
+        self.message.embeds[0].add_field(name="Claimed by", value="Unclaimed")
+
+        await scope["_close_ticket_channel_locked"](self.channel, "Test closure")
+
+        message = scope["client"].fetch_user.return_value.send.await_args.args[0]
+        self.assertIn("Claimed by: Unclaimed", message)
+        self.assertNotIn("<@55>", message)
+
+    async def test_failed_deletion_does_not_send_deleted_channel_notice(self):
+        scope = self.feature_scope()
+        error = discord.Forbidden(SimpleNamespace(status=403, reason="Forbidden"), "Missing Permissions")
+        self.channel.delete = AsyncMock(side_effect=error)
+
+        with self.assertRaises(discord.Forbidden):
+            await scope["_close_ticket_channel_locked"](self.channel, "Test closure")
+
+        scope["client"].fetch_user.return_value.send.assert_not_awaited()
+
     async def test_ticket_message_resets_visible_deadline_embed(self):
         scope = self.feature_scope()
         activity_at = datetime.now(timezone.utc)
@@ -257,6 +522,13 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
         updated_embed = status_message.edit.await_args.kwargs["embed"]
         expected_close_at = activity_at + timedelta(hours=24)
         self.assertIn(f"<t:{int(expected_close_at.timestamp())}:F>", updated_embed.description)
+        scope["_schedule_ticket_auto_close"].assert_called_once_with(self.channel, activity_at)
+        self.channel.name = "application-discord-mod-example"
+        scope["_schedule_ticket_auto_close"].reset_mock()
+
+        await scope["ticket_auto_close_on_message"](message)
+
+        self.assertEqual(status_message.edit.await_args.kwargs["embed"].title, "Application auto-close active")
         scope["_schedule_ticket_auto_close"].assert_called_once_with(self.channel, activity_at)
 
     async def test_stop_auto_close_confirmation_leaves_ticket_open(self):
@@ -306,10 +578,11 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
         bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
         self.addAsyncCleanup(bot.close)
         scope = {name: value for name, value in vars(config).items() if not name.startswith("__")}
-        scope.update(client=bot, discord=discord, app_commands=discord.app_commands)
+        scope.update(client=bot, discord=discord, app_commands=discord.app_commands, asyncio=asyncio, re=re)
         root = Path(__file__).resolve().parents[1]
-        for path in (root / "Driverequest" / "Requste" / "request.py", root / "tickets" / "tickets.py"):
+        for path in (root / "Application" / "application.py", root / "Driverequest" / "Requste" / "request.py", root / "tickets" / "tickets.py", root / "logs" / "error_dm.py"):
             exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), scope)
+        bot.fetch_user = AsyncMock(return_value=SimpleNamespace(send=AsyncMock()))
         return scope
 
     async def test_real_request_panels_have_persistent_claim_controls(self):
@@ -402,6 +675,45 @@ class ClaimTests(unittest.IsolatedAsyncioTestCase):
             expected_title = "approved" if method == "accept_request" else "denied"
             self.assertIn(expected_title, self.channel.send.await_args.kwargs["embed"].title.casefold())
             self.assertIsNone(self.message.edit.await_args.kwargs["view"])
+
+    async def test_accepting_one_of_two_requests_only_blocks_after_calendar_event_exists(self):
+        scope = self.feature_scope()
+        event_date = date.today() + timedelta(days=30)
+        self.channel.name = "drive-request-first"
+        self.channel.topic = scope["_request_topic"](event_date, "pending")
+        self.channel.send = AsyncMock()
+        self.message.embeds = [scope["_event_embed"]("Sample", event_date, "19:00", "Invite")]
+        self.message.embeds[0].title = f"Drive Request | Sample | {event_date}"
+        other = SimpleNamespace(id=3, name="drive-request-second", topic=self.channel.topic)
+        self.guild.text_channels = [self.channel, other]
+        scope["_staff_can_review"] = lambda _user: True
+        forum = SimpleNamespace(threads=[])
+        scope["_events_forum"] = AsyncMock(return_value=forum)
+
+        async def forum_threads(_forum):
+            for thread in forum.threads:
+                yield thread
+
+        async def create_post(*args, **kwargs):
+            post = SimpleNamespace(id=999, name=f"{event_date} - Sample", mention="<#999>")
+            forum.threads.append(post)
+            return post
+
+        scope["_forum_threads"] = forum_threads
+        scope["_create_event_post"] = AsyncMock(side_effect=create_post)
+        view = scope["DriveRequestReviewView"]()
+        await view.accept_request.callback(self.interaction())
+
+        scope["_create_event_post"].assert_awaited_once()
+        self.assertIn("status=accepted", self.channel.topic)
+        self.assertIn("status=pending", other.topic)
+        second_interaction = self.interaction()
+        second_interaction.channel = other
+        await view.accept_request.callback(second_interaction)
+
+        scope["_create_event_post"].assert_awaited_once()
+        self.assertIn("already booked", second_interaction.followup.send.await_args.args[0])
+        self.assertIn("status=pending", other.topic)
 
     async def test_drive_claim_restores_pending_decision_controls(self):
         scope = self.feature_scope()

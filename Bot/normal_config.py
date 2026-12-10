@@ -136,6 +136,12 @@ extra_info_welcome = (
 # endregion
 # --------------------------------------------------------------------------------------------
 # region application text template
+WEBSITE_ACKNOWLEDGMENT = (
+    "If you become or remain staff, your Discord display name, staff roles and veteran status "
+    "may appear on the Furry Services website with a random public identifier and a generic profile image. "
+    "The staff listing does not include your Discord user ID or email. "
+)
+
 application_text = (
 "{member.mention} Please follow the format provided:\n"
 "⚠⚠ Template ⚠⚠\n"
@@ -819,9 +825,7 @@ ours_tag_id = 1569729335383031948
 application_group_id = 1486801537048121414
 closed_applications_group_id = 1486804194361868370
 ticket_group_id = 1486801786257018960
-closed_tickets_group_id = 1486804602144817352
 drive_request_group_id = 1486801669219160275
-closed_drive_requests_group_id = 1486804348846473326
 # --------------------------------------------------------------------------------------------
 # endregion
 # --------------------------------------------------------------------------------------------
@@ -870,6 +874,9 @@ max_pic_of_the_month = 15 # changable via /set_max_potm command (changes in impo
 RECORDS_PATH = Path(__file__).resolve().parent / "infosaves" / "staff.json"
 ACTIVITY_PATH = Path(__file__).resolve().parent / "infosaves" / "activity.json"
 DRIVES_PATH = Path(__file__).resolve().parent / "infosaves" / "drives.json"
+WEBSITE_GITHUB_REPOSITORY = "FurryServices/FurryServices.github.io"
+WEBSITE_GITHUB_BRANCH = "main"
+WEBSITE_GITHUB_PATH = "website_html_code/data/staff.json"
 MANAGEMENT_ROLES = [CEO_ROLE_ID, COO_ROLE_ID, MANAGER_ROLE_ID, JUNIOR_MANAGER_ROLE_ID]
 TEAM_MAPPING = [
     [JR_DISCORD_MOD_ROLE_ID, DISCORD_MOD_ROLE_ID, HEAD_DISCORD_MOD_ROLE_ID],

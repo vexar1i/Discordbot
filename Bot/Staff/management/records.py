@@ -1,5 +1,6 @@
 import json
 import tempfile
+import uuid
 from pathlib import Path
 
 import discord
@@ -7,9 +8,60 @@ import discord
 from Bot import config
 
 
-class WebsiteStaff:
+class WebsiteAcknowledgments:
     def __init__(self, path=None):
+        self.path = Path(path) if path is not None else config.RECORDS_PATH.parent / "website_acknowledgments.json"
+
+    def read(self):
+        return json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+
+    def get(self, member):
+        return self.read().get(str(member.guild.id), {}).get(str(member.id))
+
+    def accepted(self, member):
+        record = self.get(member)
+        return record is not None and record.get("notice") == config.WEBSITE_ACKNOWLEDGMENT
+
+    def prompted(self, member):
+        record = self.get(member)
+        return record is not None and record.get("prompted_notice") == config.WEBSITE_ACKNOWLEDGMENT
+
+    def record_prompt(self, member, notice, timestamp):
+        records = self.read()
+        members = records.setdefault(str(member.guild.id), {})
+        record = members.setdefault(str(member.id), {"public_id": uuid.uuid4().hex})
+        record["prompted_notice"] = notice
+        record["prompted_at"] = timestamp
+        self._write(records)
+
+    def acknowledge_website(self, member, notice, timestamp):
+        records = self.read()
+        members = records.setdefault(str(member.guild.id), {})
+        existing = members.get(str(member.id), {})
+        members[str(member.id)] = {
+            "public_id": existing.get("public_id") or uuid.uuid4().hex,
+            "accepted_at": timestamp,
+            "notice": notice,
+        }
+        self._write(records)
+
+    def _write(self, records):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.path.parent, delete=False) as temporary:
+                temporary_path = Path(temporary.name)
+                json.dump(records, temporary, indent=2)
+            temporary_path.replace(self.path)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+
+
+class WebsiteStaff:
+    def __init__(self, path=None, records=None):
         self.path = Path(path) if path is not None else config.RECORDS_PATH.parent / "website_staff.json"
+        self.records = records if records is not None else WebsiteAcknowledgments()
 
     def entry(self, member, role_ids=None, veteran=False):
         role_ids = set(role_ids) if role_ids is not None else {role.id for role in member.roles}
@@ -19,7 +71,7 @@ class WebsiteStaff:
             return None
         return {
             "name": member.display_name,
-            "picture": str(member.display_avatar.url),
+            "picture": "https://cdn.discordapp.com/embed/avatars/0.png",
             "role": ", ".join(names),
             "veteran": "true" if veteran else "false",
         }
@@ -39,26 +91,40 @@ class WebsiteStaff:
     def sync(self, members, roster):
         entries = {}
         for member in members:
+            acknowledgment = self.records.get(member)
+            if acknowledgment is None or acknowledgment.get("notice") != config.WEBSITE_ACKNOWLEDGMENT:
+                continue
             veteran = roster.get(str(member.id), {}).get("status") == "Veteran" or any(
                 role.id == config.veteran_role_id for role in member.roles
             )
             entry = self.entry(member, veteran=veteran)
             if entry is not None:
-                entries[str(member.id)] = entry
+                entries[acknowledgment["public_id"]] = entry
         self.write(entries)
 
     def update(self, member, role_ids=None, veteran=False):
         entries = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+        acknowledgment = self.records.get(member)
+        entries.pop(str(member.id), None)
+        if acknowledgment is None or acknowledgment.get("notice") != config.WEBSITE_ACKNOWLEDGMENT:
+            if acknowledgment is not None:
+                entries.pop(acknowledgment["public_id"], None)
+            self.write(entries)
+            return
+        public_id = acknowledgment["public_id"]
         entry = self.entry(member, role_ids=role_ids, veteran=veteran)
         if entry is None:
-            entries.pop(str(member.id), None)
+            entries.pop(public_id, None)
         else:
-            entries[str(member.id)] = entry
+            entries[public_id] = entry
         self.write(entries)
 
     def remove(self, member):
         entries = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
         entries.pop(str(member.id), None)
+        acknowledgment = self.records.get(member)
+        if acknowledgment is not None:
+            entries.pop(acknowledgment["public_id"], None)
         self.write(entries)
 
 

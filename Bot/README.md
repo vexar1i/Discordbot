@@ -24,6 +24,14 @@ Run the isolated claim tests without logging in to Discord:
 py -m unittest discover -s Bot/tickets -p "test_*.py" -v
 ```
 
+## Ticket, drive-request, and application deletion
+
+**Close Ticket**, **Close Application**, and the drive/event-change decision's **Close** start the 24-hour inactivity timer. **Close now**, or expiry of that timer, permanently deletes the channel instead of moving it to a closed category. New messages reset the timer; stopping auto-close leaves the channel open. Application close controls are restricted to application reviewers and administrators.
+
+On startup, previously closed channels named `closed-ticket-*`, `closed-drive-request-*`, or `closed-application-*` are also deleted. Open channels without an active close timer and calendar event posts are not deleted by cleanup. Save important request/application history before closing. Event images sourced from uploads in a deleted event-change request can stop working; move needed images to a retained location and update the event post first.
+
+The bot needs **Manage Channels** to delete channels. Restart the bot to apply this behavior and clean up existing closed requests.
+
 ## Discord Message Studio
 
 Open [Message Studio](comands/custom_message/FurryServicesMessageStudio.html) directly in a browser. All message sending, loading, and editing happens in the HTML through Discord's webhook API. No web server or browser-side bot token is required. The bot only provides the staff-only permanent webhook command described below; it no longer registers message send/edit prefix commands. The editor saves its current draft in local browser storage, but never saves the webhook URL. Fonts, icons, and the sanitized Markdown preview use CDN libraries; without internet access, composition and JSON backups still work with a plain-text preview.
@@ -103,11 +111,25 @@ Implementation files in [Staff/management](Staff/management) are separated by re
 
 Enable **Server Members Intent** in the Developer Portal and include the `applications.commands` installation scope. The bot needs Manage Roles, a role above every rank it manages, and access to create/send/edit staff forum posts and tags. Configure the forum tags **Current**, **Kicked**, **Blacklist** (or **Banned**), **Retired** and **Veteran**; aliases and explicit tag ID overrides are editable in the central config.
 
+Staff applicants must acknowledge the website publication notice before their private application channel is created. The notice, applicant, and UTC acceptance timestamp are stored in that channel and in `infosaves/website_acknowledgments.json`, which is excluded from Git. Keep this file private and back it up securely. Current staff and veterans without an acknowledgment of the current notice receive a single DM; delivered prompts are recorded so restarts do not resend the notice, and a new DM is only sent after the notice text changes. Staff can also use `/website_acknowledgment` in the server if DMs are closed. Existing channel-only acknowledgments are not imported, so staff must acknowledge the current notice again. Gallery photos are not covered by this acknowledgment.
+
+If Discord rejects a website notice button interaction with error `10062`, the bot logs the interaction age and attempts to DM retry instructions without changing the saved acknowledgment. Click the button again or use `/website_acknowledgment` in the staff server. Repeated failures warrant checking bot responsiveness and Discord connectivity.
+
 The panel is sender-only and expires after ten minutes. Actions use fresh member/slot checks and configured management roles; Administrator does not bypass staff permissions and only grants direct tag editing. Self-management is blocked. Staff bans do not ban members from Discord, and removing a staff ban does not restore roles. Audit embeds remain in the member's staff forum post.
 
 Setting Veteran replaces each held team rank with that team's normal role, removes the generic Staff role, and applies the Veteran forum tag. Veterans remain available as normal team members but do not use staff rank slots. Their status and role IDs are stored in the guild-scoped roster, synchronized when the bot starts, and imported from existing Veteran-tagged forum posts on the first sync. Recruiting or promoting a Veteran back into active staff changes the roster and forum status to Current.
 
-The bot maintains `infosaves/website_staff.json` for the configured server. Each user ID maps to a display name, Discord display-avatar URL, comma-separated staff rank names (excluding the generic Staff role), and a `veteran` string of `"true"` or `"false"`. Veterans without a staff rank have an empty role string. The file is rebuilt on startup and updated for staff actions, member and profile changes, role renames, and departures.
+The bot maintains `infosaves/website_staff.json` for the configured server. Only staff and veterans who acknowledged the current notice are exported. Each random public identifier maps to a display name, a generic avatar, comma-separated staff rank names (excluding the generic Staff role), and a `veteran` string of `"true"` or `"false"`. The generic avatar avoids exposing Discord IDs embedded in Discord avatar URLs. The file is rebuilt on startup and updated for staff actions, member and profile changes, role renames, and departures.
+
+### Automatic website commits
+
+Set `WEBSITE_GITHUB_TOKEN` in the environment or your ignored `.env` file, then restart the bot. Use a fine-grained GitHub personal access token with access only to `FurryServices/FurryServices.github.io` and **Contents: Read and write** permission. The token must be permitted by the organization and allowed to commit directly to `main`; branch protection may prevent this. Do not put the token in Python configuration or commit it to Git.
+
+After a successful startup roster sync, the bot checks the public export every 30 seconds and automatically commits changes to `website_html_code/data/staff.json` on `main`. The destination is configured by `WEBSITE_GITHUB_REPOSITORY`, `WEBSITE_GITHUB_BRANCH`, and `WEBSITE_GITHUB_PATH` in the central config. Missing credentials disable publishing with a startup warning.
+
+Only the validated public staff export is uploaded, never acknowledgment records, acceptance timestamps, or other saved data. Unchanged data creates no commit, including after a restart. Multiple changes between checks are combined. Network, permissions, and conflicting-edit failures are logged and retried on subsequent checks using the latest local export and a freshly fetched remote file SHA. Publishing runs separately from Discord interaction callbacks and stops when the bot closes.
+
+Publishing replaces any old Discord-ID keys and avatar URLs in the website's current staff file. Previously committed copies may remain accessible in Git history and caches; updating the current file does not erase those copies.
 
 When active staff leave the server, the bot posts an automatic retirement in their staff forum thread, marks them Retired, and records the action in staff history. Departures missed while the bot is offline are reconciled from the saved roster at startup or the next roster sync. Failed forum posts are retried on a later sync. This requires Server Members Intent and access to the staff forum; departed veterans and non-staff members do not receive another retirement post.
 

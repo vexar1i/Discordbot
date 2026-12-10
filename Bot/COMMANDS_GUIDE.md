@@ -51,7 +51,7 @@ You can add or remove activity only for a rank the member currently holds and th
 
 Members choose a team in the **Application** menu. The bot creates a private application channel for the member and reviewers. Members can have only one open application for a position, cannot apply to a team they already belong to, and may be unable to apply when a position is full.
 
-Reviewers use **Approve Application** or **Deny Application**. Denying opens a form that requires a reason. The bot posts the decision in the channel and leaves the application details available. Use **Close Application** when the application channel should be closed; the applicant loses access while authorized staff can retain the history.
+Reviewers use **Approve Application** or **Deny Application**. Denying opens a form that requires a reason. The bot posts the decision in the channel and leaves the application details available. **Close Application** starts a 24-hour inactivity timer; new messages reset it, and it survives restarts. Application reviewers and administrators can use **Close now** to permanently delete the channel immediately or **Stop auto-close** to leave it open. Press **Close Application** again to restart a stopped timer. Already-closed application channels are deleted on startup. Save needed application history before closing.
 
 ## Contact Us, Tickets, and Requests
 
@@ -63,21 +63,21 @@ The first post contains the request details. Staff can press **Claim** to show w
 
 Press **Close Ticket** to start the 24-hour inactivity timer. The bot posts an embed showing when it is scheduled to close. New messages reset the timer. The timer survives a bot restart.
 
-- **Close now** closes the ticket immediately.
+- **Close now** permanently deletes the ticket channel immediately.
 - **Stop auto-close** leaves the ticket open and stops the timer. Press **Close Ticket** again to start it later.
 
-The ticket history remains available to authorized staff after closure.
+When the inactivity timer expires, the ticket channel is permanently deleted. Save any needed history before closing. On startup, the bot also deletes previously closed ticket, drive-request, and application channels.
 
 ### Drive Requests
 
-Members complete a form with the event date (`YYYY-MM-DD`), time in 24-hour format (`HH:MM`), VTC or host name, and invite message. The date must be today or later and cannot already be booked or have another pending request.
+Members complete a form with the event date (`YYYY-MM-DD`), time in 24-hour format (`HH:MM`), VTC or host name, and invite message. The date must be today or later and cannot already have a calendar event. Multiple pending requests for the same date are allowed.
 
 Drive staff can **Claim** a request, then choose **Accept Drive Request** or **Deny Drive Request**. Claiming identifies the staff member handling the request; it does not prevent another Drive staff member from reviewing it.
 
 - **Accept** adds the event to the calendar if the date is still available.
 - **Deny** records the decision without immediately closing the channel.
 - After either decision, use **Close** on the decision post to start the 24-hour inactivity timer. Its embed shows the scheduled time; new messages reset it.
-- **Close now** closes immediately. **Reopen (stop auto-close)** stops the timer and leaves the request open.
+- **Close now** permanently deletes the request channel immediately; the timer also deletes it when it expires. **Reopen (stop auto-close)** stops the timer and leaves the request open. Calendar events are not deleted.
 
 ### Event Change Requests
 
@@ -85,9 +85,9 @@ Members select an upcoming event and fill in only the fields they want changed. 
 
 Drive staff can claim the request, then press **Apply Event Changes** or **Reject Event Change**. Applying updates the event post and upcoming-events list; a new date is applied only if it is not already booked. The request post keeps its details and the bot posts a separate decision embed.
 
-Pending requests have **Apply Event Changes** and **Reject Event Change**; there is no close button at this stage. After applying or rejecting, press **Close** on the decision post to start the 24-hour inactivity timer. New messages reset it. **Close now** closes immediately; **Reopen (stop auto-close)** leaves the request channel open and stops the timer.
+Pending requests have **Apply Event Changes** and **Reject Event Change**; there is no close button at this stage. After applying or rejecting, press **Close** on the decision post to start the 24-hour inactivity timer. New messages reset it. **Close now** permanently deletes the request channel immediately; the timer also deletes it when it expires. **Reopen (stop auto-close)** leaves the request channel open and stops the timer.
 
-Keep uploaded images in the request channel. The event post displays the image from the original upload.
+The event post displays uploaded images from the original request channel. Deleting the request channel can break those images; copy any needed images to a retained location and update the event post before closing.
 
 ## Moderation
 
@@ -114,7 +114,7 @@ Authorized event staff can add a VTC-hosted event. Enter a future date, 24-hour 
 
 ### `/get_potm`
 
-Authorized staff can calculate and post Picture of the Month results. Members submit pictures in the POTM channel. The bot adds thumbs-up and thumbs-down reactions. Results are ranked by the most thumbs-up, then the fewest thumbs-down. The bot posts the top eligible score tiers, within the configured picture limit, and adds a crown to the top-ranked pictures. Results use the reactions present when the command is run.
+Authorized staff can calculate and post Picture of the Month results. Members submit pictures in the POTM channel. The bot adds thumbs-up and thumbs-down reactions. Results are ranked by the most thumbs-up, then the fewest thumbs-down. The bot posts the top eligible score tiers, within the configured picture limit, and adds a crown to the top-ranked pictures. Results use the reactions present when the command is run. Optionally enter a month in `YYYY-MM` format, such as `/get_potm month:2026-01`, to run results for an earlier month; if omitted, the current month is used.
 
 ## Webhook for Message Studio
 

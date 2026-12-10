@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+
+
 # region Pic of the month system
 # region auto add emojy on message send in 
 @client.event
@@ -23,7 +26,8 @@ async def on_message(message):
 # --------------------------------------------------------------------------------------------
 # region getting the top pics of the month and posting them in the chanel with the crown reaction for the winner
 @client.tree.command(name="get_potm", description=f"Gets picture of the month based on tiers max {max_pic_of_the_month} pics", guild=GUILD_ID)
-async def get_top_pics(interaction: discord.Interaction):
+@app_commands.describe(month="Month to calculate in YYYY-MM format; defaults to the current month")
+async def get_top_pics(interaction: discord.Interaction, month: str | None = None):
     async def send_ephemeral(content: str):
         if interaction.response.is_done():
             await interaction.followup.send(content, ephemeral=True)
@@ -35,17 +39,32 @@ async def get_top_pics(interaction: discord.Interaction):
             await send_ephemeral("You do not have permission to use this command.")
             return
 
+        if month is None:
+            selected_month = time.strftime("%Y-%m", time.localtime())
+        else:
+            try:
+                parsed_month = datetime.strptime(month, "%Y-%m")
+                if parsed_month.strftime("%Y-%m") != month:
+                    raise ValueError
+            except ValueError:
+                await send_ephemeral("Month must be in YYYY-MM format, for example 2026-01.")
+                return
+            selected_month = month
+
+        year, month_number = (int(value) for value in selected_month.split("-"))
+        start_date = datetime(year, month_number, 1, tzinfo=timezone.utc)
+        if month_number == 12:
+            end_date = datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+        else:
+            end_date = datetime(year, month_number + 1, 1, tzinfo=timezone.utc)
+
         # Defer immediately so long processing does not expire the interaction token.
         await interaction.response.defer(ephemeral=True)
 
         channel = client.get_channel(pic_of_the_month_channel_id)
         if channel and hasattr(channel, "history"):
             messages = []
-            curent_month = time.localtime().tm_mon
-            # setting limit for only curent month
-            async for message in channel.history(limit=100):
-                if message.created_at.month != curent_month:
-                    continue
+            async for message in channel.history(limit=None, after=start_date, before=end_date):
                 if message.attachments:
                     # Remove any previous bot crown reaction before recalculating winners.
                     crown_removed = False
@@ -75,7 +94,10 @@ async def get_top_pics(interaction: discord.Interaction):
                     messages.append((message, thumbs_up, thumbs_down))
 
             if not messages:
-                await interaction.followup.send("No pictures found in the configured channel.", ephemeral=True)
+                await interaction.followup.send(
+                    f"No pictures found for {selected_month} in the configured channel.",
+                    ephemeral=True,
+                )
                 return
 
             chanel = interaction.channel
@@ -109,8 +131,8 @@ async def get_top_pics(interaction: discord.Interaction):
                     print(f"Tier 2 was not included because it would exceed the max of {max_pic_of_the_month} pics by {len(top_messages) + len(tier2) - max_pic_of_the_month}")
 
             embed = discord.Embed(
-                title="Top Pics of the Month",
-                description="Here are the top pics of the month based on reactions:",
+                title=f"Top Pics of {selected_month}",
+                description=f"Here are the top pics of {selected_month} based on reactions:",
             )
             embed.set_thumbnail(url=f"{thumbnail}")
             await chanel.send(embed=embed)

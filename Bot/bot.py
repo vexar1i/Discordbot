@@ -4,6 +4,7 @@ import os
 import importlib
 import sys
 import asyncio
+from contextlib import suppress
 import discord
 import re
 import types
@@ -139,6 +140,14 @@ class Client(commands.Bot):
         self.synced = False
         self.added = False
         self.staff_roster_synced = False
+        self.website_publish_task = None
+
+    async def close(self):
+        if self.website_publish_task is not None:
+            self.website_publish_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await self.website_publish_task
+        await super().close()
 
     def set_temp_unbans_on_startup(self):
         set_temp_unbans_on_startup()
@@ -167,6 +176,17 @@ class Client(commands.Bot):
                 except Exception as e:
                     print(f"Error synchronizing the staff roster: {e}")
 
+            if self.staff_roster_synced and (
+                self.website_publish_task is None or self.website_publish_task.done()
+            ):
+                website_token = os.getenv("WEBSITE_GITHUB_TOKEN", "").strip()
+                if website_token:
+                    publisher = WebsiteStaffPublisher(staff_service.website.path, website_token)
+                    self.website_publish_task = asyncio.create_task(publisher.run())
+                    print("Automatic GitHub staff publishing started.")
+                else:
+                    print("Automatic GitHub staff publishing is disabled: WEBSITE_GITHUB_TOKEN is not set.")
+
             if not self.added:
                 try:
                     self.set_temp_unbans_on_startup()
@@ -180,6 +200,7 @@ class Client(commands.Bot):
                     await start_ticket_auto_close()
                     self.add_view(ApplicationDecisionView())
                     self.add_view(ApplicationCloseView())
+                    self.add_view(WebsiteAcknowledgmentView(staff_service))
                     self.add_view(DriveRequestReviewView())
                     self.add_view(DriveRequestCloseView())
                     self.add_view(RequestDecisionCloseView())
@@ -191,6 +212,8 @@ class Client(commands.Bot):
                         style = get_self_role_button_style(message_index)
                         self.add_view(SelfRoleView(role_entries, message_index=message_index, button_style=style))
                     self.added = True
+                    if staff_service is not None and staff_guild is not None:
+                        self.website_acknowledgment_task = asyncio.create_task(staff_service.prompt_unacknowledged(staff_guild))
                     print('Commands added to the bot.')
                 except Exception as e:
                     print(f'Error adding commands: {e}')
@@ -274,6 +297,8 @@ for _feature in _LOAD_ORDER:
 
 # region Staff Feature Registration
 from Bot.Staff.management.commands import register as register_staff_commands
+from Bot.Staff.management.website_acknowledgment import WebsiteAcknowledgmentView
+from Bot.Staff.management.website_publisher import WebsiteStaffPublisher
 from Bot.Staff.activity.commands import register as register_activity_commands
 from Bot.comands.custom_message.temp_webhook import register as register_temp_webhook
 
